@@ -1,8 +1,8 @@
 /** Shared developer switches. Diagnostics are hidden unless explicitly enabled at build time. */
 export const DEBUG_FLAGS = {
   pipelineDiagnostics: process.env.NEXT_PUBLIC_PIPELINE_DIAGNOSTICS === "1",
-  // Display Vision fingertips alongside key feedback.
-  visualDebug: true,
+  // Fingertip dots; `?dev=1` also shows them.
+  visualDebug: process.env.NEXT_PUBLIC_VISUAL_DEBUG === "1",
 } as const;
 
 /**

@@ -43,7 +43,7 @@ function SheetAlignment({ saved, camera, scan, reason }: {
       <p className="font-semibold">Sheet-reference alignment</p>
       <p><LineSwatch /> Calibrated position (solid)</p>
       <p>{current ? <><LineSwatch dashed /> Current position (dashed; last complete scan)</> : "Current position unavailable. Show all four markers."}</p>
-      <p>After realigning, allow about 10 seconds for checking. Once ready, select Enable audio.</p>
+      <p>After realigning, allow about 10 seconds for checking. Once ready, select Turn on sound.</p>
     </aside>
   </>;
 }

@@ -28,7 +28,7 @@ export function recordingVisionFixture(fixtures: {
         this.keys = keys;
         this.tick();
       };
-      this.options.onStatus("Vision ready. Select Set reference.", false);
+      this.options.onStatus("Ready. Select Scan keyboard.", false);
     }
     setReference() {
       this.requested = true;

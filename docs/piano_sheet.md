@@ -1,6 +1,6 @@
 # Printable piano sheets (#36)
 
-Select **Download piano sheets (ZIP)** on Home or in the Tutorial. The ZIP
+Select **Print piano sheets** on Home, Calibration or the Tutorial. The ZIP
 downloads immediately and contains both PDFs.
 
 - [Starter sheet: four markers](piano-sheet-starter.pdf)

@@ -42,7 +42,7 @@ describe("name filter feedback in the share forms (#280)", () => {
 
   it("flags a blocked song name under its field and does not share", () => {
     render(createElement(SaveTakeDialog, { take, onSave: vi.fn(), keepShare, onDelete: () => true, onClose: vi.fn() }));
-    fireEvent.click(screen.getByRole("button", { name: "Yes, save it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     typeInto("Recording name", "Sh1t song");
     fireEvent.click(screen.getByRole("radio", { name: /Everyone/ }));
     typeInto("Your name", "Maya");
@@ -56,7 +56,7 @@ describe("name filter feedback in the share forms (#280)", () => {
 
   it("shows both issues at once and drops the title one when switched to private", () => {
     render(createElement(SaveTakeDialog, { take, onSave: vi.fn(), keepShare, onDelete: () => true, onClose: vi.fn() }));
-    fireEvent.click(screen.getByRole("button", { name: "Yes, save it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     typeInto("Recording name", "Shit song");
     fireEvent.click(screen.getByRole("radio", { name: /Everyone/ }));
     typeInto("Your name", "b1tch");
@@ -71,7 +71,7 @@ describe("name filter feedback in the share forms (#280)", () => {
     savedName.value = "Sh1t";
     try {
       render(createElement(SaveTakeDialog, { take, onSave: vi.fn(), keepShare, onDelete: () => true, onClose: vi.fn() }));
-      fireEvent.click(screen.getByRole("button", { name: "Yes, save it" }));
+      fireEvent.click(screen.getByRole("button", { name: "Keep" }));
       fireEvent.click(screen.getByRole("radio", { name: /Everyone/ }));
       expect((screen.getByLabelText("Your name") as HTMLInputElement).value).toBe("Sh1t");
     } finally {
@@ -92,7 +92,7 @@ describe("name filter feedback in the share forms (#280)", () => {
   it("lets a blocked title stay private", () => {
     const onSave = vi.fn();
     render(createElement(SaveTakeDialog, { take, onSave, keepShare, onDelete: () => true, onClose: vi.fn() }));
-    fireEvent.click(screen.getByRole("button", { name: "Yes, save it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     typeInto("Recording name", "Shit song");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith("Shit song");

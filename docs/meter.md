@@ -9,7 +9,7 @@ The numerator permits empty/intermediate drafts. Enter or blur commits a valid
 pair; invalid input restores the last committed numerator and explains the
 restoration in an accessible alert. Escape discards the draft. The denominator
 has its own labeled selector. Only committed meters reach persistence or audio.
-Playback settings lock during audio startup, count-in, recording and pause;
+Tempo and time signature live in the Metronome menu under the camera. They lock during audio startup, count-in, recording and pause;
 Stop unlocks them. The beat dots wrap within 240 px, including 32-beat meters.
 
 BPM always means quarter notes per minute. Each displayed/clicked count-in beat

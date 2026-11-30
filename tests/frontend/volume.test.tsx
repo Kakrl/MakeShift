@@ -15,7 +15,7 @@ it("validates saved levels and preserves the unity baseline", () => {
 });
 it("labels native keyboard sliders, synchronizes copies, saves mute and reloads it", () => {
   const view = render(<><VolumeControl /><VolumeControl /></>);
-  const sliders = screen.getAllByRole("slider", { name: "Piano volume" });
+  const sliders = screen.getAllByRole("slider", { name: "Volume" });
   fireEvent.change(sliders[0], { target: { value: "200" } });
   expect((sliders[1] as HTMLInputElement).value).toBe("200");
   expect(setVolume).toHaveBeenLastCalledWith(200);

@@ -26,11 +26,13 @@ export default function CVOverlayCoordinator({
   session,
   enabled = false,
   activePitches,
+  showControls = true,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   session: LiveSession;
   enabled?: boolean;
   activePitches: ReadonlySet<number>;
+  showControls?: boolean;
 }) {
   const layout = useKeyboardLayout();
   const { stream, cameraReady } = useCamera();
@@ -107,7 +109,7 @@ export default function CVOverlayCoordinator({
         setObservedCamera(observedCamera);
         setSaved(calibration);
         if (next.referenceScan.status === "captured") {
-          setMessage("Reference captured. Vision is tracking the keyboard.");
+          setMessage("Keyboard scanned. Tracking your keys.");
           setScan(
             corners
               ? { camera: observedCamera, corners, at: Date.now() }
@@ -120,7 +122,7 @@ export default function CVOverlayCoordinator({
             "fingertips-in-piano": "Clear your hands from the keyboard.",
           };
           setMessage(
-            `Reference not captured. ${reasons[next.referenceScan.reason!] ?? "Clear the keyboard."} Select Set reference to retry.`,
+            `Scan didn't finish. ${reasons[next.referenceScan.reason!] ?? "Clear the keyboard."} Select Scan keyboard to try again.`,
           );
         }
       },
@@ -164,6 +166,7 @@ export default function CVOverlayCoordinator({
     attempt,
   ]);
 
+  const tracking = showControls && ready && !failed && result?.referenceReady === true;
   const points = (polygon: readonly { x: number; y: number }[]) =>
     polygon.map((p) => `${p.x},${p.y}`).join(" ");
   return (
@@ -191,7 +194,7 @@ export default function CVOverlayCoordinator({
               strokeWidth="2"
             />
           ))}
-          {DEBUG_FLAGS.visualDebug &&
+          {(DEBUG_FLAGS.visualDebug || devMode) &&
             result.fingertips.map((tip) => (
               <circle
                 key={tip.id}
@@ -219,17 +222,21 @@ export default function CVOverlayCoordinator({
         reason={session.status.reason}
       />
       <div
-        className="absolute bottom-3 left-3 right-3 z-30 flex flex-wrap items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs text-ink"
+        hidden={!showControls}
+        className={`absolute bottom-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 text-xs ${tracking ? "ms-pill py-1 pl-3 pr-1" : "right-3 rounded-lg bg-surface px-3 py-2 text-ink"}`}
         data-vision-state={failed ? "error" : ready ? "ready" : "loading"}
       >
-        <button
-          type="button"
-          className="ms-key shrink-0"
-          disabled={!ready || !cameraReady || failed}
-          onClick={() => pipelineRef.current?.setReference()}
-        >
-          Set reference
-        </button>
+        {tracking && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
+        {!tracking && (
+          <button
+            type="button"
+            className="ms-key shrink-0"
+            disabled={!ready || !cameraReady || failed}
+            onClick={() => pipelineRef.current?.setReference()}
+          >
+            Scan keyboard
+          </button>
+        )}
         {failed && (
           <button
             type="button"
@@ -239,9 +246,21 @@ export default function CVOverlayCoordinator({
             Reload tracker
           </button>
         )}
-        <p data-vision-status>{message}</p>
+        <p data-vision-status className={tracking ? "sr-only" : undefined}>{message}</p>
+        {tracking && (
+          <>
+            <span aria-hidden="true">Tracking</span>
+            <button
+              type="button"
+              className="ms-key ms-key-glass shrink-0 px-2.5 py-1 text-xs"
+              onClick={() => pipelineRef.current?.setReference()}
+            >
+              Scan keyboard
+            </button>
+          </>
+        )}
         {enabled && activePitches.size > 0 && (
-          <p aria-label="Sounding notes">
+          <p aria-label="Sounding notes" className={devMode ? undefined : "sr-only"}>
             {[...activePitches].map(midiToPitch).join(", ")}
           </p>
         )}

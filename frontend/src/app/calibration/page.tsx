@@ -5,6 +5,7 @@ import { registerCameraVideo } from "../../diagnostics/cameraVideo";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import SideNav from "../SideNav";
+import ConfirmDialog from "../ConfirmDialog";
 import PageTopBar from "../PageTopBar";
 import { useRouter } from "next/navigation";
 import { useCamera } from "../CameraContext";
@@ -187,6 +188,7 @@ export default function Calibration() {
   const [profiles, setProfiles] = useState<CalibrationProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
   const [profileDraft, setProfileDraft] = useState<{ mode: "save" | "rename"; name: string } | null>(null);
+  const [profileConfirm, setProfileConfirm] = useState<{ kind: "replace"; name: string; clash: string } | { kind: "delete"; name: string } | null>(null);
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
   const [profileAlert, setProfileAlert] = useState<string | null>(null);
   const profileNameRef = useRef<HTMLInputElement>(null);
@@ -355,7 +357,11 @@ export default function Calibration() {
       return;
     }
     const clash = profiles.find((p) => p.name.toLocaleLowerCase() === cleanName(name).toLocaleLowerCase());
-    if (clash && clash.id !== selectedProfile?.id && !window.confirm(`Replace the "${clash.name}" profile?`)) return;
+    if (clash && clash.id !== selectedProfile?.id) return setProfileConfirm({ kind: "replace", name, clash: clash.name });
+    saveDraftProfile(name);
+  }
+
+  function saveDraftProfile(name: string) {
     const saved = loadCalibration();
     const corners = saved && sameLayout(saved.layout, layout) ? saved.corners : null;
     const result = saveProfile(name, layout, corners);
@@ -366,7 +372,11 @@ export default function Calibration() {
   }
 
   function removeSelectedProfile() {
-    if (!selectedProfile || !window.confirm(`Delete the "${selectedProfile.name}" profile?`)) return;
+    if (selectedProfile) setProfileConfirm({ kind: "delete", name: selectedProfile.name });
+  }
+
+  function deleteSelectedProfile() {
+    if (!selectedProfile) return;
     setProfileDraft(null);
     if (finishProfileChange(deleteProfile(selectedProfile.id), (p) => `Deleted "${p.name}".`)) {
       setSelectedProfileId("");
@@ -574,7 +584,7 @@ export default function Calibration() {
     if (isComplete) {
       return {
         title: "Setup validated. Keep the camera and paper in place.",
-        status: "Select Start Playing to save. On Home, clear the keyboard and select Set reference before enabling audio.",
+        status: "Select Start Playing to save. On Home, clear the keyboard and select Scan keyboard before turning on sound.",
         controls: (
           <>
             <SuccessBadge label="Setup validated" />
@@ -599,7 +609,7 @@ export default function Calibration() {
               <label htmlFor="calibration-profile" className="text-[15px] text-ink-muted">Profile</label>
               <div className="relative">
                 <select id="calibration-profile" value={selectedProfile?.id ?? ""} onChange={(e) => applyProfile(e.target.value)} className="ms-input w-full py-1.5">
-                  <option value="">{profiles.length ? "Custom" : "No saved profiles"}</option>
+                  <option value="">{profiles.length ? "Custom" : "None saved"}</option>
                   {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-ink-muted"><ChevronDown /></div>
@@ -717,6 +727,22 @@ export default function Calibration() {
   // The data attributes let the deployment smoke test wait for detectors.
   return (
     <div className="flex-1 bg-surface flex flex-col" data-vision-calibration={sheetDetectorStatus}>
+      {profileConfirm && (
+        <ConfirmDialog
+          title={profileConfirm.kind === "delete" ? "Delete profile?" : "Replace profile?"}
+          description={profileConfirm.kind === "delete"
+            ? `"${profileConfirm.name}" will be removed from this browser.`
+            : `A profile named "${profileConfirm.clash}" already exists.`}
+          confirmLabel={profileConfirm.kind === "delete" ? "Delete profile" : "Replace profile"}
+          destructive={profileConfirm.kind === "delete"}
+          onCancel={() => setProfileConfirm(null)}
+          onConfirm={() => {
+            setProfileConfirm(null);
+            if (profileConfirm.kind === "delete") deleteSelectedProfile();
+            else saveDraftProfile(profileConfirm.name);
+          }}
+        />
+      )}
       {/* Stepper: top of the page, as wide as the camera */}
       <PageTopBar>
         <div className="px-1">
@@ -725,7 +751,7 @@ export default function Calibration() {
       </PageTopBar>
 
       {/* Main area */}
-      <div className="flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
+      <div className="ms-stage-row flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
         {/* Camera */}
         <div className="ms-stage w-full lg:w-auto lg:flex-1 lg:self-start aspect-video bg-surface-dark relative overflow-hidden">
           <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 w-full h-full object-cover scale-x-[-1]" />
@@ -743,7 +769,7 @@ export default function Calibration() {
 
         {/* Step panel lives beside the camera, so calibration never needs a
             scroll. Below lg it moves above the nav keys, right under the feed. */}
-        <SideNav active="calibration">
+        <SideNav active="calibration" showPianoSheetDownload>
           {(() => {
             const { title, controls, status, alert } = stepContent();
             return (
@@ -778,7 +804,7 @@ export default function Calibration() {
                     {isComplete ? (
                       <button onClick={handleComplete} className="ms-key ms-key-primary w-full px-2 text-[15px] whitespace-nowrap">Start Playing</button>
                     ) : showNextStep ? (
-                      <button onClick={() => goToAdjacentStep(1)} className="ms-key ms-key-primary w-full px-2 text-[15px] whitespace-nowrap">Next Step</button>
+                      <button onClick={() => goToAdjacentStep(1)} className="ms-key ms-key-primary w-full px-2 text-[15px] whitespace-nowrap">Next step</button>
                     ) : null}
                   </div>
                 </div>

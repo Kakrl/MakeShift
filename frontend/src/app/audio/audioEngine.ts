@@ -176,7 +176,7 @@ export class BrowserAudio {
       if (generation !== this.generation) return;
       this.samples = samples;
       if (context.state !== "running")
-        throw new Error("Audio is suspended. Select Enable audio to retry.");
+        throw new Error("Audio is suspended. Select Turn on sound to retry.");
       if (!this.node) {
         const node = new AudioWorkletNode(context, "makeshift-piano", {
           numberOfInputs: 0,
@@ -199,7 +199,7 @@ export class BrowserAudio {
           () =>
             failed(
               new Error(
-                "Piano initialization timed out. Select Enable audio to retry.",
+                "Piano initialization timed out. Select Turn on sound to retry.",
               ),
             ),
           10000,
@@ -223,10 +223,10 @@ export class BrowserAudio {
         node.onprocessorerror = () => {
           if (this.node !== node) return;
           failed(
-            new Error("Audio processing failed. Select Enable audio to retry."),
+            new Error("Audio processing failed. Select Turn on sound to retry."),
           );
           this.status = "error";
-          this.error = "Audio processing failed. Select Enable audio to retry.";
+          this.error = "Audio processing failed. Select Turn on sound to retry.";
           node.disconnect();
           this.disconnectOutput();
           node.port.close();
@@ -244,7 +244,7 @@ export class BrowserAudio {
         }
         if (generation !== this.generation) return;
         if (context.state !== "running")
-          throw new Error("Audio is suspended. Select Enable audio to retry.");
+          throw new Error("Audio is suspended. Select Turn on sound to retry.");
         const { gain, compressor } = createPianoOutput(context);
         this.outputGain = gain;
         this.compressor = compressor;

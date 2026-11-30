@@ -78,27 +78,35 @@ async function click(label: string) {
   const button = find(label); if (!button) throw new Error(`Missing ${label}`);
   await act(async () => button.click());
 }
+async function confirmChoice(title: string, label: string) {
+  const dialog = document.querySelector('[role="alertdialog"]');
+  expect(dialog?.textContent).toContain(title);
+  const button = Array.from(dialog!.querySelectorAll("button")).find(b => b.textContent === label);
+  if (!button) throw new Error(`Missing ${label}`);
+  await act(async () => button.click());
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+}
 async function tick(ms: number) { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); }
-async function paper() { await click("Next Step"); await tick(16); await click("Next Step"); await tick(0); }
-async function complete() { await paper(); await click("Capture reference"); await click("Next Step"); await tick(0); }
+async function paper() { await click("Next step"); await tick(16); await click("Next step"); await tick(0); }
+async function complete() { await paper(); await click("Capture reference"); await click("Next step"); await tick(0); }
 async function select(id: string, value: number) {
   const element = host.querySelector<HTMLSelectElement>(`#${id}`)!;
   await act(async () => { element.value = String(value); element.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
 }
 
 it("requires an explicit reference capture, blocks missing markers, and retries", async () => {
-  await paper(); expect(find("Next Step")).toBeUndefined();
+  await paper(); expect(find("Next step")).toBeUndefined();
   fixture.markers = false; await click("Capture reference");
-  expect(host.textContent).toContain("Reference not captured"); expect(find("Next Step")).toBeUndefined();
+  expect(host.textContent).toContain("Reference not captured"); expect(find("Next step")).toBeUndefined();
   fixture.markers = true; await click("Capture reference");
-  expect(host.textContent).toContain("Sheet geometry validated"); expect(find("Next Step")).toBeDefined();
+  expect(host.textContent).toContain("Sheet geometry validated"); expect(find("Next step")).toBeDefined();
 });
 it("rejects invalid geometry and requires recapture after going back", async () => {
   fixture.validGeometry = false; await paper(); await click("Capture reference");
-  expect(find("Next Step")).toBeUndefined();
+  expect(find("Next step")).toBeUndefined();
   fixture.validGeometry = true; await click("Capture reference");
-  await click("Back"); await tick(16); await click("Next Step");
-  expect(find("Next Step")).toBeUndefined();
+  await click("Back"); await tick(16); await click("Next step");
+  expect(find("Next step")).toBeUndefined();
 });
 it("saves only validated Vision setup at completion and explains Home recapture", async () => {
   await complete(); expect(loadCalibration()).toBeNull();
@@ -122,7 +130,7 @@ it.each([1, 2, 3])("saves a matching %i-octave setup", async octaves => {
   expect(loadCalibration()?.layout).toMatchObject({ octaves, startingMidi: 60, paperOctaves: octaves });
 });
 it("explains unsupported mismatched paper instead of accepting its reference", async () => {
-  await select("octave-count", 3); expect(find("Next Step")).toBeUndefined();
+  await select("octave-count", 3); expect(find("Next step")).toBeUndefined();
   await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
   await paper();
   // The real pipeline rejects this combination; emulate its reported failure.
@@ -150,7 +158,7 @@ it("discards captured setup on backgrounding", async () => {
 it("recovers from a worker load failure by reloading the tracker", async () => {
   fixture.failed = true; await paper(); expect(find("Capture reference")?.disabled).toBe(true);
   fixture.failed = false; await click("Reload tracker"); await tick(0); expect(find("Capture reference")?.disabled).toBe(false);
-  await click("Capture reference"); expect(find("Next Step")).toBeDefined();
+  await click("Capture reference"); expect(find("Next step")).toBeDefined();
 });
 it("keeps settings unchanged when storage is blocked", async () => {
   vi.spyOn(dom.window.Storage.prototype, "setItem").mockImplementation(() => { throw new Error("denied"); });
@@ -215,15 +223,16 @@ it("saves, reloads, renames and deletes calibration profiles on step 1", async (
   expect(profileNames()).toEqual(["Studio", "Small"]);
 
   await chooseProfile("Small");
-  dom.window.confirm = () => false;
   await click("Save profile");
   await nameProfile("studio", "Save");
+  await confirmChoice("Replace profile?", "Cancel");
   expect(listProfiles().find((p) => p.name === "Studio")).toMatchObject({ octaves: 2 });
   await click("Cancel");
   await chooseProfile("Studio");
 
-  dom.window.confirm = () => true;
   await click("Delete");
+  expect(profileNames()).toEqual(["Studio", "Small"]);
+  await confirmChoice("Delete profile?", "Delete profile");
   expect(profileNames()).toEqual(["Small"]);
   await remount();
   expect(profileNames()).toEqual(["Small"]);
@@ -235,6 +244,6 @@ it("loading a profile still requires an explicit live reference", async () => {
   await click("Save profile"); await nameProfile("Desk", "Save");
   expect(listProfiles()[0].corners).toHaveLength(4);
   await select("octave-count", 2); await chooseProfile("Desk"); expect(loadCalibration()).toBeNull();
-  await paper(); expect(find("Next Step")).toBeUndefined();
-  await click("Capture reference"); expect(find("Next Step")).toBeDefined();
+  await paper(); expect(find("Next step")).toBeUndefined();
+  await click("Capture reference"); expect(find("Next step")).toBeDefined();
 });

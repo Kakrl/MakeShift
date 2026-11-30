@@ -39,7 +39,7 @@ try {
     };
   });
   await page.goto(`${process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000"}/audio`);
-  await page.getByRole("button", { name: "Enable audio", exact: true }).click();
+  await page.getByRole("button", { name: "Turn on sound", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Audio enabled" }).waitFor();
   await page.getByRole("button", { name: "Stop sound" }).click();
   const result = await page.evaluate(async urls => {

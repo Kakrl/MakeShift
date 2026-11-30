@@ -5,7 +5,7 @@
 Home, calibration and labeled replay now use the production Vision WASM module
 worker. Calibration has setup, lighting and explicit empty-reference steps;
 version 2 setup records contain camera/layout/geometry rather than landmarks.
-Home owns a separate worker and still needs Set reference. Old calibration
+Home owns a separate worker and still needs Scan keyboard. Old calibration
 records require recapture; saved profiles and recordings retain their formats.
 
 Removed the MediaPipe/OpenCV.js packages, hand model/photo, unused hand/marker
@@ -79,7 +79,7 @@ requests responsible for the non-idle interval were not captured; a separate
 page-only diagnostic run reached idle on all five pages.
 
 `deployment.browser.mjs` now waits for Home Vision/calibration detector status,
-the Audio check heading and Enable audio control, and the Tutorial/About
+the Audio check heading and Turn on sound control, and the Tutorial/About
 headings. It retains status-200, displayed-error, uncaught-error, asset-type,
 ZIP-download, camera-recovery, database and zero-per-note-request assertions.
 The Audio check uses the same explicit readiness helper before its playback

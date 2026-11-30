@@ -34,7 +34,7 @@ try {
   });
   const base = process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000";
   await page.goto(`${base}/audio`);
-  await page.getByRole("button", { name: "Enable audio", exact: true }).click();
+  await page.getByRole("button", { name: "Turn on sound", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Audio enabled" }).waitFor();
   const result = await page.evaluate(async urls => {
     const { createPianoOutput } = await import(urls.volume);
@@ -112,24 +112,31 @@ try {
     } finally { await owner.close(); }
     return { rows, chordCases: chords.length, chordPeak: Math.max(...chords.map(c => c.peak)), muted, ramped, liveWorklet: "held-note expression/mute/unmute passed", rate, browser: navigator.userAgent };
   }, { volume, audio });
-  await page.goto(base);
-  const slider = page.getByRole("slider", { name: "Piano volume" });
+  // Dev mode skips calibration, which unlocks the Sound menu.
+  await page.goto(`${base}/?dev=1`);
+  const openSound = () => page.getByRole("button", { name: "Volume", exact: true }).click();
+  const slider = page.getByRole("slider", { name: "Volume" });
+  await openSound();
   await slider.focus(); await slider.press("End");
   assert.equal(await slider.inputValue(), "200");
   await slider.press("ArrowLeft"); assert.equal(await slider.inputValue(), "199");
-  await page.reload(); assert.equal(await slider.inputValue(), "199");
+  await page.reload(); await openSound(); assert.equal(await slider.inputValue(), "199");
   await slider.focus(); await slider.press("Home"); assert.equal(await slider.getAttribute("aria-valuetext"), "Muted");
   await page.setViewportSize({ width: 320, height: 780 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Volume UI must fit mobile width");
   await slider.scrollIntoViewIfNeeded();
+  const popover = await page.getByRole("group", { name: "Sound" }).boundingBox();
+  assert(popover && popover.x >= 0 && popover.x + popover.width <= 320, "Sound popover must fit mobile width");
   await page.screenshot({ path: fileURLToPath(new URL("../../frontend/test-results/volume-mobile.png", import.meta.url)) });
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Shared songs", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Songs", exact: true });
-  const playbackSlider = dialog.getByRole("slider", { name: "Piano volume" });
+  const playbackSlider = dialog.getByRole("slider", { name: "Volume" });
   assert.equal(await playbackSlider.inputValue(), "0");
   await playbackSlider.focus(); await playbackSlider.press("End");
   assert.equal(await playbackSlider.inputValue(), "200");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await openSound();
   assert.equal(await slider.inputValue(), "200");
   console.log(JSON.stringify({ result: "PASS", ...result, acousticVerification: "pending" }, null, 2));
 } finally { await browser.close(); }

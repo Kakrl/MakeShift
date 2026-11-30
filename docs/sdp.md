@@ -139,7 +139,7 @@ toggle is not persisted. This supersedes the earlier #123 toggle-persistence
 behavior. Verification: PREF-01/PREF-02 and MET-02 in the test inventory.
 
 Independent metronome clarification (#206, user decision 2026-10-25): switching
-it on directly authorizes click playback, without piano Enable audio, camera
+it on directly authorizes click playback, without piano Turn on sound, camera
 or calibration. Tempo/meter are available before calibration; piano notes and
 recording retain their readiness checks. Recording pause silences clicks, Resume
 counts in, and Stop returns to enabled standalone clicks. Backgrounding turns

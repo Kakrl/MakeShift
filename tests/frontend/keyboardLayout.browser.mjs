@@ -22,9 +22,9 @@ try {
   }
   await page.locator("#paper-octaves").selectOption("1");
   await page.getByRole("alert").filter({ hasText: "does not fit" }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "Next Step", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Next step", exact: true }).count(), 0);
   await page.getByRole("checkbox", { name: "Allow the full keyboard to extend beyond my paper" }).check();
-  assert.equal(await page.getByRole("button", { name: "Next Step", exact: true }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "Next step", exact: true }).count(), 1);
   await page.reload();
   assert.equal(await page.getByRole("checkbox").isChecked(), true);
   await page.evaluate(() => {
@@ -33,7 +33,7 @@ try {
   });
   await page.locator("#starting-note").selectOption("72");
   assert.equal(await page.getByRole("checkbox").isChecked(), false);
-  assert.equal(await page.getByRole("button", { name: "Next Step", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Next step", exact: true }).count(), 0);
   assert.deepEqual(await page.evaluate(() => [localStorage.getItem("makeshift.calibration.v2"),
     localStorage.getItem("depthCalibrationLines")]), [null, null]);
   const options = await page.locator("#starting-note option").evaluateAll(options => options.map(option => Number(option.value)));
