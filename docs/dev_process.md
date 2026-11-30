@@ -22,11 +22,16 @@ MakeShift/
 │       ├── sbom.yml                 # Syft CycloneDX generation, validation and artifact upload
 │       └── testing.yml              # pytest, CMake build, CTest
 ├── backend/
+│   ├── cv_wasm_interface.md         # proposed JavaScript input/output and lifecycle contract
 │   ├── CMakeLists.txt               # audio library, nanobind module, GoogleTest
+│   ├── run_shadow_camera.sh         # build/run native side-by-side CV viewer
+│   ├── build_vision_wasm.sh         # pinned SDK/OpenCV cross-build and module artifacts
 │   └── src/
 │       ├── API/
 │       ├── audio/                   # AudioEngine (PortAudio) and SpscQueue
-│       ├── CV/
+│       ├── CV/                     # Vision.cpp reference policy; Pipeline.cpp detector; Constants.hpp settings
+│       │   └── wasm/              # JS bindings/loader/types and compiler/source pins
+│       │       └── dist/          # tracked compiled WASM handoff bundle and hashes
 │       ├── MIDI/
 │       ├── Bindings.cpp             # nanobind Python bindings
 │       └── __init__.py
@@ -36,6 +41,8 @@ MakeShift/
 │   ├── architecture.md              # browser target, tooling, delivery boundaries
 │   ├── explanation.md               # current architecture, decisions and limitations
 │   ├── reference.md                 # developer lookup: APIs, config, schemas, storage
+│   ├── cv_pipeline.md              # native algorithm, live viewer, build and verification
+│   ├── cv_wasm.md                  # WASM build, module usage and parity handoff
 │   ├── cv_automated_testing.md       # working plan for labeled CV recordings and metrics
 │   ├── cv_video_tests.md             # quick guide for preparing and running CV video tests
 │   ├── cv_knuckle_boundary.md        # current knuckle eligibility heuristic and review questions
@@ -65,9 +72,10 @@ MakeShift/
 │   ├── Design Document.pdf
 │   └── Final Verification and Validation Plan.pdf
 ├── frontend/
+│   ├── scripts/prepare-vision.mjs  # verify/copy tracked WASM assets before dev/build
 │   ├── public/
-│   │   ├── audio/                   # worklet, sampled-piano.js, procedural synth.js and piano-samples/
-│   │   └── models/                  # MediaPipe hand landmarker model
+│   │   ├── vision/                 # module worker and ignored build-copied WASM bundle
+│   │   └── audio/                   # worklet, sampled-piano.js, procedural synth.js and piano-samples/
 │   ├── src/
 │   │   ├── app/
 │   │   │   ├── api/health/          # recordings database health route
@@ -75,38 +83,38 @@ MakeShift/
 │   │   │   ├── audio/               # browser owner, countIn.ts scheduler, pianoSamples.ts loader and Audio check page
 │   │   │   ├── about/
 │   │   │   ├── calibration/
-│   │   │   ├── cv/                  # hand landmark overlay and drawing
+│   │   │   ├── cv/                  # Vision key highlights and falling-note drawing
 │   │   │   ├── documentation/
 │   │   │   ├── midi/                # MIDI recorder, export and playback timeline
-│   │   │   ├── play/[id]/           # share link; opens the song in the shared songs dialog
+│   │   │   ├── play/[id]/           # share link; opens the song, or "Song not found", in the shared songs dialog
 │   │   │   ├── share/               # share API client and store, mock fixtures, save and songs dialogs, piano roll
 │   │   │   ├── tutorial/
 │   │   │   ├── PipelineDiagnostics.tsx # opt-in metrics and report export
 │   │   │   ├── CameraContext.tsx
 │   │   │   ├── CameraStatusOverlay.tsx
 │   │   │   ├── SheetAlignment.tsx        # saved/current sheet-reference comparison and legend
-│   │   │   ├── MarkerTrackingOverlay.tsx
+│   │   │   ├── CVOverlayCoordinator.tsx # Vision snapshot/session coordinator
 │   │   │   ├── globals.css          # --color-* theme tokens
 │   │   │   ├── layout.tsx
 │   │   │   ├── lighting.ts
 │   │   │   ├── page.tsx
 │   │   │   ├── SideNav.tsx          # shared responsive nav tabs
-│   │   │   ├── useKeyboardLayout.ts # shared layout subscription
-│   │   │   └── useHandLandmarker.ts
-│   │   ├── cv/                      # ArUco detection, homography, key geometry
+│   │   │   └── useKeyboardLayout.ts # shared layout subscription
+│   │   ├── cv/                      # Vision workers and shared geometry
+│   │   │   ├── calibration.ts       # version 2 setup validation/storage
 │   │   │   ├── keyboardLayout.ts    # octave/start/paper dimensions and validation
-│   │   │   ├── contactPipeline.ts    # individual overlap, knuckle, and shadow checks
-│   │   │   ├── liveContactPipeline.ts # controller: eligibility, shadow worker/history, releases
-│   │   │   ├── combinedContact.ts    # contact state/gate types and timing constants
-│   │   │   ├── finger.ts             # per-finger state owner and checkState entry point
-│   │   │   ├── fingerVelocity.ts     # bounded palm-normalized speed and onset velocity
-│   │   │   ├── shadowHeuristics.ts   # prototype RGB k-means dark-region segmentation
-│   │   │   └── shadowWorker.ts       # bounded background shadow segmentation
-│   │   ├── events/                  # shared schema, clocks, session and audio adapter
+│   │   │   ├── visionCameraPipeline.ts # bounded fresh-camera scheduler
+│   │   │   ├── visionReplay.ts      # ordered offline production-worker client
+│   │   │   └── videoEvaluation.ts   # version 2 sidecar validation and scoring
+│   │   ├── events/                  # shared schema, clocks, session, chromatic snapshot producer and audio adapter
 │   │   ├── lib/                     # shared utilities (versioned storage, recordings API schema)
+│   │   │   ├── calibrationProfiles.ts # named step 1 calibration profiles
 │   │   │   └── keyboardSettings.ts  # persisted layout and synchronous invalidation
+│   │   │   ├── blockedNameWords.json # CMU blocked words for shared names (#280)
+│   │   │   ├── keyboardSettings.ts  # persisted layout and synchronous invalidation
+│   │   │   └── nameFilter.ts        # whole-word blocked-name matching
 │   │   ├── server/                  # server-only Supabase access and recordings handlers
-│   │   └── shims/                   # empty fs shim and type-only MIDI declaration bridge
+│   │   └── shims/                   # type-only MIDI declaration bridge
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── vitest.config.mts            # discovers tests/frontend/
@@ -119,6 +127,7 @@ MakeShift/
 ├── tests/
 │   ├── README.md                    # commands, known defects, RCA log
 │   ├── verification_test_inventory.md
+│   ├── cv/                        # standalone native pipeline and camera CLI tests
 │   ├── audio/
 │   │   ├── test_audio.cpp
 │   │   └── test_audio_events.cpp
@@ -141,6 +150,9 @@ MakeShift/
 │   │   ├── homePage.test.ts
 │   │   ├── supabaseHealth.test.ts    # /api/health database check
 │   │   ├── recordingsApi.test.ts     # recordings routes and client, mocked database
+│   │   ├── nameFilter.test.ts        # blocked-name matching, schema and upload route
+│   │   ├── shareNameFeedback.test.tsx # blocked-name messages in the share forms
+│   │   ├── sharedSongLink.test.tsx   # /play/<id> redirect, playback, MIDI and missing song
 │   │   ├── pianoIntegration.test.ts # deterministic note-to-audio/MIDI/feedback
 │   │   ├── fingerVelocity.test.ts   # motion estimator, lifecycle and DSP response
 │   │   ├── sheetAlignment.test.tsx     # saved/current outline freshness and camera compatibility
@@ -159,6 +171,7 @@ MakeShift/
 │   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, calibration nav
 │   │   ├── midiUtils.test.ts
 │   │   ├── storage.test.ts           # versioned localStorage module
+│   │   ├── calibrationProfiles.test.ts # profile storage and legacy flag absence
 │   │   └── check-contrast.mjs
 │   ├── python/
 │   │   ├── test_piano_sheets.py    # rendered PDF/ArUco/assembly checks
@@ -242,8 +255,8 @@ future exception must be reviewed in a PR identifying the advisory, affected
 package/version, exposure rationale and follow-up/review date.
 
 This is a changed-dependency check, not an audit of every existing dependency.
-It does not reliably detect previously unknown malicious releases. The exact
-MediaPipe pin and committed lockfile remain unchanged. Alerts and human review
+It does not reliably detect previously unknown malicious releases. The committed lockfile records the remaining dependencies; #297 removes the
+MediaPipe and OpenCV.js frontend packages. Alerts and human review
 complement this check as described below.
 
 A failed check means do not merge under the team's CI policy. Branch
