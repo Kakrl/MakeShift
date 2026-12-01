@@ -61,6 +61,7 @@ it separates existing behavior from planned work and links implementation issues
 | `tests/cv/` | Native CV suites and native/WASM Node/browser-worker parity checks |
 | `tests/` | Test inventory, testing guide, and suite subdirectories |
 | `tests/audio/` | C++ GoogleTest audio and queue suites |
+| `tests/database/` | Disposable PostgreSQL migration and replay-ranking regressions |
 | `tests/frontend/` | Vitest MIDI tests and contrast audit |
 | `tests/python/` | Python tests (currently a placeholder) |
 | `tests/automation/` | Repository-process RCA tests |
