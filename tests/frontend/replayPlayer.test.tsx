@@ -46,6 +46,26 @@ it.each([1, 10000, 29999, 30000, 60000])("submits once at the active-listening t
   expect(onReplay).toHaveBeenCalledOnce();
 });
 
+it.each([
+  [29999.4, 15000],
+  [29999.5, 30000],
+  [29999.6, 30000],
+  [30000.4, 30000],
+])("uses the stored-duration threshold for a %s ms song", async (duration, expectedThreshold) => {
+  const onReplay = vi.fn<(listenedMs: number) => Promise<{ counted: boolean }>>(
+    async () => ({ counted: true }),
+  );
+  render(<SharedPlayer recording={song(duration)} onReplay={onReplay} />);
+
+  expect(replayThresholdMs(duration)).toBe(expectedThreshold);
+  await click("Play");
+  await advance(expectedThreshold - 1);
+  expect(onReplay).not.toHaveBeenCalled();
+  await advance(33);
+  expect(onReplay).toHaveBeenCalledOnce();
+  expect(onReplay.mock.calls[0][0]).toBeGreaterThanOrEqual(expectedThreshold);
+});
+
 it("keeps pause and seek within an attempt, then allows Play again", async () => {
   const onReplay = vi.fn<(listenedMs: number) => Promise<{ counted: boolean }>>(async () => ({ counted: true }));
   render(<SharedPlayer recording={song(10000)} onReplay={onReplay} />);
@@ -58,6 +78,31 @@ it("keeps pause and seek within an attempt, then allows Play again", async () =>
   await click("Pause"); await click("Play"); await advance(10000);
   expect(onReplay).toHaveBeenCalledOnce();
   await click("Play again"); await advance(5032);
+  expect(onReplay).toHaveBeenCalledTimes(2);
+});
+
+it("Play again waits for new listening before submitting another replay", async () => {
+  const onReplay = vi.fn(async () => ({ counted: true }));
+  render(<SharedPlayer recording={song(10000)} onReplay={onReplay} />);
+
+  await click("Play");
+  await advance(10032);
+  expect(onReplay).toHaveBeenCalledTimes(1);
+
+  let finishLoading!: () => void;
+  vi.mocked(browserAudio.initialize).mockImplementationOnce(
+    () => new Promise<void>(resolve => { finishLoading = resolve; }),
+  );
+  await click("Play again");
+  expect(onReplay).toHaveBeenCalledTimes(1);
+  await advance(10000);
+  expect(onReplay).toHaveBeenCalledTimes(1);
+
+  await act(async () => { finishLoading(); });
+  expect(onReplay).toHaveBeenCalledTimes(1);
+  await advance(4999);
+  expect(onReplay).toHaveBeenCalledTimes(1);
+  await advance(33);
   expect(onReplay).toHaveBeenCalledTimes(2);
 });
 

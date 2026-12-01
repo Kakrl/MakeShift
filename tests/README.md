@@ -3423,3 +3423,58 @@ Hosted migration, PostgREST access, deployment round trip, concurrent-request
 stress and physical listening remain unverified. GitHub Actions evidence for
 this change remains pending. The metric intentionally has no retries or
 server-enforced deduplication; see [the contract](../docs/supabase.md#qualifying-replays-and-recommendations-290).
+
+## PR #302 Play again review fix (2026-12-01)
+
+Review [comment 1](https://github.com/Kakrl/MakeShift/pull/302#discussion_r4743447381)
+identified stale listening credit during asynchronous audio initialization.
+The player clears its submission flag on Play again, so the timeline must reset
+position and listening credit synchronously before entering loading. The reset
+now happens before awaiting audio initialization; pause/resume still preserves
+credit because the position is not at the end.
+
+Added `Play again waits for new listening before submitting another replay`
+in [replayPlayer.test.tsx](frontend/replayPlayer.test.tsx). It completes a
+10-second song, delays the second audio initialization for 10 seconds, and
+asserts no additional submission on click, while loading, on initialization
+completion or at 4,999 ms of new playback. A second submission is allowed only
+after five seconds of new listening. Inventory REPLAY-01 covers this regression.
+
+Execution against PR head 40a0061 plus this uncommitted fix:
+
+- Before changing the timeline, the new regression failed immediately after
+  Play again: two submissions were observed instead of one.
+- After the fix, player/timeline suites passed all 47 tests; the full Vitest
+  run passed all 941 tests across 51 files.
+- Lint, TypeScript, all 37 contrast pairs and production build passed.
+- GitHub Actions execution for this follow-up is pending; no physical audio,
+  camera or hosted-database verification is claimed. Browser runners were not
+  rerun for this reset change.
+- The fractional-duration review comment is separate and is not addressed here.
+
+## PR #302 fractional-duration review fix (2026-12-01)
+
+Review [comment 2](https://github.com/Kakrl/MakeShift/pull/302#discussion_r4743452557)
+identified different thresholds for raw note durations and the whole-millisecond
+duration stored by uploads. The shared threshold helper now rounds duration
+with Math.round, matching upload storage. The player rounds listening time to
+whole milliseconds before comparison/submission, so a 29,999.6 ms performance
+can report 30,000 ms at completion rather than submit early or never qualify.
+The existing positive-duration guard now uses the rounded duration as well.
+No SQL or database configuration changed.
+
+Four parameterized player regressions use explicit expected thresholds:
+29,999.4 ms requires 15,000 ms; 29,999.5, 29,999.6 and 30,000.4 ms each require
+30,000 ms. They assert no early submission, one submission after qualification,
+and a submitted listening total meeting the expected threshold. Before the fix,
+the .5 and .6 cases failed with 15,000 instead of 30,000 ms. REPLAY-01 maps
+this coverage alongside the first review fix.
+
+Local execution on 2026-12-01, PR head 40a0061 plus both review fixes:
+
+- Player, timeline and shared-query suites: 68 tests passed.
+- Full Vitest: 945 passed across 51 files.
+- Lint, TypeScript and production build passed. The 37 contrast pairs passed
+  during the first review fix; this follow-up changes no colors or styles.
+- New GitHub Actions execution, browser reruns, physical audio and hosted
+  database round trips remain unverified for these unpushed changes.

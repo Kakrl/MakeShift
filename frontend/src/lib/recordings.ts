@@ -46,7 +46,8 @@ export type RecordingSort = (typeof RECORDING_SORTS)[number];
 
 /** Wall-clock playing time required for a replay; zero-duration songs never qualify. */
 export function replayThresholdMs(durationMs: number): number {
-  return durationMs >= 30000 ? 30000 : Math.ceil(durationMs / 2);
+  const storedDurationMs = Math.round(durationMs);
+  return storedDurationMs >= 30000 ? 30000 : Math.ceil(storedDurationMs / 2);
 }
 /** Sheets come in one, two and three octaves. */
 export const OCTAVE_CHOICES = [1, 2, 3] as const;

@@ -301,6 +301,10 @@ export function createPlaybackTimeline(
       if (state === "disposed" || pauseWhenHidden()) return false;
       if (state === "playing") return true;
       if (state === "loading") return false;
+      if (position >= durationMs) {
+        position = 0;
+        listenedMs = 0;
+      }
       cancelTimer();
       const ticket = generation;
       state = "loading";
@@ -310,10 +314,6 @@ export function createPlaybackTimeline(
         if (ticket !== generation || pauseWhenHidden()) return false;
         if (audio.claimPlayback && !audio.claimPlayback()) { fail("Audio playback ownership unavailable"); return false; }
         if (ticket !== generation) return false;
-        if (position >= durationMs) {
-          position = 0;
-          listenedMs = 0;
-        }
         begin();
         return error === null;
       } catch (cause) {

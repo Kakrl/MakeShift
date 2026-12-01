@@ -269,7 +269,9 @@ update occur together in one UPDATE.
 
 For songs at least 30 seconds long, qualification requires 30 seconds of active
 wall-clock playback. Shorter songs require half their duration, rounded up to
-whole milliseconds. Zero-duration songs never qualify. Pause, initialization,
+whole milliseconds. Qualification uses duration rounded to whole milliseconds,
+matching upload storage; the player also rounds elapsed listening to whole
+milliseconds before comparison and submission. Zero-duration songs never qualify. Pause, initialization,
 audio failure and skipped positions do not add listening time. Backward seeks
 allow further actual listening; speed changes do not multiply elapsed time.
 Pause/resume stays in one attempt; Play again starts another. Private players

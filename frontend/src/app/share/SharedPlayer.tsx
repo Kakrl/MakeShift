@@ -93,10 +93,12 @@ export default function SharedPlayer({
     if (!timeline) return;
     const step = () => {
       const snapshot = timeline.getSnapshot();
-      if (onReplay && snapshot.durationMs > 0 && !replaySubmitted.current &&
-          snapshot.listenedMs >= replayThresholdMs(snapshot.durationMs)) {
+      const durationMs = Math.round(snapshot.durationMs);
+      const listenedMs = Math.round(snapshot.listenedMs);
+      if (onReplay && durationMs > 0 && !replaySubmitted.current &&
+          listenedMs >= replayThresholdMs(durationMs)) {
         replaySubmitted.current = true;
-        void onReplay(Math.floor(snapshot.listenedMs)).catch(() => {
+        void onReplay(listenedMs).catch(() => {
           // Best-effort metric: a failure neither retries nor interrupts audio.
         });
       }
