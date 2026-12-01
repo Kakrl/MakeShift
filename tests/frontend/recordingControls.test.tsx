@@ -11,6 +11,7 @@ vi.setConfig({ testTimeout: 20_000 });
 const fixtures = vi.hoisted(() => ({
   invalidate: null as null | (() => void),
   keys: null as null | ((keys: number[]) => void),
+  keyVelocities: new Map<number, number>(),
   initializeAudio: vi.fn(async () => {}),
   prepareClicks: vi.fn(async () => true),
   deferredClickMessages: null as null | (() => void)[],
@@ -137,6 +138,7 @@ beforeEach(async () => {
   fixtures.deferredClickFrames = null;
   fixtures.recorder = null;
   currentKeys = [];
+  fixtures.keyVelocities.clear();
   fixtures.takes.length = 0;
   fixtures.missNextDetection = false;
   fixtures.markerShift = 0;
@@ -310,8 +312,8 @@ it("dispatches a chord and release/repress before React commits the Vision snaps
     fixtures.keys?.(chord);
     fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
-    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(1, 48, 0.2);
-    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(2, 52, 0.2);
+    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(1, 48, 0.45);
+    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(2, 52, 0.45);
     fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
     now += 40;
@@ -324,10 +326,10 @@ it("dispatches a chord and release/repress before React commits the Vision snaps
   await advance(60);
   await click(button("Stop recording"));
   expect(fixtures.takes.at(-1)!.notes).toEqual([
-    { pitch: "C3", velocity: 20, startMs: 0, durationMs: 40 },
-    { pitch: "E3", velocity: 20, startMs: 0, durationMs: 40 },
-    { pitch: "C3", velocity: 20, startMs: 40, durationMs: 60 },
-    { pitch: "E3", velocity: 20, startMs: 40, durationMs: 60 },
+    { pitch: "C3", velocity: 45, startMs: 0, durationMs: 40 },
+    { pitch: "E3", velocity: 45, startMs: 0, durationMs: 40 },
+    { pitch: "C3", velocity: 45, startMs: 40, durationMs: 60 },
+    { pitch: "E3", velocity: 45, startMs: 40, durationMs: 60 },
   ]);
 });
 
@@ -338,7 +340,7 @@ it("accepts a black-key offset from the Vision snapshot", async () => {
 
   await keys(1); // Synthetic C# offset.
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(49, 0.2);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(49, 0.45);
   await advance(0);
   expect(host.querySelector('[data-key-midi="49"][data-key-active="true"]')?.getAttribute("fill"))
     .toBe("var(--color-blue)");
@@ -355,7 +357,7 @@ it("switches the output when the Vision key snapshot changes", async () => {
   vi.mocked(browserAudio.noteOff).mockClear();
 
   await keys(0);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.2);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.45);
   now += 20;
   await keys(4);
 
@@ -371,7 +373,7 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
 
   await keys(0, 0);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.2);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.45);
 
   await keys(0);
   expect(browserAudio.noteOff).not.toHaveBeenCalled();
@@ -380,13 +382,21 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
 });
 
-it("uses the fixed Vision onset velocity for audio and MIDI", async () => {
+it("uses measured onset velocity for audio and MIDI and preserves the original held note", async () => {
   await start();
+  fixtures.keyVelocities.set(0, 0.3);
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.3);
+  fixtures.keyVelocities.set(0, 0.95);
+  fixtures.keyVelocities.set(4, 0.85);
   await keys(0, 4);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.2);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(52, 0.2);
-  await advance(40); await keys(); await click(button("Stop recording"));
-  expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([20, 20]);
+  expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(52, 0.85);
+  expect(browserAudio.noteOff).not.toHaveBeenCalled();
+  await advance(40);
+  await keys();
+  await click(button("Stop recording"));
+  expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([30, 85]);
 });
 
 it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after recalibration", async (octaves) => {
@@ -407,7 +417,7 @@ it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after 
   await advance(10_000);
   await click(enable);
   await keys(12 * octaves);
-  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(60 + 12 * octaves, 0.2);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(60 + 12 * octaves, 0.45);
   await advance(0);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain(`C${4 + octaves}`);
 });
@@ -662,7 +672,7 @@ it("records a same-turn press before Stop drains deferred consumers", async () =
   await start();
   await keys(0);
   await click(button("Stop recording"));
-  expect(fixtures.takes.at(-1)!.notes).toMatchObject([{ pitch: "C3", velocity: 20, durationMs: 0 }]);
+  expect(fixtures.takes.at(-1)!.notes).toMatchObject([{ pitch: "C3", velocity: 45, durationMs: 0 }]);
 });
 
 it("requests a reference using the temporary control without changing saved calibration", async () => {

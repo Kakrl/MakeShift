@@ -232,3 +232,18 @@ individual keys, endpoints, a chromatic sweep and a chord spanning the range.
 The printed keyboard retains its separate 1–3 octave scope. Full-range audio
 verification covers production graph output and pitch at 44.1, 48 and 96 kHz,
 with listening and physical latency tracked separately.
+
+### Key-tip contact targets (#278)
+
+Requirements 1.2 and 2.1 include physical key-tip targets on the one- to
+three-octave printed layouts. The browser projects the same white and black
+squares it uses to gate new notes. Onsets require a Vision-confirmed press
+anchor inside the corresponding square. Vision retains confirmed anchors
+using its distance-based tip matching across frames. Synthetic projection,
+worker delivery and PDF tests precede real-paper alignment and paired
+accuracy and onset measurements.
+
+Requirement 2.4 includes a Vision onset velocity estimated from projected
+fingertip approach speed. Audio and MIDI capture use the estimate or a
+fallback on the confirmed press frame. Physical dynamic range and reliability
+across camera angles remain verification targets.

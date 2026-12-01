@@ -233,7 +233,7 @@ it.each([
   expect(audio.noteOn).toHaveBeenCalledTimes(1);
   const producer = createChromaticKeyProducer(gate);
   producer([layout.octaves * 12], now, next);
-  expect(audio.noteOn).toHaveBeenLastCalledWith(layout.startingMidi + layout.octaves * 12, 0.2);
+  expect(audio.noteOn).toHaveBeenLastCalledWith(layout.startingMidi + layout.octaves * 12, 0.45);
 });
 
 it("cancels pending audio startup when the layout changes", async () => {
