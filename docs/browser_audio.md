@@ -416,13 +416,11 @@ remembered as suppressed until keyup, for both Hold and Toggle.
 
 ## Piano volume (#228)
 
-Home also has a **Live key velocity** slider for new webcam notes. It defaults
-to 45% and accepts 1–100%. The selected percentage maps to normalized onset
-velocity for audio and to the recorder's 1–100 velocity scale for MIDI export.
-Held notes keep the velocity they started with, and previously recorded notes
-play at their saved velocities. The browser saves the setting under
-`makeshift:live-key-velocity:v1`. Vision currently uses the same selected
-velocity for every new press.
+For new webcam notes, Vision's confirmed tip anchor can carry an estimated
+onset velocity. Audio and MIDI capture use that same value, with 0.45 as a
+fallback when the motion estimate is unavailable. Held notes keep their
+onset velocity, and playback uses the velocities saved in the recording.
+See [the camera integration](cv_wasm.md) for the speed mapping and limitations.
 
 Home and the Songs dialog share a labeled native keyboard slider (0–200%).
 Zero mutes, 100% retains the base velocity curve, and 200% expands strong strikes

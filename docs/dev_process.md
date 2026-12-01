@@ -94,7 +94,6 @@ MakeShift/
 │   │   │   ├── CameraStatusOverlay.tsx
 │   │   │   ├── SheetAlignment.tsx        # saved/current sheet-reference comparison and legend
 │   │   │   ├── CVOverlayCoordinator.tsx # Vision snapshot/session coordinator
-│   │   │   ├── LiveKeyVelocityControl.tsx # Home onset velocity slider
 │   │   │   ├── globals.css          # --color-* theme tokens
 │   │   │   ├── layout.tsx
 │   │   │   ├── lighting.ts
@@ -105,6 +104,7 @@ MakeShift/
 │   │   │   ├── calibration.ts       # version 2 setup validation/storage
 │   │   │   ├── keyboardLayout.ts    # octave/start/paper dimensions and validation
 │   │   │   ├── visionCameraPipeline.ts # bounded fresh-camera scheduler
+│   │   │   ├── visionFingerSpeed.ts # projected approach speed for onset velocity
 │   │   │   ├── visionReplay.ts      # ordered offline production-worker client
 │   │   │   └── videoEvaluation.ts   # version 2 sidecar validation and scoring
 │   │   ├── events/                  # shared schema, clocks, session, chromatic snapshot producer and audio adapter
@@ -113,7 +113,6 @@ MakeShift/
 │   │   │   └── keyboardSettings.ts  # persisted layout and synchronous invalidation
 │   │   │   ├── blockedNameWords.json # CMU blocked words for shared names (#280)
 │   │   │   ├── keyboardSettings.ts  # persisted layout and synchronous invalidation
-│   │   │   ├── liveKeyVelocity.ts   # persisted webcam onset velocity
 │   │   │   └── nameFilter.ts        # whole-word blocked-name matching
 │   │   ├── server/                  # server-only Supabase access and recordings handlers
 │   │   └── shims/                   # type-only MIDI declaration bridge
@@ -167,6 +166,7 @@ MakeShift/
 │   │   ├── midiExport.browser.mjs  # production Export UI and downloaded MIDI bytes
 │   │   ├── cameraLayout.browser.mjs # home camera feed 16:9 across viewports
 │   │   ├── keyboardLayout.test.ts   # physical layout proportions and MIDI bounds
+│   │   ├── visionFingerSpeed.test.ts # onset motion, matching and fallback
 │   │   ├── keyBoundary.test.ts      # projected key interior and gray-band geometry
 │   │   ├── keyboardLayout.browser.mjs # production layout/override/persistence controls
 │   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, calibration nav

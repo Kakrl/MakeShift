@@ -1,5 +1,6 @@
 import type { LiveSession } from "./liveSession";
-import { liveKeyVelocitySnapshot } from "../lib/liveKeyVelocity";
+
+const FALLBACK_VELOCITY = 0.45;
 
 /** One complete chromatic snapshot per frame, with the session ID captured before processing. */
 export function createChromaticKeyProducer(session: LiveSession) {
@@ -10,6 +11,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
     keys: readonly number[],
     timestampMs: number,
     capturedSessionId: string | null,
+    velocities?: ReadonlyMap<number, number>,
   ) => {
     const id = session.sessionId;
     if (!id || capturedSessionId !== id) return;
@@ -39,12 +41,15 @@ export function createChromaticKeyProducer(session: LiveSession) {
     }
     for (const key of current) {
       if (active.has(key)) continue;
+      const measured = velocities?.get(key);
+      const velocity = measured !== undefined && measured > 0 && measured <= 1
+        ? measured : FALLBACK_VELOCITY;
       const pressId = ++press;
       const result = session.noteOn(
         id,
         pressId,
         start + key,
-        liveKeyVelocitySnapshot() / 100,
+        velocity,
         timestampMs,
       );
       if (result !== "accepted" && result !== "suppressed") return;

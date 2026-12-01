@@ -243,7 +243,7 @@ using its distance-based tip matching across frames. Synthetic projection,
 worker delivery and PDF tests precede real-paper alignment and paired
 accuracy and onset measurements.
 
-Requirement 2.4 also covers a player-selected onset velocity for Vision
-notes. Home defaults to 45% and persists the preference for new notes.
-Audio and MIDI capture use the same onset value. Camera-derived dynamics
-remain a separate verification target.
+Requirement 2.4 includes a Vision onset velocity estimated from projected
+fingertip approach speed. Audio and MIDI capture use the estimate or a
+fallback on the confirmed press frame. Physical dynamic range and reliability
+across camera angles remain verification targets.

@@ -13,7 +13,6 @@ import { scorePlayAlongPress, startPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
-import LiveKeyVelocityControl from "./LiveKeyVelocityControl";
 import PageTopBar from "./PageTopBar";
 import {
   createRecorder,
@@ -896,10 +895,7 @@ export default function Home() {
         </SideNav>
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <VolumeControl />
-        <LiveKeyVelocityControl />
-      </div>
+      <VolumeControl />
       <PedalControls active={liveStatus.state === "playing" && countInBeat === null && !audioPreparing} clearRef={pedalClearRef} onTransition={state => { session.flushNotes(); recorder.pedals(state); }} />
       {hasRecordings && (
         <div className="flex justify-center pl-(--gutter-l) pr-(--gutter-r) py-4 lg:justify-start">

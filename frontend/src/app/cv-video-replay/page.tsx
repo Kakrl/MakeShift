@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseCvVideoCase, scoreTransitions, summarizeFramePerformance, transitionsFromFrames,
   type ActiveKeyFrame, type TimedFrameResult } from "../../cv/videoEvaluation";
 import { VisionReplay } from "../../cv/visionReplay";
-import { createTargetKeyFilter } from "../../cv/keyboardGeometry";
+import { createTargetPressMatcher } from "../../cv/keyboardGeometry";
 
 function waitForEvent(target: EventTarget, name: string, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -66,7 +66,7 @@ export default function CvVideoReplayPage() {
     try {
       const videoCase = parseCvVideoCase(JSON.parse(await sidecarFile.text()));
       const { octaves, startingMidiNote } = videoCase.calibration.keyboard;
-      const targetKeys = createTargetKeyFilter({
+      const matchTargets = createTargetPressMatcher({
         octaves, startingMidi: startingMidiNote, whiteKeys: 7 * octaves + 1,
       });
       active();
@@ -109,7 +109,7 @@ export default function CvVideoReplayPage() {
         if (!result.referenceReady || !result.homographyReady) throw new Error("Vision reference was lost during replay");
         const wallEndMs = performance.now();
         keys.push({ frame, mediaTimeMs, activeKeyIndexes:
-          regionMode === "targets" ? targetKeys(result) : result.pressedKeys });
+          regionMode === "targets" ? [...matchTargets(result).keys()] : result.pressedKeys });
         timings.push({ frame, mediaTimeMs, wallStartMs, wallEndMs,
           processMs: wallEndMs - wallStartMs, inferenceMs: null, result: null });
         frameStages.push({ frame, seekMs, workerMs: processMs, roundTripMs: wallEndMs - wallStartMs });

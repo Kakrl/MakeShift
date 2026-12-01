@@ -156,12 +156,24 @@ existing local/preview `?dev=1` bypass remains available. Matching paper/playabl
 octaves are required; unsupported mixed settings show a recovery message.
 
 `createChromaticKeyProducer` differences complete snapshots into note-on/off,
-adds starting MIDI pitch and reads the live key velocity for each onset.
+adds starting MIDI pitch and uses per-key onset velocity when available.
 It reuses LiveSession,
 NoteSession, AudioWorklet, MIDI recording, count-in and accepted-pitch feedback.
 No frontend landmark model is loaded. Calibration and video replay now use
 the same worker; legacy modules were removed in #297. This is software integration,
 not physical accuracy or latency verification.
+
+For velocity, the camera client projects detected fingertip positions into
+sheet coordinates and matches tips across adjacent frames using mutual
+nearest neighbors. It rejects ambiguous matches and samples outside 5–100 ms
+of camera time. The strongest of up to two recent approach segments within
+100 ms maps 25–220 mm/s to normalized velocity 0.30–0.95, clamped at the ends.
+These are starting values for tuning. A confirmed target anchor must match
+the current fingertip to use its estimate. Missing or invalid history uses
+0.45, and held notes keep their onset velocity. Reference and session changes
+discard motion history. The estimate uses projected motion, so a nearly
+straight-down tap may show little motion. Physical soft/fast separation,
+chords and viewpoint sensitivity still require camera testing.
 
 ## Frontend cleanup (#297)
 

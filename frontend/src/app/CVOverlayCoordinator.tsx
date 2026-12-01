@@ -86,6 +86,7 @@ export default function CVOverlayCoordinator({
         camera: observedCamera,
         timestampMs,
         sessionId,
+        velocities,
       }) => {
         if (disposed) return;
         if (revision !== null && next.referenceRevision !== revision)
@@ -99,7 +100,7 @@ export default function CVOverlayCoordinator({
         if (valid && next.referenceReady && next.homographyReady) {
           session.observeTracking();
           // Frame observation time and session identity were captured before worker processing.
-          producer(next.pressedKeys, timestampMs, sessionId);
+          producer(next.pressedKeys, timestampMs, sessionId, velocities);
         }
         homographyRef.current = next.geometry?.sheetToFrame ?? null;
         // Musical delivery above never waits for this drawing snapshot.

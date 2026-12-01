@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LAYOUT, keyboardWidthMm, MARKER_INSET_MM, paperFits, startingNotes, usableLayout, validLayout } from "../../frontend/src/cv/keyboardLayout";
-import { createTargetKeyFilter, getKeyTargets, getPianoCorners, getWhiteKeyPolygons, projectKeyRegions } from "../../frontend/src/cv/keyboardGeometry";
+import { createTargetPressMatcher, getKeyTargets, getPianoCorners, getWhiteKeyPolygons, projectKeyRegions } from "../../frontend/src/cv/keyboardGeometry";
 import { computeHomography, invertHomography, projectPoint } from "../../frontend/src/cv/homography";
 import { PAGE_CORNERS } from "../../frontend/src/cv/calibration";
 import type { Point } from "../../frontend/src/cv/types";
@@ -21,10 +21,10 @@ describe("actual-size octave layouts", () => {
     const regions = getKeyTargets(layout);
     const projected = projectKeyRegions(homography, regions)!;
     const geometry = { frameToSheet: invertHomography(homography)! };
-    const filter = createTargetKeyFilter(layout);
-    const hit = (point: Point, key: number) => filter({
+    const match = createTargetPressMatcher(layout);
+    const hit = (point: Point, key: number) => [...match({
       geometry, pressedKeys: [key], pressRanges: [{ anchor: point }],
-    });
+    }).keys()];
     const verify = (polygon: Point[], center: number, length: number, size: number, index: number) => {
       const left = center - size / 2;
       const right = center + size / 2;

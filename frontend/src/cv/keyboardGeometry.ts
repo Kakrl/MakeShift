@@ -7,6 +7,9 @@ import { blackKeyIndexToMidi, keyIndexToMidi } from "./noteMap";
 const BLACK_KEY_WIDTH_MM = 13.7;
 const BLACK_KEY_LENGTH_MM = 90;
 const WHITE_KEY_LENGTH_MM = 150;
+const KEY_TOP = 0.1;
+const KEY_BOTTOM = 0.9;
+export const MARKER_HEIGHT_MM = WHITE_KEY_LENGTH_MM / (KEY_BOTTOM - KEY_TOP);
 const BLACK_KEY_BOUNDARIES = [1, 2, 4, 5, 6] as const;
 
 export const PIANO_CORNERS = getPianoCorners(DEFAULT_LAYOUT);
@@ -18,8 +21,8 @@ export function getPianoCorners(layout: KeyboardLayout = DEFAULT_LAYOUT): Point[
   const markerSpan = keyboardWidthMm(paperOctaves(layout)) - 2 * MARKER_INSET_MM;
   const left = -MARKER_INSET_MM / markerSpan;
   const right = left + keyboardWidthMm(layout.octaves) / markerSpan;
-  return [{ x: left, y: 0.1 }, { x: right, y: 0.1 },
-    { x: right, y: 0.9 }, { x: left, y: 0.9 }];
+  return [{ x: left, y: KEY_TOP }, { x: right, y: KEY_TOP },
+    { x: right, y: KEY_BOTTOM }, { x: left, y: KEY_BOTTOM }];
 }
 
 function pointOnPiano(u: number, v: number, corners: Point[]): Point {
@@ -132,7 +135,7 @@ export function projectKeyRegions(
 }
 
 /** Only Vision-confirmed anchors inside their own key's printed target sound. */
-export function createTargetKeyFilter(layout: KeyboardLayout) {
+export function createTargetPressMatcher(layout: KeyboardLayout) {
   const { white, black } = getKeyTargets(layout);
   const targets = new Map<number, Point[]>();
   white.forEach((target, index) => {
@@ -148,16 +151,24 @@ export function createTargetKeyFilter(layout: KeyboardLayout) {
     pressedKeys: readonly number[];
     pressRanges: readonly { anchor: Point }[];
   }) => {
-    if (!geometry || !pressedKeys.length) return [];
-    const anchors = pressRanges.map(({ anchor }) => projectPoint(geometry.frameToSheet, anchor));
-    return pressedKeys.filter((key) => {
+    const matches = new Map<number, Point[]>();
+    if (!geometry || !pressedKeys.length) return matches;
+    const anchors = pressRanges.map(({ anchor }) => ({
+      anchor, sheet: projectPoint(geometry.frameToSheet, anchor),
+    }));
+    for (const key of pressedKeys) {
       const target = targets.get(key);
-      if (!target) return false;
+      if (!target) continue;
       const [topLeft, , bottomRight] = target;
-      return anchors.some((point) => point &&
-        point.x >= topLeft.x && point.x <= bottomRight.x &&
-        point.y >= topLeft.y && point.y <= bottomRight.y);
-    });
+      for (const { anchor, sheet } of anchors) {
+        if (!sheet || !(sheet.x >= topLeft.x && sheet.x <= bottomRight.x &&
+            sheet.y >= topLeft.y && sheet.y <= bottomRight.y)) continue;
+        const existing = matches.get(key);
+        if (existing) existing.push(anchor);
+        else matches.set(key, [anchor]);
+      }
+    }
+    return matches;
   };
 }
 

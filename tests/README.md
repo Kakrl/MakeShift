@@ -3405,6 +3405,9 @@ rejects an off-target anchor before dispatch.
 
 ### Live key velocity (PR #295)
 
+Historical verification of the 2026-11-30 slider, which was superseded by
+automatic velocity on 2026-12-01.
+
 The 45% default and a change to 70% reached audio and recording in the
 mocked Vision integration test. Changing the setting while holding a note
 preserved its original velocity and did not trigger an extra note-on.
@@ -3413,6 +3416,22 @@ Windows / Node 22.20.0 passed lint, TypeScript, all 908 Vitest tests,
 adjustment and persistence across reload at a 320 px viewport, fallback
 from an invalid stored value and independent Piano volume. Physical
 loudness was not measured.
+
+### Finger-speed velocity (PR #295)
+
+On 2026-12-01, Windows / Node 22.20.0 passed lint, TypeScript, all 916
+Vitest tests, 40 contrast pairs and the production build. Tests covered
+faster and slower motion, ambiguous and stale tracking, target-confirmed
+camera-time dispatch and the audio/MIDI onset latch.
+
+Edge 158 passed deployment, keyboard layout and audio checks. In a separate
+smoke test, synthetic RGBA input at the camera readback boundary used a
+30 fps media clock and the same target and contact frame for both trials.
+The production Vision worker and AudioWorklet received MIDI pitch 53 with
+velocities 0.30 and 0.95 after 1-pixel and 21-pixel approach displacements,
+respectively. This verifies the software signal path. Physical soft/fast
+separation, real webcam exposure and cadence, and acoustic dynamic range
+still require measurement.
 
 Physical printing, camera alignment,
 paired false/missed/wrong-note counts and onset timing remain pending. The

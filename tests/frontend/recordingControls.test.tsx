@@ -11,6 +11,7 @@ vi.setConfig({ testTimeout: 20_000 });
 const fixtures = vi.hoisted(() => ({
   invalidate: null as null | (() => void),
   keys: null as null | ((keys: number[]) => void),
+  keyVelocities: new Map<number, number>(),
   initializeAudio: vi.fn(async () => {}),
   prepareClicks: vi.fn(async () => true),
   deferredClickMessages: null as null | (() => void)[],
@@ -116,7 +117,6 @@ import { browserAudio } from "../../frontend/src/app/audio/audioEngine";
 import Home from "../../frontend/src/app/page";
 import Coordinator from "../../frontend/src/app/CVOverlayCoordinator";
 import { saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
-import { changeLiveKeyVelocity, DEFAULT_LIVE_KEY_VELOCITY } from "../../frontend/src/lib/liveKeyVelocity";
 import { getPlayAlong } from "../../frontend/src/app/midi/playAlong";
 
 let root: Root;
@@ -138,6 +138,7 @@ beforeEach(async () => {
   fixtures.deferredClickFrames = null;
   fixtures.recorder = null;
   currentKeys = [];
+  fixtures.keyVelocities.clear();
   fixtures.takes.length = 0;
   fixtures.missNextDetection = false;
   fixtures.markerShift = 0;
@@ -381,31 +382,21 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
 });
 
-it("records the live velocity selected at each onset and keeps held notes sounding", async () => {
+it("uses measured onset velocity for audio and MIDI and preserves the original held note", async () => {
   await start();
-  const slider = [...host.querySelectorAll("label")].find(label =>
-    label.textContent === "Live key velocity")!.control as HTMLInputElement;
-  expect(slider.value).toBe("45");
-  try {
-    await keys(0);
-    expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.45);
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(slider, "70");
-      slider.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-    });
-    expect(slider.getAttribute("aria-valuetext")).toBe("70%");
-    expect(localStorage.getItem("makeshift:live-key-velocity:v1")).toBe("70");
-    await keys(0, 4);
-    expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
-    expect(browserAudio.noteOn).toHaveBeenLastCalledWith(52, 0.7);
-    expect(browserAudio.noteOff).not.toHaveBeenCalled();
-    await advance(40);
-    await keys();
-    await click(button("Stop recording"));
-    expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([45, 70]);
-  } finally {
-    await act(async () => { changeLiveKeyVelocity(DEFAULT_LIVE_KEY_VELOCITY); });
-  }
+  fixtures.keyVelocities.set(0, 0.3);
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.3);
+  fixtures.keyVelocities.set(0, 0.95);
+  fixtures.keyVelocities.set(4, 0.85);
+  await keys(0, 4);
+  expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(52, 0.85);
+  expect(browserAudio.noteOff).not.toHaveBeenCalled();
+  await advance(40);
+  await keys();
+  await click(button("Stop recording"));
+  expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([30, 85]);
 });
 
 it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after recalibration", async (octaves) => {

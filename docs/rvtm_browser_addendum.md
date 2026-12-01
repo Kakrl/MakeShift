@@ -267,9 +267,10 @@ printed-keyboard range and physical latency measurement are separate.
 Requirements 1.1/6.2 retain validated calibration and recovery, now using a
 three-step Vision setup flow and version 2 camera/layout/geometry record.
 Hand-depth capture is removed; saved setup never restores a worker reference.
-Requirements 2.1/2.4 retain intentional contact and dynamics targets. Home
-can set a fixed velocity for new Vision notes, and physical velocity
-measurement remains planned. Replay uses explicit
+Requirements 2.1/2.4 retain intentional contact and dynamics targets. Vision
+provides projected fingertip-speed onset estimates and a fallback for
+missing history (2.4.1). Physical soft/fast separation remains pending
+(2.4.2). Replay uses explicit
 empty reference frames and chromatic labels, and rejects old sidecars until
 reviewed/migrated. Coverage maps to existing 1.1.2, 1.1.4, 1.1.6, 6.2.1,
 6.2.2, CV-VIDEO-01 and VISION-REPLAY-01 rows. Historical legacy tests are retired
