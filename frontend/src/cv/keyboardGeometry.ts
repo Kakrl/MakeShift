@@ -2,6 +2,7 @@ import type { Point } from "./types";
 import { projectPoint, type Homography } from "./homography";
 import { DEFAULT_LAYOUT, MARKER_INSET_MM, keyboardWidthMm, paperOctaves, validLayout, type KeyboardLayout } from "./keyboardLayout";
 import keyTargets from "./keyTargets.json";
+import { blackKeyIndexToMidi, keyIndexToMidi } from "./noteMap";
 
 const BLACK_KEY_WIDTH_MM = 13.7;
 const BLACK_KEY_LENGTH_MM = 90;
@@ -128,6 +129,36 @@ export function projectKeyRegions(
   return white.length && projectedWhite.every(validPolygon) && projectedBlack.every(validPolygon)
     ? { white: projectedWhite, black: projectedBlack }
     : null;
+}
+
+/** Only Vision-confirmed anchors inside their own key's printed target sound. */
+export function createTargetKeyFilter(layout: KeyboardLayout) {
+  const { white, black } = getKeyTargets(layout);
+  const targets = new Map<number, Point[]>();
+  white.forEach((target, index) => {
+    const midi = keyIndexToMidi(index, layout);
+    if (midi !== null) targets.set(midi - layout.startingMidi, target);
+  });
+  black.forEach((target, index) => {
+    const midi = blackKeyIndexToMidi(index, layout);
+    if (midi !== null) targets.set(midi - layout.startingMidi, target);
+  });
+  return ({ geometry, pressedKeys, pressRanges }: {
+    geometry: { frameToSheet: Homography } | null;
+    pressedKeys: readonly number[];
+    pressRanges: readonly { anchor: Point }[];
+  }) => {
+    if (!geometry || !pressedKeys.length) return [];
+    const anchors = pressRanges.map(({ anchor }) => projectPoint(geometry.frameToSheet, anchor));
+    return pressedKeys.filter((key) => {
+      const target = targets.get(key);
+      if (!target) return false;
+      const [topLeft, , bottomRight] = target;
+      return anchors.some((point) => point &&
+        point.x >= topLeft.x && point.x <= bottomRight.x &&
+        point.y >= topLeft.y && point.y <= bottomRight.y);
+    });
+  };
 }
 
 export function drawKeyPolygon(

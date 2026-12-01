@@ -92,11 +92,10 @@ the updated sheets to get the printed targets.
 In calibration, choose **1, 2 or 3 octaves**, the starting pitch assigned to
 the leftmost printed C, and the number of octaves actually assembled on paper.
 The application exposes 8, 15 or 22 white targets and 5, 10 or 15 black targets
-and maps their pitches to audio, MIDI and highlights. Tip containment is
-required to start a note, alongside calibrated knuckle eligibility and shadow
-contact evidence. Brief edge excursions up to 60 ms preserve a held note.
-Moving into another target releases the old note and requires fresh contact
-evidence before the new note can sound. Starting C
+and maps their pitches to audio, MIDI and highlights. Vision's shadow-based
+detection must confirm a press with an anchor inside that key's target.
+Vision can retain the confirmed anchor while it keeps matching a nearby
+fingertip. Starting C
 choices are restricted so the highest key never exceeds MIDI 127. If increasing
 the range would exceed the limit, the starting C moves to the highest valid C
 automatically.

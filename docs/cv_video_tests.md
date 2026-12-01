@@ -1,32 +1,29 @@
 # Running CV video tests
 
-This guide covers the current Playwright replay tool. It runs a recorded clip
-through the browser's video decoder, MediaPipe hand detector, ArUco marker
-detector, and the same live contact pipeline used by the app.
+The replay tool sends decoded RGBA frames through the production Vision module
+worker. It does not load a separate hand model or marker detector.
 
 ## Make a test case
 
-1. Record a **constant-frame-rate** clip with the printed keyboard and all four
-   ArUco markers visible. Include the whole press and release for every note.
-2. Copy [`cv_video_test_template.json`](cv_video_test_template.json) beside the
-   clip and edit the copy. Keep large video files wherever convenient; the
-   runner takes paths to the clip and sidecar separately.
-3. Set `video` to the clip filename and `framesPerSecond` to its constant frame
-   rate. The replay uses those values to seek each frame in order. The example
-   template uses 30 FPS; change it to match the recording.
-4. Set the keyboard `layoutId` and `startingMidiNote` to match the printed
-   sheet. The current replay recognizes layout IDs containing `one`, `two`, or
-   `three` to select the octave count.
-5. After doing calibration separately, put the 21 MediaPipe `{x, y, z}`
-   landmarks at each of the five calibration positions in `depthCaptures`.
-   Add captures for either hand you want in the dataset. Do not leave a capture
-   empty when running the test.
-6. Label each note in `events`: `hand` and `finger` identify the performer,
-   `keyIndex` is the zero-based index with white keys first, followed by black
-   keys from left to right, and `midiNote` is the note.
-   Give press and release a best-estimate frame plus earliest/latest plausible
-   frames. `fullyLabeledRange` covers the clip interval you reviewed, including
-   intervals where no note should be detected.
+1. Record constant-frame-rate footage with all four markers visible. Include
+   an empty-keyboard frame before the fully labeled interval.
+2. Copy [`cv_video_test_template.json`](cv_video_test_template.json). Set
+   `schemaVersion: 2`, the filename and the actual source frame rate.
+3. Set `calibration.keyboard.octaves` (1–3) and `startingMidiNote` (a supported
+   C root). Set `referenceFrame` to a manually verified empty-keyboard frame,
+   strictly before `fullyLabeledRange.startFrame`.
+4. Annotate each press/release and its earliest/latest plausible source frames.
+   `keyIndex` now means a chromatic offset: C=0, C#=1, D=2, through final C at
+   `12 * octaves`. `midiNote` must equal `startingMidiNote + keyIndex`.
+   Hand/finger fields remain annotation metadata; attribution is not scored.
+5. Review every frame in the labeled interval, including silence. A reference
+   frame containing hands produces an unsuitable baseline even if accepted.
+
+Version 1 sidecars use depth captures and white-strip indexes. The tool rejects
+them explicitly; convert pitches and choose an empty reference by reviewing the
+clip. Do not infer a reference frame or reinterpret old indexes automatically.
+Checked-in old sidecars/reports remain historical evidence; the automatic runner
+reports that they need migration before replaying them.
 
 ## Run it
 
@@ -74,58 +71,37 @@ the report; otherwise it is printed to the terminal.
 
 ## Read the report
 
-The replay pauses the video, seeks through frames in order, and advances the
-contact pipeline's clock using video time. It requests the MediaPipe GPU
-delegate and falls back to CPU if GPU initialization fails. The report records
-the selected delegate and WebGL renderer. ArUco detection follows the live
-250 ms acquisition / 10 s recheck cadence, retaining the last usable key
-geometry between scans. The replay starts the shadow worker when shadows are
-enabled and waits for each submitted shadow result at its capture time before
-advancing. This makes contact evidence repeatable across runs. Replay wall
-timings include this wait; live processing can drop samples while the worker
-is busy.
+Replay seeks each frame in order from the reference through the labeled end,
+transfers its pixels, and waits for the worker response before submitting the
+next frame. Capture must succeed on the designated reference frame. Lost
+reference/geometry fails the run. Navigation terminates the worker and cancels
+pending video waits. Video and worker operations have bounded timeouts.
 
-The report includes every detected transition, matched and unmatched expected
-and predicted events, and scores presses and releases separately. It also
-includes per-frame seek, marker, geometry, inference, contact-pipeline and
-total-CV timings, plus aggregate median, p95 and maximum values. Save the
-complete output with `CV_RESULT_FILE` to inspect all frames and transitions.
+The report scores press and release transitions by chromatic key, one-to-one,
+with the existing one-frame matching tolerance. It includes frame seek time,
+combined worker processing time, main-thread readback/worker round-trip time,
+and processing distributions. Reference/pre-roll frames are processed for state,
+but only transitions in the labeled interval are scored.
 
-The current score matches transitions by key and press/release type. Although
-the sidecar records hand and finger, finger attribution is not scored yet. The
-replay uses the app's current contact-technique defaults, with calibrated
-knuckle and shadow gates enabled. This runner is the fast ordered accuracy run. It does
-not currently measure normal-speed frame drops or physical press-to-sound
-latency. Check the [full measurement plan](cv_automated_testing.md) before
-interpreting results.
-
-The five automated evaluation-core cases cover parser and scoring setup.
-Validate that browser seeking selects the intended encoded frame on each clip
-before using its scores as an accuracy ceiling.
+This is offline ordered throughput, not live camera FPS, physical contact
+accuracy certification or physical press-to-sound latency. Browser seeking must
+be checked against the intended encoded frames. Vision's automatic reference
+refresh uses worker wall time, not source-video time; long replays can refresh
+at a different source frame than live playback. Reports state that limitation.
+See the [measurement plan](cv_automated_testing.md) and verification inventory.
 
 ## Compare key-tip squares with full keys
 
-1. Print the updated starter and two extensions at 100%. Measure the 50 mm
-   ruler. Calibrate one, two and three octaves in turn. Keep each assembly flat
-   and check the overlay at a near-frontal and an oblique angle. Take a screenshot
-   at each layout and angle and check that the projected outline follows all
-   four target edges, including the shared C at each seam.
-2. At each layout and angle, record a labeled clip with intended white and
-   black taps, held notes, edge jitter, departures, adjacent-key movement and
-   chords. Include hovers over targets and off-target touches as negative
-   trials. Record the camera model, resolution, frame rate, height, angle,
-   lighting, browser and contact calibration.
-3. Run the same clip and sidecar twice. Select **Key-tip squares** and
-   **Full keys** on the replay page, or set `CV_REGION_MODE` to `targets` and
-   `full-keys` with a distinct `CV_RESULT_FILE` for each run. Contact techniques,
-   tracking and calibration are identical in both modes.
-4. For each mode and setup report false triggers during negative trials,
-   misses on labeled notes, and wrong pitches when a predicted press occurs
-   in a labeled press window on a different key. Pair those substitutions
-   once. Report counts and denominators, plus median and p95 of signed
-   detection-onset deltas in milliseconds for correctly matched notes. Report
-   frame period and annotation uncertainty. To measure audible latency, use
-   a common timebase for physical contact and speaker output and report that
-   setup and its limits separately.
+Run the same version 2 sidecar and clip twice with `CV_REGION_MODE=targets`
+and `CV_REGION_MODE=full-keys`. Use separate `CV_RESULT_FILE` paths.
+The replay page offers the same options under **Contact regions**, and each
+report includes its `regionMode`. Both runs use Vision contact evidence.
+Targets mode also requires a confirmed anchor in the matching printed square.
 
-Real paper alignment and paired trials for #278 are pending.
+Compare missed and extra presses/releases, wrong pitches, and matched onset
+frame offsets. Record camera resolution, source frame rate, lighting, paper
+size and position, and the hardware/browser used. For a webcam check, print at
+actual size and verify the overlay for one, two and three octaves, including
+the shared Cs. Try square centers and edges, gaps and key bodies, held presses,
+releases and chords. Measure physical press-to-sound with a shared timebase
+that captures the physical press and audio output.

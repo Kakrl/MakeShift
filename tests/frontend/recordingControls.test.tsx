@@ -3,11 +3,14 @@ import { act, createElement, StrictMode, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Recorder, Recording } from "../../frontend/src/app/midi/midiUtils";
-import type { HandObservation, NormalizedLandmark } from "../../frontend/src/cv/collision";
+
+// These cases advance tens of seconds of simulated video/React updates. Allow
+// enough wall time on busy machines without changing any simulated deadlines.
+vi.setConfig({ testTimeout: 20_000 });
 
 const fixtures = vi.hoisted(() => ({
   invalidate: null as null | (() => void),
-  landmarks: null as null | ((hands: HandObservation[]) => void),
+  keys: null as null | ((keys: number[]) => void),
   initializeAudio: vi.fn(async () => {}),
   prepareClicks: vi.fn(async () => true),
   deferredClickMessages: null as null | (() => void)[],
@@ -18,8 +21,6 @@ const fixtures = vi.hoisted(() => ({
   clicks: vi.fn(), silenceClicks: vi.fn(), closeClicks: vi.fn(),
   takes: [] as Recording[],
   download: vi.fn(),
-  highlight: vi.fn(),
-  detect: vi.fn(),
   missNextDetection: false,
   markerShift: 0,
   cameraDevice: "camera-1",
@@ -51,24 +52,10 @@ vi.mock("../../frontend/src/app/audio/metronome", async original => {
     } };
   } };
 });
-vi.mock("../../frontend/src/cv/keyboardGeometry", async (original) => ({
-  ...await original<typeof import("../../frontend/src/cv/keyboardGeometry")>(),
-  pressWhiteKey: fixtures.highlight,
-}));
-// jsdom has no Worker or depth calibration, so run the real contact pipeline
-// in its overlap-only mode; these tests cover recording, not contact sensing.
-vi.mock("../../frontend/src/cv/liveContactPipeline", async (original) => {
-  const actual = await original<typeof import("../../frontend/src/cv/liveContactPipeline")>();
-  const overlapOnly = { knuckles: false, shadows: false };
-  return {
-    ...actual,
-    CONTACT_TECHNIQUES: overlapOnly,
-    LiveContactPipeline: class extends actual.LiveContactPipeline {
-      constructor(callbacks: ConstructorParameters<typeof actual.LiveContactPipeline>[0]) {
-        super(callbacks, overlapOnly);
-      }
-    },
-  };
+// Supply complete synthetic Vision snapshots; sensing and scheduling have separate tests.
+vi.mock("../../frontend/src/cv/visionCameraPipeline", async () => {
+  const { recordingVisionFixture } = await import("./visionFrameFixture");
+  return { VisionCameraPipeline: recordingVisionFixture(fixtures) };
 });
 vi.mock("../../frontend/src/app/CameraContext", () => ({
   useCamera: () => fixtures.camera,
@@ -109,28 +96,6 @@ vi.mock("../../frontend/src/app/midi/midiUtils", async (original) => {
     },
   };
 });
-vi.mock("../../frontend/src/cv/markerDetector", () => ({
-  MarkerDetector: {
-    create: async () => ({
-      dispose: vi.fn(),
-      detect: () => {
-        fixtures.detect();
-        if (fixtures.missNextDetection) {
-          fixtures.missNextDetection = false;
-          return { missingIds: [0], observations: [] };
-        }
-        return ({
-        missingIds: [],
-        observations: [[100, 100], [900, 100], [900, 900], [100, 900]]
-          .map(([x, y], id) => ({
-            id, center: { x: x + fixtures.markerShift, y },
-            corners: [{ x, y }, { x: x + 1, y }, { x: x + 1, y: y + 1 }, { x, y: y + 1 }],
-          })),
-      });
-      },
-    }),
-  },
-}));
 vi.mock("next/dynamic", async () => {
   const { default: LibraryPanel } = await import("../../frontend/src/app/midi/RecordingsLibraryPanel");
   return {
@@ -142,17 +107,7 @@ vi.mock("next/dynamic", async () => {
           return createElement(Coordinator, props);
         };
       }
-      if (source.includes("MarkerTrackingOverlay")) {
-        return function MarkerFixture(props: ComponentProps<typeof Marker>) {
-          return createElement(Marker, props);
-        };
-      }
-      return function HandFixture({ onLandmarks }: {
-        onLandmarks: (hands: HandObservation[]) => void;
-      }) {
-        fixtures.landmarks = onLandmarks;
-        return null;
-      };
+      return function UnusedOverlay() { return null; };
     },
   };
 });
@@ -160,9 +115,7 @@ vi.mock("next/dynamic", async () => {
 import { browserAudio } from "../../frontend/src/app/audio/audioEngine";
 import Home from "../../frontend/src/app/page";
 import Coordinator from "../../frontend/src/app/CVOverlayCoordinator";
-import Marker from "../../frontend/src/app/MarkerTrackingOverlay";
 import { saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
-import { getWhiteKeyPolygons } from "../../frontend/src/cv/keyboardGeometry";
 import { getPlayAlong } from "../../frontend/src/app/midi/playAlong";
 
 let root: Root;
@@ -170,7 +123,7 @@ let host: HTMLDivElement;
 let now: number;
 let animationFrame: FrameRequestCallback | undefined;
 let dom: JSDOM;
-let currentHands: NormalizedLandmark[][] = [];
+let currentKeys: number[] = [];
 
 beforeEach(async () => {
   dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost", pretendToBeVisual: true });
@@ -183,7 +136,7 @@ beforeEach(async () => {
   fixtures.deferredClickMessages = null;
   fixtures.deferredClickFrames = null;
   fixtures.recorder = null;
-  currentHands = [];
+  currentKeys = [];
   fixtures.takes.length = 0;
   fixtures.missNextDetection = false;
   fixtures.markerShift = 0;
@@ -213,12 +166,12 @@ beforeEach(async () => {
     vi.spyOn(HTMLVideoElement.prototype, name as "readyState", "get").mockReturnValue(value);
   }
   vi.spyOn(console, "log").mockImplementation(() => {});
-  localStorage.setItem("makeshift.calibration.v1", JSON.stringify({
-    version: 1, coordinates: "unmirrored-frame-pixels/marker-unit-square", sheet: "aruco-0-3-white-keys-v1",
+  localStorage.setItem("makeshift.calibration.v2", JSON.stringify({
+    version: 2, coordinates: "unmirrored-frame-pixels/marker-unit-square", sheet: "aruco-0-3-white-keys-v1",
     camera: { deviceId: "camera-1", width: 1000, height: 1000, facingMode: "" },
     layout: { octaves: 1, startingMidi: 48, whiteKeys: 8 },
     corners: [{ x: 100, y: 100 }, { x: 900, y: 100 }, { x: 900, y: 900 }, { x: 100, y: 900 }],
-    contact: { model: "landmark-reference-v1", hover: [Array(21).fill({ x: 0.5, y: 0.4, z: 0 })], rest: [Array(21).fill({ x: 0.5, y: 0.5, z: 0 })] },
+    detector: "vision-reference-v1",
   }));
   // Explicit tempo keeps lifecycle timing independent of the user default.
   localStorage.setItem("makeshift:playback-settings:v1", JSON.stringify({ tempo: 120, metronome: true }));
@@ -260,9 +213,7 @@ async function advance(ms: number) {
   for (let elapsed = 0; elapsed < ms; elapsed += 100) {
     const step = Math.min(100, ms - elapsed);
     now += step;
-    await act(async () => fixtures.landmarks?.(
-    currentHands.map((landmarks) => ({ landmarks, handedness: "Right" as const })),
-  ));
+    await act(async () => fixtures.keys?.(currentKeys));
     await frame();
     await act(async () => { await vi.advanceTimersByTimeAsync(step); });
   }
@@ -278,23 +229,11 @@ async function frame() {
 }
 
 async function keys(...xs: number[]) {
-  await placeFingertips(0.777, ...xs);
-}
-
-async function placeFingertips(y: number, ...xs: number[]) {
-  const hand = Array.from({ length: 21 }, () => ({ x: -10, y: -10 }));
-  for (let i = 0; i < xs.length; i++) hand[[4, 8, 12, 16, 20][i]] = { x: xs[i] / 1000, y };
-  currentHands = xs.length ? [hand] : [];
-  await act(async () => fixtures.landmarks?.(
-    currentHands.map((landmarks) => ({ landmarks, handedness: "Right" as const })),
-  ));
+  currentKeys = xs;
+  await act(async () => fixtures.keys?.(currentKeys));
   await frame();
-  // The per-finger FSM enters ready before ready evaluates contact evidence.
-  // Supply the next stable observation so integration cases exercise a held
-  // key through the complete transition without modeling sensor latency here.
-  await act(async () => fixtures.landmarks?.(
-    currentHands.map((landmarks) => ({ landmarks, handedness: "Right" as const })),
-  ));
+  // Repeated identical snapshots must hold keys without retriggering.
+  await act(async () => fixtures.keys?.(currentKeys));
   await frame();
 }
 
@@ -307,8 +246,8 @@ async function start() {
 it("uses one recovery announcement and preserves calibrated/current alignment through displacement, misses and restoration", async () => {
   const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!;
   await click(enable);
-  await keys(115);
-  const saved = localStorage.getItem("makeshift.calibration.v1");
+  await keys(0);
+  const saved = localStorage.getItem("makeshift.calibration.v2");
   fixtures.markerShift = 20;
   await advance(10_000);
   const status = host.querySelector('[role="status"]')!;
@@ -317,9 +256,9 @@ it("uses one recovery announcement and preserves calibrated/current alignment th
   expect(enable.disabled).toBe(true);
   expect(host.querySelector('a[href="/calibration"]')?.textContent).toBe("Calibrate");
   expect(host.textContent).toContain("Calibrated position (solid)");
-  expect(host.textContent).toContain("Current position (dashed; last complete scan)");
+  expect(host.textContent).toContain("Current position unavailable");
   expect(browserAudio.releaseAll).toHaveBeenCalled();
-  expect(localStorage.getItem("makeshift.calibration.v1")).toBe(saved);
+  expect(localStorage.getItem("makeshift.calibration.v2")).toBe(saved);
   fixtures.missNextDetection = true;
   await advance(10_000);
   expect(host.textContent).toContain("Current position unavailable");
@@ -349,40 +288,37 @@ it("offers audio recovery without recalibration and names camera changes without
 it("announces temporary tracking pause and explicit audio recovery without calibration advice", async () => {
   const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!;
   await click(enable);
-  await keys(115);
+  await keys(0);
   await act(async () => { now += 600; await vi.advanceTimersByTimeAsync(600); });
   expect(host.querySelector('[role="status"]')?.textContent).toContain("Tracking paused");
   expect(host.querySelector('a[href="/calibration"]')).toBeNull();
   expect(enable.disabled).toBe(true);
   const calls = vi.mocked(browserAudio.noteOn).mock.calls.length;
-  await keys(115);
+  await keys(0);
   expect(host.querySelector('[role="status"]')?.textContent).toContain("Select Enable audio");
   expect(host.querySelector('a[href="/calibration"]')).toBeNull();
   expect(enable.disabled).toBe(false);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(calls);
 });
 
-it("dispatches a chord and release/repress before React commits the landmark snapshot", async () => {
+it("dispatches a chord and release/repress before React commits the Vision snapshot", async () => {
   await start();
-  const landmarks: NormalizedLandmark[] = Array.from({ length: 21 }, () => ({ x: -10, y: -10 }));
-  landmarks[4] = { x: 0.115, y: 0.777 };
-  landmarks[8] = { x: 0.325, y: 0.777 };
-  const chord: HandObservation[] = [{ landmarks, handedness: "Right" }];
+  const chord = [0, 4];
   vi.mocked(browserAudio.noteOn).mockClear();
   vi.mocked(browserAudio.noteOff).mockClear();
   await act(async () => {
-    fixtures.landmarks?.(chord);
-    fixtures.landmarks?.(chord);
+    fixtures.keys?.(chord);
+    fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
     expect(browserAudio.noteOn).toHaveBeenNthCalledWith(1, 48, 0.2);
     expect(browserAudio.noteOn).toHaveBeenNthCalledWith(2, 52, 0.2);
-    fixtures.landmarks?.(chord);
+    fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
     now += 40;
-    fixtures.landmarks?.([]);
+    fixtures.keys?.([]);
     expect(browserAudio.noteOff).toHaveBeenCalledTimes(2);
-    fixtures.landmarks?.(chord);
-    fixtures.landmarks?.(chord);
+    fixtures.keys?.(chord);
+    fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(4);
   });
   await advance(60);
@@ -395,108 +331,69 @@ it("dispatches a chord and release/repress before React commits the landmark sna
   ]);
 });
 
-it("ignores the gap between target squares and plays one note inside a target", async () => {
+it("accepts a black-key offset from the Vision snapshot", async () => {
   await start();
   vi.mocked(browserAudio.noteOn).mockClear();
   vi.mocked(browserAudio.noteOff).mockClear();
 
-  await keys(170); // Between the C and D squares.
-  expect(browserAudio.noteOn).not.toHaveBeenCalled();
-
-  await keys(115);
+  await keys(1); // Synthetic C# offset.
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.2);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(49, 0.2);
+  await advance(0);
+  expect(host.querySelector('[data-key-midi="49"][data-key-active="true"]')?.getAttribute("fill"))
+    .toBe("var(--color-blue)");
+  expect(host.querySelector('[data-key-kind="white"][data-key-active="true"]')).toBeNull();
 
-  await keys();
+  await keys(); await advance(0);
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('[data-key-active="true"]')).toBeNull();
 });
 
-it("maps the black target to C sharp and ignores the rest of the black outline", async () => {
+it("switches the output when the Vision key snapshot changes", async () => {
   await start();
   vi.mocked(browserAudio.noteOn).mockClear();
   vi.mocked(browserAudio.noteOff).mockClear();
 
-  await placeFingertips(0.45, 160);
-  expect(browserAudio.noteOn).not.toHaveBeenCalled();
-  await placeFingertips(0.534, 160);
-  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(49, 0.2);
-  await placeFingertips(0.45, 160);
-  await advance(80);
-  expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
-});
-
-it("switches the output key when one finger moves to another key", async () => {
-  await start();
-  vi.mocked(browserAudio.noteOn).mockClear();
-  vi.mocked(browserAudio.noteOff).mockClear();
-
-  await keys(115);
+  await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.2);
   now += 20;
-  await keys(325);
+  await keys(4);
 
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
   expect(vi.mocked(browserAudio.noteOn).mock.calls[1][0]).toBe(52);
 });
 
-it("keeps a shared key active until its last finger releases", async () => {
+it("deduplicates a Vision key snapshot and holds until the key disappears", async () => {
   await start();
   vi.mocked(browserAudio.noteOn).mockClear();
   vi.mocked(browserAudio.noteOff).mockClear();
 
-  await keys(115, 115);
+  await keys(0, 0);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
   expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.2);
 
-  await keys(115);
+  await keys(0);
   expect(browserAudio.noteOff).not.toHaveBeenCalled();
 
   await keys();
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
 });
 
-it.each([false, true])("sends estimated velocities to audio/MIDI and retains them while held (same key: %s)", async (sameKey) => {
+it("uses the fixed Vision onset velocity for audio and MIDI", async () => {
   await start();
-  const landmarks: NormalizedLandmark[] = Array.from({ length: 21 }, () => ({ x: -10, y: -10, z: 0 }));
-  landmarks[0] = { x: 0.5, y: 0.8, z: 0 };
-  landmarks[9] = { x: 0.5, y: 0.6, z: 0 };
-  landmarks[4] = { x: 0.115, y: 0.777, z: 0 };
-  landmarks[8] = { x: sameKey ? 0.115 : 0.325, y: 0.777, z: 0 };
-  const observe = (slowZ: number, fastZ: number) => {
-    const next = [...landmarks];
-    next[4] = { ...landmarks[4], z: slowZ };
-    next[8] = { ...landmarks[8], z: fastZ };
-    fixtures.landmarks?.([{ landmarks: next, handedness: "Right" }]);
-  };
-  vi.mocked(browserAudio.noteOn).mockClear();
-  await act(async () => {
-    observe(0, 0);
-    now += 20;
-    observe(-0.008, -0.032);
-    expect(browserAudio.noteOn).toHaveBeenCalledTimes(sameKey ? 1 : 2);
-    expect(vi.mocked(browserAudio.noteOn).mock.calls[0][1]).toBeCloseTo(sameKey ? 1 : 0.5428571428571429);
-    if (!sameKey) expect(vi.mocked(browserAudio.noteOn).mock.calls[1][1]).toBeCloseTo(1);
-    now += 20;
-    observe(-0.1, -0.1);
-    expect(browserAudio.noteOn).toHaveBeenCalledTimes(sameKey ? 1 : 2);
-    now += 20;
-    fixtures.landmarks?.([]);
-  });
-  await click(button("Stop recording"));
-  expect(fixtures.takes.at(-1)!.notes).toEqual(sameKey ? [
-    { pitch: "C3", velocity: 100, startMs: 20, durationMs: 40 },
-  ] : [
-    { pitch: "C3", velocity: 54, startMs: 20, durationMs: 40 },
-    { pitch: "E3", velocity: 100, startMs: 20, durationMs: 40 },
-  ]);
+  await keys(0, 4);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.2);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(52, 0.2);
+  await advance(40); await keys(); await click(button("Stop recording"));
+  expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([20, 20]);
 });
 
 it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after recalibration", async (octaves) => {
   await start();
-  await keys(115);
+  await keys(0);
   await advance(100);
-  const oldCalibration = JSON.parse(localStorage.getItem("makeshift.calibration.v1")!);
+  const oldCalibration = JSON.parse(localStorage.getItem("makeshift.calibration.v2")!);
   const layout = { octaves, startingMidi: 60, whiteKeys: octaves * 7 + 1, paperOctaves: octaves };
   await act(async () => {
     expect(saveKeyboardLayout(layout).ok).toBe(true);
@@ -506,14 +403,13 @@ it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after 
   expect(fixtures.takes.at(-1)?.notes[0]).toMatchObject({ pitch: "C3", durationMs: 100 });
   const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!;
   expect(enable.disabled).toBe(true);
-  localStorage.setItem("makeshift.calibration.v1", JSON.stringify({ ...oldCalibration, layout }));
+  localStorage.setItem("makeshift.calibration.v2", JSON.stringify({ ...oldCalibration, layout }));
   await advance(10_000);
   await click(enable);
-  const last = getWhiteKeyPolygons(layout).at(-1)!;
-  const x = 100 + (last[0].x + last[1].x) / 2 * 800;
-  await keys(x);
+  await keys(12 * octaves);
   expect(browserAudio.noteOn).toHaveBeenLastCalledWith(60 + 12 * octaves, 0.2);
-  expect(fixtures.highlight).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), expect.anything());
+  await advance(0);
+  expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain(`C${4 + octaves}`);
 });
 
 it("announces capture state through pause, resume count-in and completion", async () => {
@@ -545,18 +441,18 @@ it("announces capture state through pause, resume count-in and completion", asyn
 
 it("requires release and a fresh press for keys held across resume", async () => {
   await start();
-  await keys(115); // First key, via real geometry and transitions.
+  await keys(0); // First chromatic offset.
   await advance(500);
   await click(button("Pause recording"));
   expect(button("Resume recording").disabled).toBe(false);
-  await keys(115, 225); // Second key first pressed during pause.
+  await keys(0, 2); // Second key first pressed during pause.
   await advance(1000);
   await click(button("Resume recording"));
   expect(button("Resume recording").disabled).toBe(true);
   await countIn();
   await advance(250);
   await keys();
-  await keys(115, 225);
+  await keys(0, 2);
   await advance(100);
   await click(button("Stop recording"));
   const notes = fixtures.takes.at(-1)!.notes;
@@ -571,16 +467,16 @@ it("requires release and a fresh press for keys held across resume", async () =>
 
 it("omits keys released during pause and preserves timing across repeated resumes", async () => {
   await start();
-  await keys(115);
+  await keys(0);
   await advance(200);
   await click(button("Pause recording"));
-  await keys(225);
+  await keys(2);
   await advance(1000);
   await keys();
   await click(button("Resume recording"));
   await countIn();
   await advance(300);
-  await keys(115);
+  await keys(0);
   await advance(100);
   await click(button("Pause recording"));
   await click(button("Resume recording"));
@@ -596,7 +492,7 @@ it("omits keys released during pause and preserves timing across repeated resume
 
 it("Stop during resume count-in preserves the take and cancels the pending resume", async () => {
   await start();
-  await keys(115);
+  await keys(0);
   await advance(500);
   await click(button("Pause recording"));
   await click(button("Resume recording"));
@@ -616,7 +512,7 @@ it("No, delete it removes the stopped take from the library and storage after bo
   const stored = () => JSON.parse(localStorage.getItem("makeshift:recordings:v1") ?? "[]") as Recording[];
   const discard = () => [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "No, delete it")!;
   await start();
-  await keys(115);
+  await keys(0);
   await advance(200);
   await click(button("Stop recording"));
   await countIn();
@@ -642,7 +538,7 @@ it("cancels an initial count-in without making a take", async () => {
 
 it("resume keeps the live audio session without reinitializing it", async () => {
   await start();
-  await keys(115);
+  await keys(0);
   await advance(500);
   await click(button("Pause recording"));
   fixtures.initializeAudio.mockClear();
@@ -657,26 +553,26 @@ it("resume keeps the live audio session without reinitializing it", async () => 
 
 it("rejects a legacy boolean and interrupts recording when persisted calibration changes", async () => {
   await start();
-  await keys(150);
-  localStorage.removeItem("makeshift.calibration.v1");
+  await keys(0);
+  localStorage.removeItem("makeshift.calibration.v2");
   localStorage.setItem("isCalibrated", "true");
   await advance(10_000);
   await frame();
   expect(button("Start recording").disabled).toBe(true);
   expect(fixtures.takes).toHaveLength(1);
-  await keys(250);
+  await keys(2);
   expect(fixtures.takes).toHaveLength(1);
 });
 
 
 it("audio interruption closes the take and recovery needs another Play", async () => {
   await start();
-  await keys(115);
+  await keys(0);
   await advance(100);
   await act(async () => fixtures.invalidate?.());
   expect(fixtures.takes).toHaveLength(1);
   expect(host.textContent).toContain("Audio interrupted");
-  await keys(225);
+  await keys(2);
   expect(fixtures.takes[0].notes).toHaveLength(1);
   await start();
   await click(button("Stop recording"));
@@ -696,7 +592,7 @@ it("Stop cancels initial audio startup and offers a clean retry", async () => {
 
 it.each(["tab switch", "page restoration"])("resumes live piano after %s but keeps the recording closed", async (method) => {
   await start();
-  await keys(115);
+  await keys(0);
   const hidden = vi.spyOn(document, "hidden", "get");
   if (method === "tab switch") {
     hidden.mockReturnValue(true);
@@ -717,14 +613,13 @@ it.each(["tab switch", "page restoration"])("resumes live piano after %s but kee
     await act(async () => window.dispatchEvent(new window.Event("pageshow")));
   }
   expect(button("Start recording").disabled).toBe(true);
-  const scans = fixtures.detect.mock.calls.length;
+  expect(fixtures.keys).toBeTypeOf("function");
   await keys();
-  expect(fixtures.detect).toHaveBeenCalledTimes(scans + 1);
   expect(host.querySelector('[role="status"]')?.textContent).toContain("Playing");
   expect(button("Start recording").disabled).toBe(false);
   expect(fixtures.initializeAudio).toHaveBeenCalledTimes(1);
   const notes = vi.mocked(browserAudio.noteOn).mock.calls.length;
-  await keys(115);
+  await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(notes + 1);
   expect(fixtures.takes).toHaveLength(1);
 });
@@ -742,87 +637,46 @@ it("ignores repeated Play while audio is starting", async () => {
   expect(fixtures.initializeAudio).toHaveBeenCalledTimes(1);
 });
 
-it("highlights accepted notes through recording Stop and clears them on interruption", async () => {
-  await keys(115);
-  // Since #148, contact highlights keys before any session starts.
-  expect(fixtures.highlight).toHaveBeenCalled();
-  fixtures.highlight.mockClear();
-  await start();
-  await advance(0);
-  expect(fixtures.highlight).not.toHaveBeenCalled(); // Held contact is suppressed.
-  await click(button("Stop recording"));
-  fixtures.highlight.mockClear();
-  await keys(115, 225);
-  await advance(100);
-  expect(fixtures.highlight).toHaveBeenCalled();
-  await act(async () => fixtures.invalidate?.());
-  fixtures.highlight.mockClear();
-  await keys(115, 225);
-  await advance(100);
-  // Contact feedback still highlights; the interrupted session records nothing.
-  expect(fixtures.takes.at(-1)!.notes).toHaveLength(0);
+it("shows accepted sounding notes and clears them on interruption", async () => {
+  await start(); await keys(0); await advance(0);
+  expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("C3");
+  expect(host.querySelector('[data-key-midi="48"][data-key-active="true"]')?.getAttribute("fill"))
+    .toBe("var(--color-red)");
+  await click(button("Stop recording")); await keys(0, 2); await advance(100);
+  expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("D3");
+  await act(async () => window.dispatchEvent(new window.Event("pagehide"))); await advance(0);
+  expect(host.querySelector('[aria-label="Sounding notes"]')).toBeNull();
+  expect(host.querySelector('[data-key-active="true"]')).toBeNull();
+});
+
+it("keeps recording through an accepted empty reference refresh", async () => {
+  await start(); await keys(0); await advance(20); await keys();
+  await click(button("Set reference")); await frame();
+  expect(button("Pause recording").disabled).toBe(false);
+  expect(fixtures.takes).toHaveLength(0);
+  await keys(4); await advance(20); await keys(); await click(button("Stop recording"));
+  expect(fixtures.takes.at(-1)!.notes.map(note => note.pitch)).toEqual(["C3", "E3"]);
 });
 
 it("records a same-turn press before Stop drains deferred consumers", async () => {
   await start();
-  await keys(115);
+  await keys(0);
   await click(button("Stop recording"));
   expect(fixtures.takes.at(-1)!.notes).toMatchObject([{ pitch: "C3", velocity: 20, durationMs: 0 }]);
 });
 
-it("checks markers immediately and then only every ten seconds", async () => {
-  expect(fixtures.detect).toHaveBeenCalledTimes(1);
-  for (let i = 0; i < 99; i++) {
-    await advance(100);
-    await frame();
-  }
-  expect(fixtures.detect).toHaveBeenCalledTimes(1);
-  await advance(100);
-  await frame();
-  expect(fixtures.detect).toHaveBeenCalledTimes(2);
-});
-
-it("retains usable geometry and the ten-second cadence through repeated marker misses", async () => {
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!);
-  await keys(115);
-  vi.mocked(browserAudio.noteOff).mockClear();
-  vi.mocked(browserAudio.releaseAll).mockClear();
-
-  fixtures.missNextDetection = true;
-  await advance(10_000);
-  expect(fixtures.detect).toHaveBeenCalledTimes(2);
-  expect(browserAudio.noteOff).not.toHaveBeenCalled();
-  expect(browserAudio.releaseAll).not.toHaveBeenCalled();
-
-  fixtures.missNextDetection = true;
-  await advance(9_900);
-  expect(fixtures.detect).toHaveBeenCalledTimes(2);
-  await advance(100);
-  expect(fixtures.detect).toHaveBeenCalledTimes(3);
-  expect(browserAudio.noteOff).not.toHaveBeenCalled();
-  expect(browserAudio.releaseAll).not.toHaveBeenCalled();
-
-  fixtures.missNextDetection = true;
-  await advance(9_900);
-  expect(fixtures.detect).toHaveBeenCalledTimes(3);
-  await advance(100);
-  expect(fixtures.detect).toHaveBeenCalledTimes(4);
-  expect(browserAudio.noteOff).not.toHaveBeenCalled();
-  expect(browserAudio.releaseAll).not.toHaveBeenCalled();
-
-  await advance(9_900);
-  expect(fixtures.detect).toHaveBeenCalledTimes(4);
-  await advance(100);
-  expect(fixtures.detect).toHaveBeenCalledTimes(5);
-  expect(browserAudio.noteOff).not.toHaveBeenCalled();
-  expect(browserAudio.releaseAll).not.toHaveBeenCalled();
+it("requests a reference using the temporary control without changing saved calibration", async () => {
+  const saved = localStorage.getItem("makeshift.calibration.v2");
+  await click(button("Set reference")); await frame();
+  expect(host.querySelector('[data-vision-status]')?.textContent).toContain("Reference captured");
+  expect(localStorage.getItem("makeshift.calibration.v2")).toBe(saved);
 });
 
 it.each([0, 500, 1000, 1500, 1999])("cancels start/resume at %i ms without replaying gated contacts", async elapsed => {
   for (const resume of [false, true]) {
-    if (resume) { await keys(); await start(); await keys(115); await advance(100); await click(button("Pause recording")); }
+    if (resume) { await keys(); await start(); await keys(0); await advance(100); await click(button("Pause recording")); }
     await click(button(resume ? "Resume recording" : "Start recording"));
-    await keys(225);
+    await keys(2);
     await advance(elapsed);
     const calls = vi.mocked(browserAudio.noteOn).mock.calls.length;
     await click(button("Stop recording"));
@@ -831,7 +685,7 @@ it.each([0, 500, 1000, 1500, 1999])("cancels start/resume at %i ms without repla
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(calls);
     if (!resume) expect(fixtures.takes).toHaveLength(0);
     else expect(fixtures.takes.at(-1)!.notes).toHaveLength(1);
-    await keys(); await keys(225);
+    await keys(); await keys(2);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(calls + 1);
     await keys();
   }
@@ -843,47 +697,45 @@ it("discards count-in notes and preserves free play before, during pause and aft
   expect(fixtures.initializeAudio).toHaveBeenCalled();
   vi.mocked(browserAudio.noteOn).mockClear();
   vi.mocked(browserAudio.releaseAll).mockClear();
-  await keys(115);
+  await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
   expect(fixtures.takes).toEqual([]);
   await click(button("Start recording"));
-  await keys(115, 225);
+  await keys(0, 2);
   expect(browserAudio.pauseInput).toHaveBeenCalledTimes(1);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
   await countIn();
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
   await advance(100);
   await click(button("Pause recording"));
-  await keys(115);
-  await advance(80); // Let D exit its edge-jitter grace before pressing it again.
-  await keys(115, 225);
+  await keys(0);
+  await keys(0, 2);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
   await click(button("Stop recording"));
   expect(browserAudio.releaseAll).not.toHaveBeenCalled();
   expect(fixtures.takes.at(-1)!.notes).toHaveLength(0);
   await keys();
-  await keys(115);
+  await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(3);
 });
 
 it("releases free-play notes when calibration becomes invalid", async () => {
   await click([...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!);
-  await keys(115);
+  await keys(0);
   vi.mocked(browserAudio.releaseAll).mockClear();
-  localStorage.removeItem("makeshift.calibration.v1");
+  localStorage.removeItem("makeshift.calibration.v2");
   await advance(10_000);
   await frame();
   expect(browserAudio.releaseAll).toHaveBeenCalled();
   vi.mocked(browserAudio.noteOn).mockClear();
-  await keys(225);
+  await keys(2);
   expect(browserAudio.noteOn).not.toHaveBeenCalled();
 });
 
 
-// This frame-loss expectation is being fixed in PR #193.
-it.skip("invalidates free play on frame loss without waiting for the marker interval", async () => {
+it("invalidates free play on frame loss without waiting for the marker interval", async () => {
   await click([...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!);
-  await keys(115);
+  await keys(0);
   vi.mocked(browserAudio.releaseAll).mockClear();
   vi.spyOn(HTMLVideoElement.prototype, "readyState", "get").mockReturnValue(0);
   await advance(100);
@@ -892,7 +744,6 @@ it.skip("invalidates free play on frame loss without waiting for the marker inte
   expect(button("Start recording").disabled).toBe(true);
   vi.spyOn(HTMLVideoElement.prototype, "readyState", "get").mockReturnValue(4);
   await frame();
-  expect(fixtures.detect).toHaveBeenCalledTimes(2);
   expect(button("Start recording").disabled).toBe(false);
 });
 
@@ -900,12 +751,12 @@ it("ignores pending free-play audio initialization after calibration loss", asyn
   let resolveAudio!: () => void;
   fixtures.initializeAudio.mockImplementation(() => new Promise<void>(resolve => { resolveAudio = resolve; }));
   await click([...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!);
-  localStorage.removeItem("makeshift.calibration.v1");
+  localStorage.removeItem("makeshift.calibration.v2");
   await advance(10_000);
   await frame();
   await act(async () => resolveAudio());
   vi.mocked(browserAudio.noteOn).mockClear();
-  await keys(115);
+  await keys(0);
   expect(browserAudio.noteOn).not.toHaveBeenCalled();
   expect(button("Start recording").disabled).toBe(true);
 });
@@ -925,14 +776,14 @@ it.each([[4,4,500],[3,4,500],[6,8,250],[7,8,250],[2,2,1000]])(
     for (let beat=1; beat<=numerator; beat++) {
       expect(host.querySelector(".ms-beat")?.textContent).toBe(String(beat));
       expect(host.querySelectorAll(".ms-beat + div > div")).toHaveLength(numerator);
-      await keys(225); await keys(); // Complete taps inside each full interval.
+      await keys(2); await keys(); // Complete taps inside each full interval.
       expect(browserAudio.noteOn).toHaveBeenCalledTimes(audioCalls);
       await advance(interval-1);
       expect(host.querySelector(".ms-beat")?.textContent).toBe(String(beat));
       await advance(1);
     }
     expect(button("Pause recording").disabled).toBe(false);
-    await keys(115); await advance(100);
+    await keys(0); await advance(100);
     await click(button("Pause recording"));
     expect(host.querySelector<HTMLInputElement>("#time-signature")!.disabled).toBe(true);
     await click(button("Resume recording"));
@@ -957,7 +808,7 @@ it("accompanies live playing and recording, silences pause, resumes and keeps cl
   expect(fixtures.clicks).toHaveBeenCalled();
   expect(fixtures.takes).toHaveLength(0);
   await start();
-  await keys(115);
+  await keys(0);
   await advance(200);
   await keys();
   await click(button("Pause recording"));
@@ -1023,7 +874,7 @@ it("Stop rejects click-audio preparation that finishes after the pending recordi
 });
 
 it("runs metronome without calibration, camera readiness or enabling piano audio", async () => {
-  localStorage.removeItem("makeshift.calibration.v1");
+  localStorage.removeItem("makeshift.calibration.v2");
   await advance(10000); await frame();
   expect(button("Enable audio").disabled).toBe(true);
   expect(button("Start recording").disabled).toBe(true);
@@ -1069,14 +920,14 @@ it("enables piano without preparing clicks and keeps playing after failed count-
   expect(host.textContent).toContain("Count-in audio could not start");
   expect(button("Start recording").disabled).toBe(false);
   vi.mocked(browserAudio.noteOn).mockClear();
-  await keys(115);
+  await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalled();
   expect(fixtures.takes).toHaveLength(0);
 });
 
 it("failed resume preparation leaves the take paused and piano available", async () => {
   await start();
-  await keys(115);
+  await keys(0);
   await advance(200);
   await click(button("Pause recording"));
   // Require fresh click preparation for the resume attempt.
@@ -1099,20 +950,20 @@ it("cancels an interrupted count-in without interrupting piano playback", async 
   expect(button("Start recording").disabled).toBe(false);
   expect(fixtures.takes).toHaveLength(0);
   vi.mocked(browserAudio.noteOn).mockClear();
-  await keys(115);
+  await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalled();
 });
 
 it("continues piano recording when metronome audio is interrupted", async () => {
   await start();
-  await keys(115);
+  await keys(0);
   await advance(200);
   await act(async () => fixtures.interruptClicks?.());
   expect(host.textContent).toContain("Metronome audio interrupted");
   expect(button("Pause recording").disabled).toBe(false);
   await advance(200);
   await keys();
-  await keys(215);
+  await keys(2);
   await advance(200);
   await click(button("Stop recording"));
   expect(fixtures.takes).toHaveLength(1);
@@ -1124,7 +975,7 @@ it("plays Start and Resume count-offs with the toggle off, then records only pia
   await countIn();
   expect(fixtures.clicks).toHaveBeenCalledTimes(4);
   expect(button("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
-  await keys(115);
+  await keys(0);
   await advance(200);
   await keys();
   await click(button("Pause recording"));
@@ -1155,7 +1006,7 @@ it("plays Start and Resume count-offs with the toggle off, then records only pia
 it.each(["start", "resume"])("Stop cancels audible %s count-off with the toggle off", async action => {
   if (action === "resume") {
     await start();
-    await keys(115);
+    await keys(0);
     await advance(200);
     await click(button("Pause recording"));
   }
@@ -1199,7 +1050,7 @@ it("retires the gated request when count-in audio preparation fails", async () =
   await advance(2500);
   expect(fixtures.takes).toHaveLength(0);
   expect(browserAudio.resumeInput).toHaveBeenCalled();
-  await keys(115); expect(browserAudio.noteOn).toHaveBeenCalled();
+  await keys(0); expect(browserAudio.noteOn).toHaveBeenCalled();
   await keys();
   await start();
   await click(button("Stop recording"));
@@ -1215,12 +1066,12 @@ it.each([[20, 1, 1], [300, 32, 32]])("gates the full measure at %i BPM and %i/%i
   for (const resume of [false, true]) {
     await click(button(resume ? "Resume recording" : "Start recording"));
     const onsets = vi.mocked(browserAudio.noteOn).mock.calls.length;
-    await keys(115); await advance(duration - 1);
+    await keys(0); await advance(duration - 1);
     expect(host.querySelector(".ms-beat")).not.toBeNull();
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(onsets);
     await advance(1); expect(host.querySelector(".ms-beat")).toBeNull();
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(onsets);
-    await keys(); await keys(115); await advance(10);
+    await keys(); await keys(0); await advance(10);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(onsets + 1);
     await click(button(resume ? "Stop recording" : "Pause recording"));
   }
@@ -1234,7 +1085,7 @@ it.each([false, true])("keeps audible clicks while piano is gated (resume: %s)",
   const clicks = fixtures.clicks.mock.calls.length;
   await click(button(resume ? "Resume recording" : "Start recording"));
   const onsets = vi.mocked(browserAudio.noteOn).mock.calls.length;
-  await keys(115); await keys();
+  await keys(0); await keys();
   await advance(500);
   expect(fixtures.clicks.mock.calls.length).toBeGreaterThan(clicks);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(onsets);
@@ -1340,7 +1191,7 @@ it("#225 diagnostic: an overdue beat must not replace the current countdown with
 it.each(["start", "resume"])("keeps the %s overlay pending until a beat arrives and allows Stop", async action => {
   if (action === "resume") {
     await start();
-    await keys(115);
+    await keys(0);
     await advance(100);
     await keys();
     await click(button("Pause recording"));
@@ -1371,7 +1222,7 @@ it.each(["start", "resume"])("#225 diagnostic: delayed %s completion preserves t
   if (action === "resume") {
     await click(button("Start recording"));
     await advance(800);
-    await keys(115);
+    await keys(0);
     await advance(100);
     await keys();
     await click(button("Pause recording"));
@@ -1390,7 +1241,7 @@ it.each(["start", "resume"])("#225 diagnostic: delayed %s completion preserves t
   await deliverClickMessages();
   for (const notify of frames) await act(async () => notify());
   expect(fixtures.recorder!.getState()).toBe("recording");
-  await keys(225);
+  await keys(2);
   await advance(100);
   await keys();
   await click(button("Stop recording"));

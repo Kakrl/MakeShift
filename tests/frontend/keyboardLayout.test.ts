@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LAYOUT, keyboardWidthMm, MARKER_INSET_MM, paperFits, startingNotes, usableLayout, validLayout } from "../../frontend/src/cv/keyboardLayout";
-import { getBlackKeyPolygons, getKeyTargets, getPianoCorners, getWhiteKeyPolygons, projectKeyRegions } from "../../frontend/src/cv/keyboardGeometry";
-import { computeHomography, projectPoint } from "../../frontend/src/cv/homography";
+import { createTargetKeyFilter, getKeyTargets, getPianoCorners, getWhiteKeyPolygons, projectKeyRegions } from "../../frontend/src/cv/keyboardGeometry";
+import { computeHomography, invertHomography, projectPoint } from "../../frontend/src/cv/homography";
 import { PAGE_CORNERS } from "../../frontend/src/cv/calibration";
-import { checkKeyOverlap } from "../../frontend/src/cv/contactPipeline";
 import type { Point } from "../../frontend/src/cv/types";
 import { blackKeyIndexToMidi, keyIndexToMidi, pianoKeyIndexToMidi } from "../../frontend/src/cv/noteMap";
-import { getKeyCollisions, getPianoKeyCollisions } from "../../frontend/src/cv/collision";
 
 describe("actual-size octave layouts", () => {
   it.each([1, 2, 3])("matches printed target edges and angled hit testing for %i octaves", (octaves) => {
@@ -22,10 +20,11 @@ describe("actual-size octave layouts", () => {
     });
     const regions = getKeyTargets(layout);
     const projected = projectKeyRegions(homography, regions)!;
-    const hit = (point: Point) => checkKeyOverlap(
-      { id: "tip", handIndex: 0, landmarkIndex: 8, point },
-      projected.white, projected.black,
-    );
+    const geometry = { frameToSheet: invertHomography(homography)! };
+    const filter = createTargetKeyFilter(layout);
+    const hit = (point: Point, key: number) => filter({
+      geometry, pressedKeys: [key], pressRanges: [{ anchor: point }],
+    });
     const verify = (polygon: Point[], center: number, length: number, size: number, index: number) => {
       const left = center - size / 2;
       const right = center + size / 2;
@@ -44,8 +43,11 @@ describe("actual-size octave layouts", () => {
         expect(actual[i].x).toBeCloseTo(expected.x, 8);
         expect(actual[i].y).toBeCloseTo(expected.y, 8);
       });
-      expect(hit(projectPoint(homography, sheetPoint(center, bottom - size / 2))!)).toEqual([index]);
-      expect(hit(projectPoint(homography, sheetPoint(center, top - 1))!)).toEqual([]);
+      const offset = pianoKeyIndexToMidi(index, layout)! - layout.startingMidi;
+      const inside = projectPoint(homography, sheetPoint(center, bottom - size / 2))!;
+      expect(hit(inside, offset)).toEqual([offset]);
+      expect(hit(inside, offset === 0 ? 1 : 0)).toEqual([]);
+      expect(hit(projectPoint(homography, sheetPoint(center, top - 1))!, offset)).toEqual([]);
     };
     expect(regions.white).toHaveLength(layout.whiteKeys);
     expect(regions.black).toHaveLength(octaves * 5);
@@ -61,10 +63,8 @@ describe("actual-size octave layouts", () => {
     expect(polygons).toHaveLength(7 * octaves + 1);
     const corners = getPianoCorners(layout);
     expect((corners[1].x - corners[0].x) * markerSpan).toBeCloseTo(keyboardWidthMm(octaves));
-    polygons.forEach((polygon, keyIndex) => {
+    polygons.forEach((polygon) => {
       expect((polygon[1].x - polygon[0].x) * markerSpan).toBeCloseTo(23.5);
-      const center = { x: (polygon[0].x + polygon[1].x) / 2, y: 0.7 };
-      expect(getKeyCollisions([{ id: "finger", handIndex: 0, landmarkIndex: 8, point: center }], polygons).map(c => c.keyIndex)).toEqual([keyIndex]);
     });
     expect(keyIndexToMidi(layout.whiteKeys - 1, layout)).toBe(48 + 12 * octaves);
   });
@@ -89,23 +89,6 @@ describe("actual-size octave layouts", () => {
       }
       expect(pianoKeyIndexToMidi(layout.whiteKeys + octaves * 5, layout)).toBeNull();
     }
-  });
-
-  it("prefers black-key collisions over the white keys beneath them", () => {
-    const layout = { octaves: 1, startingMidi: 48, whiteKeys: 8 };
-    const blackKey = getBlackKeyPolygons(layout)[0];
-    const whiteKeys = getWhiteKeyPolygons(layout);
-    const center = {
-      x: (blackKey[0].x + blackKey[1].x) / 2,
-      y: (blackKey[0].y + blackKey[2].y) / 2,
-    };
-    const collisions = getPianoKeyCollisions(
-      [{ id: "finger", handIndex: 0, landmarkIndex: 8, point: center }],
-      whiteKeys,
-      getBlackKeyPolygons(layout),
-    );
-
-    expect(collisions.map(({ keyIndex }) => keyIndex)).toEqual([layout.whiteKeys]);
   });
 
   it.each([null, {}, { ...DEFAULT_LAYOUT, octaves: 4 },
