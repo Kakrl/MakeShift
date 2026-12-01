@@ -416,6 +416,12 @@ remembered as suppressed until keyup, for both Hold and Toggle.
 
 ## Piano volume (#228)
 
+For new webcam notes, Vision's confirmed tip anchor can carry an estimated
+onset velocity. Audio and MIDI capture use that same value, with 0.45 as a
+fallback when the motion estimate is unavailable. Held notes keep their
+onset velocity, and playback uses the velocities saved in the recording.
+See [the camera integration](cv_wasm.md) for the speed mapping and limitations.
+
 Home and the Songs dialog share a labeled native keyboard slider (0–200%).
 Zero mutes, 100% retains the base velocity curve, and 200% expands strong strikes
 while keeping gentle strikes quiet. For slider percentage `p`, `g = (p/100)^2`.

@@ -121,6 +121,12 @@ priority, and chromatic pitch mapping use the existing browser event path;
 automated and physical verification remain pending (see
 [the black-key plan](black_keys_plan.md)).
 
+In live play (#278), the overlay draws full key outlines and the white and
+black tip targets. The browser emits a key only when Vision reports that key
+and one of its confirmed press anchors maps inside that key's printed square.
+Vision owns contact evidence and hold matching. Its 5.875 mm match radius
+retains the original anchor while a nearby tip is still matched.
+
 Polygon overlap alone does not prove contact. #34 defines the calibrated model,
 finger/press identity, hover/press/hold/release transitions, velocity estimation,
 occlusion and same-key multi-finger behavior. Relative hand-landmark depth is not
@@ -141,8 +147,9 @@ Frames carry the main observation timestamp and captured musical session ID.
 Replies older than 500 ms, worker errors and camera/source changes fail closed;
 reset epochs reject pending old results. Reference revisions clear the producer's
 old key snapshot without restarting a valid empty-playing session. Main-thread
-pitch conversion is `startingMidi + chromaticOffset`; one fixed velocity of 0.2
-replaces the old landmark motion heuristic. Audio dispatch precedes React drawing,
+pitch conversion is `startingMidi + chromaticOffset`. After the shadow detector
+confirms a press, the camera client can attach an onset velocity from recent
+fingertip motion using frames it has already received. Audio dispatch precedes React drawing,
 MIDI and accepted-pitch feedback. Paper and keyboard octave counts must match
 because Vision currently accepts only one octave parameter.
 

@@ -3478,3 +3478,64 @@ Local execution on 2026-12-01, PR head 40a0061 plus both review fixes:
   during the first review fix; this follow-up changes no colors or styles.
 - New GitHub Actions execution, browser reruns, physical audio and hosted
   database round trips remain unverified for these unpushed changes.
+## Key-tip contact verification (issue #278)
+
+Before merging Vision from main, local Windows checks on 2026-11-17 covered synthetic square dimensions and
+angled projection for every white and black target across one to three
+octaves. Mocked landmarks exercise center hits, gap and black-body rejection,
+edge jitter, sustained exits, fresh evidence on target changes, chords and
+black-key pitch dispatch. State and worker tests also reject predicted or stale
+shadow onsets after a target exit. The recording suite uses simulated contact
+evidence to check the audio and MIDI paths.
+
+Both regenerated Letter PDFs were rendered and visually inspected. Eight
+optional PDF tests passed, including byte-identical generation, ZIP contents,
+actual-size target borders, ArUco orientation and quiet zones, and rasterized
+seam overlap. All 33 Python tests passed. Node 22.20.0 passed lint, TypeScript,
+913 Vitest cases (one existing skip), all 39 contrast pairs and production
+build. Chromium 151.0.7922.34 passed deployment, keyboard layout and audio
+checks. A synthetic marker-only starter clip completed in both replay modes
+with marker acquisition and zero transitions. It contained no hands and
+submitted no shadow samples.
+
+The 2026-11-30 merge ports the squares to Vision's confirmed anchors.
+Windows / Node 22.20.0 passed lint, TypeScript, 908 Vitest tests,
+40 contrast pairs, and the production build. The geometry suite exercises
+each chromatic offset against its own target, an incorrect offset and an
+outside point. The camera transport test checks a white/black chord and
+rejects an off-target anchor before dispatch.
+
+### Live key velocity (PR #295)
+
+Historical verification of the 2026-11-30 slider, which was superseded by
+automatic velocity on 2026-12-01.
+
+The 45% default and a change to 70% reached audio and recording in the
+mocked Vision integration test. Changing the setting while holding a note
+preserved its original velocity and did not trigger an extra note-on.
+Windows / Node 22.20.0 passed lint, TypeScript, all 908 Vitest tests,
+40 contrast pairs and the production build. Edge 158 verified keyboard
+adjustment and persistence across reload at a 320 px viewport, fallback
+from an invalid stored value and independent Piano volume. Physical
+loudness was not measured.
+
+### Finger-speed velocity (PR #295)
+
+On 2026-12-01, Windows / Node 22.20.0 passed lint, TypeScript, all 916
+Vitest tests, 40 contrast pairs and the production build. Tests covered
+faster and slower motion, ambiguous and stale tracking, target-confirmed
+camera-time dispatch and the audio/MIDI onset latch.
+
+Edge 158 passed deployment, keyboard layout and audio checks. In a separate
+smoke test, synthetic RGBA input at the camera readback boundary used a
+30 fps media clock and the same target and contact frame for both trials.
+The production Vision worker and AudioWorklet received MIDI pitch 53 with
+velocities 0.30 and 0.95 after 1-pixel and 21-pixel approach displacements,
+respectively. This verifies the software signal path. Physical soft/fast
+separation, real webcam exposure and cadence, and acoustic dynamic range
+still require measurement.
+
+Physical printing, camera alignment,
+paired false/missed/wrong-note counts and onset timing remain pending. The
+[paired verification procedure](../docs/cv_video_tests.md#compare-key-tip-squares-with-full-keys)
+records the required conditions and measurement limits.

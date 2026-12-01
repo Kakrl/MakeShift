@@ -1,7 +1,6 @@
 import type { LiveSession } from "./liveSession";
 
-// Vision has no motion/force estimate. Use a fixed onset velocity until one is supplied.
-export const VISION_VELOCITY = 0.2;
+const FALLBACK_VELOCITY = 0.45;
 
 /** One complete chromatic snapshot per frame, with the session ID captured before processing. */
 export function createChromaticKeyProducer(session: LiveSession) {
@@ -12,6 +11,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
     keys: readonly number[],
     timestampMs: number,
     capturedSessionId: string | null,
+    velocities?: ReadonlyMap<number, number>,
   ) => {
     const id = session.sessionId;
     if (!id || capturedSessionId !== id) return;
@@ -41,12 +41,15 @@ export function createChromaticKeyProducer(session: LiveSession) {
     }
     for (const key of current) {
       if (active.has(key)) continue;
+      const measured = velocities?.get(key);
+      const velocity = measured !== undefined && measured > 0 && measured <= 1
+        ? measured : FALLBACK_VELOCITY;
       const pressId = ++press;
       const result = session.noteOn(
         id,
         pressId,
         start + key,
-        VISION_VELOCITY,
+        velocity,
         timestampMs,
       );
       if (result !== "accepted" && result !== "suppressed") return;

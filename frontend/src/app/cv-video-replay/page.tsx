@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseCvVideoCase, scoreTransitions, summarizeFramePerformance, transitionsFromFrames,
   type ActiveKeyFrame, type TimedFrameResult } from "../../cv/videoEvaluation";
 import { VisionReplay } from "../../cv/visionReplay";
+import { createTargetPressMatcher } from "../../cv/keyboardGeometry";
 
 function waitForEvent(target: EventTarget, name: string, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -41,6 +42,7 @@ export default function CvVideoReplayPage() {
   const [status, setStatus] = useState("Choose an MP4 and its JSON sidecar.");
   const [result, setResult] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const [regionMode, setRegionMode] = useState<"targets" | "full-keys">("targets");
   const replayRef = useRef<VisionReplay | null>(null);
   const generation = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -63,6 +65,10 @@ export default function CvVideoReplayPage() {
     const active = () => { if (run !== generation.current) throw new Error("Replay cancelled"); };
     try {
       const videoCase = parseCvVideoCase(JSON.parse(await sidecarFile.text()));
+      const { octaves, startingMidiNote } = videoCase.calibration.keyboard;
+      const matchTargets = createTargetPressMatcher({
+        octaves, startingMidi: startingMidiNote, whiteKeys: 7 * octaves + 1,
+      });
       active();
       url = URL.createObjectURL(videoFile);
       const metadataLoaded = waitForEvent(video, "loadeddata", controller.signal);
@@ -102,7 +108,8 @@ export default function CvVideoReplayPage() {
           throw new Error("Reference frame was not accepted. Choose an empty keyboard frame with all four markers.");
         if (!result.referenceReady || !result.homographyReady) throw new Error("Vision reference was lost during replay");
         const wallEndMs = performance.now();
-        keys.push({ frame, mediaTimeMs, activeKeyIndexes: result.pressedKeys });
+        keys.push({ frame, mediaTimeMs, activeKeyIndexes:
+          regionMode === "targets" ? [...matchTargets(result).keys()] : result.pressedKeys });
         timings.push({ frame, mediaTimeMs, wallStartMs, wallEndMs,
           processMs: wallEndMs - wallStartMs, inferenceMs: null, result: null });
         frameStages.push({ frame, seekMs, workerMs: processMs, roundTripMs: wallEndMs - wallStartMs });
@@ -116,7 +123,7 @@ export default function CvVideoReplayPage() {
         transitions, scores: scoreTransitions(videoCase.events, transitions, 1),
         performance: { ...summarizeFramePerformance(timings), replayElapsedMs,
           replayFps: keys.length * 1000 / replayElapsedMs, frameStages },
-        replayMode: "ordered-paused-frame-stepping",
+        replayMode: "ordered-paused-frame-stepping", regionMode,
         limitation: "Offline replay throughput and source-frame errors; not live FPS or physical latency. Vision automatic refresh uses worker wall time, not clip time.",
       }, null, 2));
       setStatus("Replay complete");
@@ -137,6 +144,11 @@ export default function CvVideoReplayPage() {
     <p>Paused frame stepping through the production Vision worker. Use a version 2 sidecar with a verified empty reference frame and chromatic key offsets.</p>
     <label>Video <input id="clip" type="file" accept="video/mp4,video/*" /></label>
     <label style={{ marginLeft: 16 }}>Sidecar <input id="sidecar" type="file" accept="application/json,.json" /></label>
+    <label>Contact regions <select value={regionMode} disabled={busy}
+      onChange={(event) => setRegionMode(event.target.value === "full-keys" ? "full-keys" : "targets")}>
+      <option value="targets">Key-tip squares</option>
+      <option value="full-keys">Full keys</option>
+    </select></label>
     <button type="button" disabled={busy} onClick={() => void runReplay()}>
       Run replay
     </button>
