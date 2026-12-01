@@ -3403,6 +3403,17 @@ each chromatic offset against its own target, an incorrect offset and an
 outside point. The camera transport test checks a white/black chord and
 rejects an off-target anchor before dispatch.
 
+### Live key velocity (PR #295)
+
+The 45% default and a change to 70% reached audio and recording in the
+mocked Vision integration test. Changing the setting while holding a note
+preserved its original velocity and did not trigger an extra note-on.
+Windows / Node 22.20.0 passed lint, TypeScript, all 908 Vitest tests,
+40 contrast pairs and the production build. Edge 158 verified keyboard
+adjustment and persistence across reload at a 320 px viewport, fallback
+from an invalid stored value and independent Piano volume. Physical
+loudness was not measured.
+
 Physical printing, camera alignment,
 paired false/missed/wrong-note counts and onset timing remain pending. The
 [paired verification procedure](../docs/cv_video_tests.md#compare-key-tip-squares-with-full-keys)

@@ -1,7 +1,5 @@
 import type { LiveSession } from "./liveSession";
-
-// Vision has no motion/force estimate. Use a fixed onset velocity until one is supplied.
-export const VISION_VELOCITY = 0.2;
+import { liveKeyVelocitySnapshot } from "../lib/liveKeyVelocity";
 
 /** One complete chromatic snapshot per frame, with the session ID captured before processing. */
 export function createChromaticKeyProducer(session: LiveSession) {
@@ -46,7 +44,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
         id,
         pressId,
         start + key,
-        VISION_VELOCITY,
+        liveKeyVelocitySnapshot() / 100,
         timestampMs,
       );
       if (result !== "accepted" && result !== "suppressed") return;

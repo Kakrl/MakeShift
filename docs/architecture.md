@@ -147,8 +147,8 @@ Frames carry the main observation timestamp and captured musical session ID.
 Replies older than 500 ms, worker errors and camera/source changes fail closed;
 reset epochs reject pending old results. Reference revisions clear the producer's
 old key snapshot without restarting a valid empty-playing session. Main-thread
-pitch conversion is `startingMidi + chromaticOffset`; one fixed velocity of 0.2
-replaces the old landmark motion heuristic. Audio dispatch precedes React drawing,
+pitch conversion is `startingMidi + chromaticOffset`. New notes use the player's
+Live key velocity setting, which defaults to 0.45. Audio dispatch precedes React drawing,
 MIDI and accepted-pitch feedback. Paper and keyboard octave counts must match
 because Vision currently accepts only one octave parameter.
 

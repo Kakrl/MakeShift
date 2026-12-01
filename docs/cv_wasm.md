@@ -156,7 +156,8 @@ existing local/preview `?dev=1` bypass remains available. Matching paper/playabl
 octaves are required; unsupported mixed settings show a recovery message.
 
 `createChromaticKeyProducer` differences complete snapshots into note-on/off,
-adds starting MIDI pitch and uses fixed velocity 0.2. It reuses LiveSession,
+adds starting MIDI pitch and reads the live key velocity for each onset.
+It reuses LiveSession,
 NoteSession, AudioWorklet, MIDI recording, count-in and accepted-pitch feedback.
 No frontend landmark model is loaded. Calibration and video replay now use
 the same worker; legacy modules were removed in #297. This is software integration,

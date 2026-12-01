@@ -94,6 +94,7 @@ MakeShift/
 │   │   │   ├── CameraStatusOverlay.tsx
 │   │   │   ├── SheetAlignment.tsx        # saved/current sheet-reference comparison and legend
 │   │   │   ├── CVOverlayCoordinator.tsx # Vision snapshot/session coordinator
+│   │   │   ├── LiveKeyVelocityControl.tsx # Home onset velocity slider
 │   │   │   ├── globals.css          # --color-* theme tokens
 │   │   │   ├── layout.tsx
 │   │   │   ├── lighting.ts
@@ -112,6 +113,7 @@ MakeShift/
 │   │   │   └── keyboardSettings.ts  # persisted layout and synchronous invalidation
 │   │   │   ├── blockedNameWords.json # CMU blocked words for shared names (#280)
 │   │   │   ├── keyboardSettings.ts  # persisted layout and synchronous invalidation
+│   │   │   ├── liveKeyVelocity.ts   # persisted webcam onset velocity
 │   │   │   └── nameFilter.ts        # whole-word blocked-name matching
 │   │   ├── server/                  # server-only Supabase access and recordings handlers
 │   │   └── shims/                   # type-only MIDI declaration bridge
