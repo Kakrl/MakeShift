@@ -687,6 +687,19 @@ it("requests a reference using the temporary control without changing saved cali
   expect(localStorage.getItem("makeshift.calibration.v2")).toBe(saved);
 });
 
+it("shows a failed rescan beside Tracking while the previous reference stays live", async () => {
+  await click(button("Scan keyboard")); await frame();
+  const status = () => host.querySelector('[data-vision-status]')!;
+  expect(status().classList.contains("sr-only")).toBe(true);
+  fixtures.missNextDetection = true; await frame();
+  expect(status().textContent).toContain("Scan didn't finish");
+  expect(status().classList.contains("sr-only")).toBe(false);
+  expect(host.textContent).toContain("Tracking");
+  await click(button("Scan keyboard")); await frame();
+  expect(status().textContent).toContain("Keyboard scanned");
+  expect(status().classList.contains("sr-only")).toBe(true);
+});
+
 it.each([0, 500, 1000, 1500, 1999])("cancels start/resume at %i ms without replaying gated contacts", async elapsed => {
   for (const resume of [false, true]) {
     if (resume) { await keys(); await start(); await keys(0); await advance(100); await click(button("Pause recording")); }
