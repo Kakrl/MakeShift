@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getKeyTargets } from "../../frontend/src/cv/keyboardGeometry";
 import {
   VisionCameraPipeline,
   type VisionCameraOptions,
@@ -27,6 +28,13 @@ let worker: {
 };
 const frame = () =>
   worker.postMessage.mock.calls.filter(([m]) => m.type === "frame").at(-1)![0];
+const geometry: NonNullable<VisionResult["geometry"]> = {
+  frameToSheet: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+  sheetToFrame: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+  markerCenters: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+  keyboardOutline: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+  whiteKeyPolygons: [],
+};
 const reply = (result: Partial<VisionResult> = {}) => {
   const request = frame();
   worker.onmessage?.({
@@ -97,12 +105,19 @@ it("sends one transferable frame and samples the newest frame after completion w
   time = 3;
   pipeline.tick();
   expect(worker.postMessage).toHaveBeenCalledTimes(1);
-  reply({ pressedKeys: [0, 1, 12] });
+  const { white, black } = getKeyTargets(options.layout);
+  const center = ([a, , c]: { x: number; y: number }[]) =>
+    ({ x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 });
+  reply({ geometry, pressedKeys: [0, 1, 12], pressRanges: [
+    { anchor: center(white[0]), outline: [] },
+    { anchor: center(black[0]), outline: [] },
+    { anchor: { x: center(white[7]).x, y: 0.5 }, outline: [] },
+  ] });
   expect(options.onFrame).toHaveBeenCalledWith(
     expect.objectContaining({
       timestampMs: 100,
       sessionId: "first",
-      result: expect.objectContaining({ pressedKeys: [0, 1, 12] }),
+      result: expect.objectContaining({ pressedKeys: [0, 1] }),
     }),
   );
   pipeline.tick();
@@ -110,6 +125,27 @@ it("sends one transferable frame and samples the newest frame after completion w
   reply();
   pipeline.tick();
   expect(worker.postMessage).toHaveBeenCalledTimes(2);
+});
+it("passes the estimated onset immediately using camera frame time", () => {
+  const [left, , right] = getKeyTargets(options.layout).white[0];
+  const anchor = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
+  const ready = { geometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
+  pipeline.tick();
+  reply({ ...ready, fingertips: [
+    { id: 1, point: { ...anchor, y: anchor.y - 0.05 }, pressed: false, state: "released" },
+  ] });
+  time += 0.04;
+  now += 12;
+  pipeline.tick();
+  reply({ ...ready, pressedKeys: [0], pressRanges: [{ anchor, outline: [] }], fingertips: [
+    { id: 5, point: anchor, pressed: true, state: "pressed" },
+  ] });
+  expect(options.onFrame).toHaveBeenCalledTimes(2);
+  expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({
+    timestampMs: 112,
+    velocities: new Map([[0, 0.95]]),
+    result: expect.objectContaining({ pressedKeys: [0] }),
+  }));
 });
 it("consumes the reference button request once on the next available frame", () => {
   pipeline.tick();

@@ -33,6 +33,21 @@ const manifest = JSON.parse(
 const empty = manifest.steps.find((s) => s.action === "frame");
 const press = manifest.steps.find((s) => s.expected?.pressedKeys?.length);
 assert(press, "Fixture contains a real detected press");
+// The native parity fixture is midway down a white key. Translate only its
+// finger and shadow pixels to the center of that key's printed tip square.
+const reference = await readFile(path.join(directory, empty.file));
+const offTarget = await readFile(path.join(directory, press.file));
+const target = Buffer.from(reference);
+for (let i = 0; i < offTarget.length; i += 4) {
+  if (offTarget.readUInt32LE(i) === reference.readUInt32LE(i)) continue;
+  const pixel = i / 4;
+  const x = pixel % press.width - 13;
+  const y = Math.floor(pixel / press.width) + 106;
+  assert(x >= 0 && x < press.width && y >= 0 && y < press.height);
+  target.writeUInt32LE(offTarget.readUInt32LE(i), (y * press.width + x) * 4);
+}
+const targetFile = "999.rgba";
+await writeFile(path.join(directory, targetFile), target);
 const base = process.env.MAKE_SHIFT_URL ?? "http://127.0.0.1:3000";
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL ?? "chrome",
@@ -166,6 +181,10 @@ try {
   const note = 48 + press.expected.pressedKeys[0];
   const before = requests.length;
   await page.evaluate((name) => window.showVisionFrame(name), press.file);
+  await page.waitForFunction((key) => window.visionFrames.at(-1)?.keys.includes(key), note - 48);
+  assert.equal(await page.evaluate(() =>
+    window.audioCommands.some((e) => e.type === "note-on")), false);
+  await page.evaluate((name) => window.showVisionFrame(name), targetFile);
   await page.waitForFunction(
     (note) =>
       window.audioCommands.some((e) => e.type === "note-on" && e.note === note),
@@ -217,7 +236,7 @@ try {
     true,
     "Accepted empty reference refresh preserves the live audio session",
   );
-  await page.evaluate((name) => window.showVisionFrame(name), press.file);
+  await page.evaluate((name) => window.showVisionFrame(name), targetFile);
   await page.waitForFunction(
     (onsets) =>
       window.audioCommands.filter((e) => e.type === "note-on").length > onsets,
@@ -252,7 +271,7 @@ try {
     "Playing must not fetch per-note resources",
   );
   await page.goto(`${base}/cv-video-replay`);
-  const video = await visionReplayVideo(page, { emptyFile: empty.file, pressFile: press.file,
+  const video = await visionReplayVideo(page, { emptyFile: empty.file, pressFile: targetFile,
     width: empty.width, height: empty.height });
   await writeFile(path.join(directory, "replay.webm"), video);
   await page.locator("#clip").setInputFiles({ name: "vision.webm", mimeType: "video/webm", buffer: video });

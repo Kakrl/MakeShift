@@ -262,14 +262,39 @@ delivery through the recording timeline and audio owner. SP-03 covers
 subjective listening on a physical output device. The ten-voice limit,
 printed-keyboard range and physical latency measurement are separate.
 
+## Shared replay recommendations (#290)
+
+REPLAY-1: count shared playback once per normal attempt after 30 seconds of
+active wall-clock listening, or half the duration for songs shorter than 30
+seconds; round fractional thresholds up. Exclude paused/loading/interrupted
+time and skipped positions, preserve accumulation across pause and seek, and
+reset on another playback attempt. Zero-duration songs do not qualify.
+REPLAY-2: default Shared to Most replays, rank songs of at least 10 seconds by
+count with newest/ID ties, then shorter songs by newest/ID without replay rank.
+Keep existing filters and alternate sorts, My recordings defaults, six-item
+server paging and private playback. Existing rows begin at zero; stored notes
+are preserved. Counts are best effort with no automatic retries or claim of
+fraud resistance. See [the contract](supabase.md#qualifying-replays-and-recommendations-290)
+and inventory REPLAY-01 through REPLAY-05 for simulated, SQL and browser
+coverage; hosted database execution remains separate from local verification.
 ## Vision-only frontend calibration and replay (#297)
 
 Requirements 1.1/6.2 retain validated calibration and recovery, now using a
 three-step Vision setup flow and version 2 camera/layout/geometry record.
 Hand-depth capture is removed; saved setup never restores a worker reference.
-Requirements 2.1/2.4 retain intentional contact and dynamics targets; fixed Vision
-velocity 0.2 does not satisfy physical velocity measurement. Replay uses explicit
+Requirements 2.1/2.4 retain intentional contact and dynamics targets. Vision
+provides projected fingertip-speed onset estimates and a fallback for
+missing history (2.4.1). Physical soft/fast separation remains pending
+(2.4.2). Replay uses explicit
 empty reference frames and chromatic labels, and rejects old sidecars until
 reviewed/migrated. Coverage maps to existing 1.1.2, 1.1.4, 1.1.6, 6.2.1,
 6.2.2, CV-VIDEO-01 and VISION-REPLAY-01 rows. Historical legacy tests are retired
 in the inventory; physical accuracy and latency verification remain pending.
+
+## Key-tip contact targets (#278)
+
+| Requirements | Acceptance | Verification |
+| :--- | :--- | :--- |
+| 1.2 | Actual-size white and black key-tip squares match the calibrated overlay for one, two and three octaves, including seam Cs. | TIP-01, SHEET-01, TIP-03 |
+| 2.1, 2.3 | Each onset requires own-target containment and contact evidence. Vision retains confirmed anchors across nearby movement and releases when the match ends. Simultaneous contacts can play chords. | TIP-01, 2.1.7, TIP-03 |
+| 2.5 | Compare false triggers, misses, wrong notes and observed onset differences with full-key regions under matched conditions. | TIP-02, TIP-03 |

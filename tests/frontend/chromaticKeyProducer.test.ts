@@ -67,10 +67,10 @@ it("sends a chromatic chord to audio immediately, then MIDI and feedback, holds 
   const id = session.sessionId;
   producer([0, 1, 4, 12], now, id);
   expect(audio.noteOn.mock.calls).toEqual([
-    [48, 0.2],
-    [49, 0.2],
-    [52, 0.2],
-    [60, 0.2],
+    [48, 0.45],
+    [49, 0.45],
+    [52, 0.45],
+    [60, 0.45],
   ]);
   expect(pitches.size).toBe(0);
   session.flushNotes();
@@ -90,10 +90,10 @@ it("sends a chromatic chord to audio immediately, then MIDI and feedback, holds 
       .stopRecording()!
       .notes.map((n) => [n.pitch, n.velocity, n.durationMs]),
   ).toEqual([
-    ["C3", 20, 50],
-    ["E3", 20, 50],
-    ["C4", 20, 50],
-    ["C#3", 20, 75],
+    ["C3", 45, 50],
+    ["E3", 45, 50],
+    ["C4", 45, 50],
+    ["C#3", 45, 75],
   ]);
 });
 it("rejects old-session and pre-play frames and creates fresh identities after restart", async () => {
@@ -109,7 +109,7 @@ it("rejects old-session and pre-play frames and creates fresh identities after r
   producer([1], now, null);
   expect(audio.noteOn).toHaveBeenCalledTimes(calls);
   producer([1], now, current);
-  expect(audio.noteOn).toHaveBeenLastCalledWith(49, 0.2);
+  expect(audio.noteOn).toHaveBeenLastCalledWith(49, 0.45);
 });
 it("preserves count-in suppression until release and a fresh press", () => {
   const id = session.sessionId;
@@ -137,8 +137,8 @@ it.each([2, 3])(
     const id = session.play();
     producer([1, octaves * 12], now, id);
     expect(audio.noteOn.mock.calls).toEqual([
-      [61, 0.2],
-      [60 + octaves * 12, 0.2],
+      [61, 0.45],
+      [60 + octaves * 12, 0.45],
     ]);
   },
 );

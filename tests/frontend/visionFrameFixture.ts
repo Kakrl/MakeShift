@@ -12,6 +12,7 @@ import type {
 
 export function recordingVisionFixture(fixtures: {
   keys: null | ((keys: number[]) => void);
+  keyVelocities: ReadonlyMap<number, number>;
   markerShift: number;
   missNextDetection: boolean;
 }) {
@@ -105,6 +106,7 @@ export function recordingVisionFixture(fixtures: {
         camera,
         timestampMs: performance.now(),
         sessionId: this.options.sessionId(),
+        velocities: fixtures.keyVelocities,
       });
     }
   };

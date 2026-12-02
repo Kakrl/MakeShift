@@ -4,6 +4,8 @@ import {
   type KeyboardLayout,
 } from "./keyboardLayout";
 import type { CameraSignature } from "./calibration";
+import { createTargetPressMatcher } from "./keyboardGeometry";
+import { VisionFingerSpeed } from "./visionFingerSpeed";
 import {
   acquireResource,
   pipelineMetrics,
@@ -17,6 +19,7 @@ export interface VisionFrame {
   camera: CameraSignature;
   timestampMs: number;
   sessionId: string | null;
+  velocities: ReadonlyMap<number, number>;
 }
 export interface VisionCameraOptions {
   video: () => HTMLVideoElement | null;
@@ -32,6 +35,7 @@ type Pending = {
   id: number;
   epoch: number;
   timestampMs: number;
+  cameraTimeMs: number;
   sessionId: string | null;
   camera: CameraSignature;
 };
@@ -62,13 +66,18 @@ export class VisionCameraPipeline {
   private referenceRequested = false;
   private unavailable = true;
   private startupTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly matchTargets;
+  private readonly fingerSpeed;
 
   constructor(
     private options: VisionCameraOptions,
     private now = () => performance.now(),
     private createWorker = () =>
       new Worker("/vision/vision.worker.mjs", { type: "module" }),
-  ) {}
+  ) {
+    this.matchTargets = createTargetPressMatcher(options.layout);
+    this.fingerSpeed = new VisionFingerSpeed(options.layout);
+  }
 
   start() {
     if (this.worker || this.disposed) return;
@@ -114,6 +123,7 @@ export class VisionCameraPipeline {
     this.epoch++;
     this.referenceRequested = false;
     this.lastVideoTime = -1;
+    this.fingerSpeed.reset();
     if (this.ready) this.worker?.postMessage({ type: "reset" });
     this.options.onUnavailable();
   }
@@ -148,7 +158,8 @@ export class VisionCameraPipeline {
         );
       return;
     }
-    if (!this.ready || video.currentTime === this.lastVideoTime) return;
+    const videoTime = video.currentTime;
+    if (!this.ready || videoTime === this.lastVideoTime) return;
     try {
       const canvas = (this.canvas ??= document.createElement("canvas"));
       if (canvas.width !== camera.width) canvas.width = camera.width;
@@ -163,11 +174,12 @@ export class VisionCameraPipeline {
         camera.width,
         camera.height,
       );
-      this.lastVideoTime = video.currentTime;
+      this.lastVideoTime = videoTime;
       const pending = {
         id: ++this.id,
         epoch: this.epoch,
         timestampMs,
+        cameraTimeMs: videoTime * 1000,
         sessionId: this.options.sessionId(),
         camera,
       };
@@ -244,7 +256,17 @@ export class VisionCameraPipeline {
       return;
     }
     pipelineMetrics.record("detection", data.processMs);
-    this.options.onFrame({ ...pending, result });
+    const presses = this.matchTargets(result);
+    const velocities = this.fingerSpeed.observe(
+      pending.cameraTimeMs, result.referenceRevision, pending.sessionId,
+      result.referenceReady && result.homographyReady ? result.geometry?.frameToSheet : undefined,
+      result.fingertips, presses,
+    );
+    this.options.onFrame({
+      ...pending,
+      result: { ...result, pressedKeys: [...presses.keys()] },
+      velocities,
+    });
   }
 
   private fail(message: string) {
@@ -256,6 +278,7 @@ export class VisionCameraPipeline {
   }
   private closeWorker() {
     clearTimeout(this.startupTimer);
+    this.fingerSpeed.reset();
     this.worker?.terminate();
     this.worker = null;
     this.releaseWorker?.();

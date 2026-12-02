@@ -3375,3 +3375,167 @@ passed deployment, keyboard-layout and audio checks on the local production
 server. At 320px, both links displayed the download label before activation,
 served the expected ZIP and left the page open. Both archived PDFs matched
 the checked-in originals by SHA-256. The database was unconfigured.
+
+## Qualifying replays verification (issue #290)
+
+Added `replayPlayer.test.tsx`, `replays.browser.mjs` and the disposable
+`database/recording_replays.sql` regression. Extended `playbackTimeline`,
+`recordingsApi`, `shareQuery` and `songsDialogFind` suites. Inventory
+REPLAY-01 through REPLAY-05 distinguish simulated, embedded SQL and production
+browser coverage. Existing PB, API and SF rows retain historical evidence and
+record this regression rerun.
+
+Local execution on Windows, Node 22.17.0, 2026-11-19:
+
+- `cd frontend && npx vitest run`: 943 passed, one existing skipped test,
+  50 files passed. The five affected Vitest suites alone passed 132 cases.
+- `npm run lint`, `npx tsc --noEmit` and `npm run test:contrast`: passed
+  (37 contrast pairs). A first lint run found unused arguments in new mocks;
+  those were corrected before the passing run.
+- `npm run build`: passed with network access. The first restricted run
+  could not fetch the application's existing Google Fonts.
+- Production server: `npm start -- -p 3290`. With
+  `MAKE_SHIFT_URL=http://127.0.0.1:3290`, run
+  `node ../tests/frontend/replays.browser.mjs`: passed in Chromium
+  151.0.7922.34. It checks real playback and client HTTP requests with
+  intercepted API responses, not the hosted database. No calibration or
+  physical camera is required. The replay browser test is not added to CI.
+- `npm run test:keyboard-layout-browser`, `npm run test:ui-selenium` and
+  `AUDIO_BROWSER_CHANNEL=chromium npm run test:audio-browser`: passed.
+  Selenium required network access to obtain its driver. Audio smoke checks
+  rendered output and lifecycle; it is not a physical listening test.
+- `npm run test:deployment`: the first restricted run failed to reach its
+  existing MediaPipe CDN URL. The network-enabled rerun did not finish and
+  was stopped; no pass is claimed for the general deployment smoke runner.
+- SQL regression passed in temporary PGlite 0.5.17, installed outside the
+  repository (not a product dependency). A local Node harness created the
+  Supabase roles (service_role with BYPASSRLS), expanded the script's psql
+  relative includes and executed the complete transaction. It exercises real
+  PostgreSQL SQL, thresholds, legacy note preservation, counts/timestamps,
+  role grants and view ranking. Run the committed script with psql against
+  a disposable empty PostgreSQL database containing Supabase roles:
+
+  ```sh
+  psql -v ON_ERROR_STOP=1 "$TEST_DATABASE_URL" -f tests/database/recording_replays.sql
+  ```
+
+Hosted migration, PostgREST access, deployment round trip, concurrent-request
+stress and physical listening remain unverified. GitHub Actions evidence for
+this change remains pending. The metric intentionally has no retries or
+server-enforced deduplication; see [the contract](../docs/supabase.md#qualifying-replays-and-recommendations-290).
+
+## PR #302 Play again review fix (2026-12-01)
+
+Review [comment 1](https://github.com/Kakrl/MakeShift/pull/302#discussion_r4743447381)
+identified stale listening credit during asynchronous audio initialization.
+The player clears its submission flag on Play again, so the timeline must reset
+position and listening credit synchronously before entering loading. The reset
+now happens before awaiting audio initialization; pause/resume still preserves
+credit because the position is not at the end.
+
+Added `Play again waits for new listening before submitting another replay`
+in [replayPlayer.test.tsx](frontend/replayPlayer.test.tsx). It completes a
+10-second song, delays the second audio initialization for 10 seconds, and
+asserts no additional submission on click, while loading, on initialization
+completion or at 4,999 ms of new playback. A second submission is allowed only
+after five seconds of new listening. Inventory REPLAY-01 covers this regression.
+
+Execution against PR head 40a0061 plus this uncommitted fix:
+
+- Before changing the timeline, the new regression failed immediately after
+  Play again: two submissions were observed instead of one.
+- After the fix, player/timeline suites passed all 47 tests; the full Vitest
+  run passed all 941 tests across 51 files.
+- Lint, TypeScript, all 37 contrast pairs and production build passed.
+- GitHub Actions execution for this follow-up is pending; no physical audio,
+  camera or hosted-database verification is claimed. Browser runners were not
+  rerun for this reset change.
+- The fractional-duration review comment is separate and is not addressed here.
+
+## PR #302 fractional-duration review fix (2026-12-01)
+
+Review [comment 2](https://github.com/Kakrl/MakeShift/pull/302#discussion_r4743452557)
+identified different thresholds for raw note durations and the whole-millisecond
+duration stored by uploads. The shared threshold helper now rounds duration
+with Math.round, matching upload storage. The player rounds listening time to
+whole milliseconds before comparison/submission, so a 29,999.6 ms performance
+can report 30,000 ms at completion rather than submit early or never qualify.
+The existing positive-duration guard now uses the rounded duration as well.
+No SQL or database configuration changed.
+
+Four parameterized player regressions use explicit expected thresholds:
+29,999.4 ms requires 15,000 ms; 29,999.5, 29,999.6 and 30,000.4 ms each require
+30,000 ms. They assert no early submission, one submission after qualification,
+and a submitted listening total meeting the expected threshold. Before the fix,
+the .5 and .6 cases failed with 15,000 instead of 30,000 ms. REPLAY-01 maps
+this coverage alongside the first review fix.
+
+Local execution on 2026-12-01, PR head 40a0061 plus both review fixes:
+
+- Player, timeline and shared-query suites: 68 tests passed.
+- Full Vitest: 945 passed across 51 files.
+- Lint, TypeScript and production build passed. The 37 contrast pairs passed
+  during the first review fix; this follow-up changes no colors or styles.
+- New GitHub Actions execution, browser reruns, physical audio and hosted
+  database round trips remain unverified for these unpushed changes.
+## Key-tip contact verification (issue #278)
+
+Before merging Vision from main, local Windows checks on 2026-11-17 covered synthetic square dimensions and
+angled projection for every white and black target across one to three
+octaves. Mocked landmarks exercise center hits, gap and black-body rejection,
+edge jitter, sustained exits, fresh evidence on target changes, chords and
+black-key pitch dispatch. State and worker tests also reject predicted or stale
+shadow onsets after a target exit. The recording suite uses simulated contact
+evidence to check the audio and MIDI paths.
+
+Both regenerated Letter PDFs were rendered and visually inspected. Eight
+optional PDF tests passed, including byte-identical generation, ZIP contents,
+actual-size target borders, ArUco orientation and quiet zones, and rasterized
+seam overlap. All 33 Python tests passed. Node 22.20.0 passed lint, TypeScript,
+913 Vitest cases (one existing skip), all 39 contrast pairs and production
+build. Chromium 151.0.7922.34 passed deployment, keyboard layout and audio
+checks. A synthetic marker-only starter clip completed in both replay modes
+with marker acquisition and zero transitions. It contained no hands and
+submitted no shadow samples.
+
+The 2026-11-30 merge ports the squares to Vision's confirmed anchors.
+Windows / Node 22.20.0 passed lint, TypeScript, 908 Vitest tests,
+40 contrast pairs, and the production build. The geometry suite exercises
+each chromatic offset against its own target, an incorrect offset and an
+outside point. The camera transport test checks a white/black chord and
+rejects an off-target anchor before dispatch.
+
+### Live key velocity (PR #295)
+
+Historical verification of the 2026-11-30 slider, which was superseded by
+automatic velocity on 2026-12-01.
+
+The 45% default and a change to 70% reached audio and recording in the
+mocked Vision integration test. Changing the setting while holding a note
+preserved its original velocity and did not trigger an extra note-on.
+Windows / Node 22.20.0 passed lint, TypeScript, all 908 Vitest tests,
+40 contrast pairs and the production build. Edge 158 verified keyboard
+adjustment and persistence across reload at a 320 px viewport, fallback
+from an invalid stored value and independent Piano volume. Physical
+loudness was not measured.
+
+### Finger-speed velocity (PR #295)
+
+On 2026-12-01, Windows / Node 22.20.0 passed lint, TypeScript, all 916
+Vitest tests, 40 contrast pairs and the production build. Tests covered
+faster and slower motion, ambiguous and stale tracking, target-confirmed
+camera-time dispatch and the audio/MIDI onset latch.
+
+Edge 158 passed deployment, keyboard layout and audio checks. In a separate
+smoke test, synthetic RGBA input at the camera readback boundary used a
+30 fps media clock and the same target and contact frame for both trials.
+The production Vision worker and AudioWorklet received MIDI pitch 53 with
+velocities 0.30 and 0.95 after 1-pixel and 21-pixel approach displacements,
+respectively. This verifies the software signal path. Physical soft/fast
+separation, real webcam exposure and cadence, and acoustic dynamic range
+still require measurement.
+
+Physical printing, camera alignment,
+paired false/missed/wrong-note counts and onset timing remain pending. The
+[paired verification procedure](../docs/cv_video_tests.md#compare-key-tip-squares-with-full-keys)
+records the required conditions and measurement limits.

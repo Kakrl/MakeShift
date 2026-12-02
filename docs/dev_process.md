@@ -104,6 +104,7 @@ MakeShift/
 │   │   │   ├── calibration.ts       # version 2 setup validation/storage
 │   │   │   ├── keyboardLayout.ts    # octave/start/paper dimensions and validation
 │   │   │   ├── visionCameraPipeline.ts # bounded fresh-camera scheduler
+│   │   │   ├── visionFingerSpeed.ts # projected approach speed for onset velocity
 │   │   │   ├── visionReplay.ts      # ordered offline production-worker client
 │   │   │   └── videoEvaluation.ts   # version 2 sidecar validation and scoring
 │   │   ├── events/                  # shared schema, clocks, session, chromatic snapshot producer and audio adapter
@@ -135,6 +136,7 @@ MakeShift/
 │   │   ├── rca.test.cjs             # RCA parser, validation, publication tests
 │   │   ├── sbom.test.cjs            # SBOM validation regressions
 │   │   └── validate-sbom.cjs        # CycloneDX structural smoke check
+│   ├── database/                   # disposable PostgreSQL migration regressions
 │   ├── frontend/
 │   │   ├── performanceMetrics.test.ts # bounded aggregation, clocks and resource counts
 │   │   ├── performanceResources.test.tsx # camera provider lifecycle accounting
@@ -165,8 +167,8 @@ MakeShift/
 │   │   ├── midiExport.browser.mjs  # production Export UI and downloaded MIDI bytes
 │   │   ├── cameraLayout.browser.mjs # home camera feed 16:9 across viewports
 │   │   ├── keyboardLayout.test.ts   # physical layout proportions and MIDI bounds
+│   │   ├── visionFingerSpeed.test.ts # onset motion, matching and fallback
 │   │   ├── keyBoundary.test.ts      # projected key interior and gray-band geometry
-│   │   ├── liveContactPipeline.test.ts # active finger key ownership and boundary switching
 │   │   ├── keyboardLayout.browser.mjs # production layout/override/persistence controls
 │   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, calibration nav
 │   │   ├── midiUtils.test.ts
