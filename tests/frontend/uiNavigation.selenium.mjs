@@ -1,10 +1,11 @@
-/* Selenium UI navigation checks (3.1.1, 3.1.2, 6.2.1). Run against
+/* Selenium UI navigation and layout checks (3.1.1, 3.1.2, 3.3.2, 6.1.1,
+ * 6.1.2, 6.2.1). Run against
  * `npm run build && npm start` or a Vercel URL:
  *   MAKE_SHIFT_URL=https://make-shift-chi.vercel.app npm run test:ui-selenium
  * MAKE_SHIFT_URL defaults to http://127.0.0.1:3000. Uses headless Chrome with
  * fake media devices; Selenium Manager finds or downloads Chrome and
- * chromedriver. Desktop viewports only: below lg the tabs move under the
- * camera.
+ * chromedriver. Navigation uses desktop viewports only: below lg the tabs
+ * move under the camera.
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -26,6 +27,7 @@ const VIEWPORTS = [
 const TABS = ["Calibration", "Tutorial", "About"];
 // Pages that render the shared side nav; /tutorial is a full-page dialog.
 const NAV_PAGES = ["/", "/?dev=1", "/calibration", "/about"];
+const LAYOUT_VIEWPORTS = [[375, 812], [768, 1024], ...VIEWPORTS];
 const TIMEOUT = 30_000;
 const TOLERANCE_PX = 1;
 
@@ -213,6 +215,151 @@ async function checkCalibrationNav(viewport) {
   }
 }
 
+// The printed keyboard can sit anywhere in the camera frame, so the whole
+// stage counts as keyboard area. Overlays inside it are only measured.
+async function checkKeyboardClear(viewport) {
+  const driver = await newDriver(viewport);
+  try {
+    await open(driver, "/");
+    await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
+    await open(driver, "/?dev=1");
+    await driver.wait(until.elementLocated(By.css(".ms-stage")), TIMEOUT);
+    await driver.wait(
+      until.elementLocated(By.css('button[aria-label="Start recording"]')),
+      TIMEOUT,
+    );
+    await driver.wait(
+      () => driver.executeScript(() => !document.querySelector(".ms-stage").innerText.includes("Starting camera")),
+      TIMEOUT,
+      "fake camera did not start",
+    );
+    const states = {};
+    for (const state of ["closed", "pedal setup open"]) {
+      if (state === "pedal setup open") {
+        await driver.executeScript(() => {
+          const details = document.querySelector('section[aria-label="Piano pedals"] details');
+          if (!details) throw new Error("pedal setup disclosure missing");
+          details.open = true;
+        });
+      }
+      states[state] = await driver.executeScript(() => {
+        const stage = document.querySelector(".ms-stage").getBoundingClientRect();
+        const box = (el) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        };
+        const visible = (el) => {
+          const r = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return r.width > 0 && r.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+        };
+        const overlaps = (r) =>
+          r.left < stage.right - 0.5 && r.right > stage.left + 0.5 &&
+          r.top < stage.bottom - 0.5 && r.bottom > stage.top + 0.5;
+        const name = (el) =>
+          (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
+        const controls = [...document.querySelectorAll(
+          'button, a, input, select, summary, [role="status"], [role="alert"], details',
+        )].filter((el) => visible(el) && !el.closest(".ms-stage"));
+        const intruders = controls
+          .filter((el) => overlaps(box(el)))
+          .map((el) => `${name(el)} ${JSON.stringify(box(el), (_, v) => typeof v === "number" ? Math.round(v) : v)}`);
+        const stageArea = stage.width * stage.height;
+        const overlays = [...document.querySelectorAll(".ms-stage > *")]
+          .filter((el) => visible(el) && !["VIDEO", "svg", "CANVAS"].includes(el.tagName) && el.textContent.trim())
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return `${name(el)} ${Math.round((r.width * r.height * 100) / stageArea)}%`;
+          });
+        return {
+          stage: [stage.left, stage.top, stage.width, stage.height].map(Math.round),
+          checked: controls.length,
+          intruders,
+          overlays,
+        };
+      });
+    }
+    for (const [state, result] of Object.entries(states)) {
+      assert(result.checked > 0, `${state}: no controls found`);
+      assert.deepEqual(result.intruders, [], `${state}: controls over the keyboard area`);
+    }
+    return states;
+  } finally {
+    await driver.quit();
+  }
+}
+
+// The Tutorial is the in-app documentation (6.1).
+async function checkDocumentationNav(viewport) {
+  const driver = await newDriver(viewport);
+  try {
+    await open(driver, "/");
+    await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
+    await open(driver, "/");
+    await navTab(driver, "Tutorial").click();
+    await waitForPath(driver, "/tutorial", "the main navigation");
+    await driver.wait(
+      until.elementLocated(By.css('[role="dialog"][aria-labelledby="tutorial-title"]')),
+      TIMEOUT,
+    );
+  } finally {
+    await driver.quit();
+  }
+}
+
+// Starter-template copy means content was never written.
+const UNFINISHED_TEXT = ["To get started, edit the page.tsx file", "Deploy Now"];
+
+async function checkDocumentationContent(viewport) {
+  const driver = await newDriver(viewport);
+  try {
+    await driver.get(base + "/tutorial");
+    await driver.wait(until.elementLocated(By.css("#tutorial-title")), TIMEOUT);
+    const page = await driver.executeAsyncScript((unfinished, done) => {
+      const text = document.body.innerText;
+      const links = [...document.querySelectorAll("a[href]")].map((a) => a.href);
+      const internal = links.filter((href) => new URL(href).origin === location.origin);
+      const anchors = internal
+        .map((href) => new URL(href))
+        .filter((url) => url.pathname === location.pathname && url.hash)
+        .filter((url) => !document.getElementById(decodeURIComponent(url.hash.slice(1))))
+        .map((url) => url.hash);
+      Promise.all(
+        [...new Set(internal)].map((href) =>
+          fetch(href).then((r) => (r.ok ? null : `${href} ${r.status}`)),
+        ),
+      ).then((statuses) =>
+        done({
+          unfinished: unfinished.filter((t) => text.toLowerCase().includes(t.toLowerCase())),
+          brokenInternal: statuses.filter(Boolean),
+          missingAnchors: anchors,
+          links: internal.length,
+          brokenImages: [...document.images]
+            .filter((img) => !img.complete || img.naturalWidth === 0)
+            .map((img) => img.src),
+          scrollWidth: document.documentElement.scrollWidth,
+          viewport: document.documentElement.clientWidth,
+          steps: document.querySelectorAll('[role="dialog"] ol > li').length,
+        }),
+      );
+    }, UNFINISHED_TEXT);
+    assert.deepEqual(page.unfinished, [], "unfinished content");
+    assert.deepEqual(page.brokenInternal, [], "broken internal links");
+    assert.deepEqual(page.missingAnchors, [], "links to missing sections");
+    assert.deepEqual(page.brokenImages, [], "broken images");
+    assert(page.scrollWidth <= page.viewport + 1, `scrolls sideways: ${page.scrollWidth} > ${page.viewport}`);
+    assert(page.steps > 0, "no tutorial steps");
+    // Pedal help links target this section.
+    assert(
+      await driver.executeScript(() => !!document.getElementById("pedal-recording")),
+      "#pedal-recording section missing",
+    );
+    return page;
+  } finally {
+    await driver.quit();
+  }
+}
+
 const viewportName = ([w, h]) => `${w}x${h}`;
 let failed = false;
 
@@ -238,6 +385,17 @@ for (const viewport of VIEWPORTS) {
     `tabs fixed across ${NAV_PAGES.join(", ")}: ` +
     TABS.map((label) => `${label} ${tabs[label].join(",")}`).join("; "));
 }
+for (const viewport of LAYOUT_VIEWPORTS) {
+  await record("3.3.2", viewportName(viewport), () => checkKeyboardClear(viewport), (states) =>
+    Object.entries(states)
+      .map(([state, r]) => `${state}: ${r.checked} controls clear of stage ${r.stage.join(",")}; ` +
+        `in-stage overlays ${r.overlays.join(", ") || "none"}`)
+      .join(" | "));
+}
+await record("6.1.1", viewportName(VIEWPORTS[1]), () => checkDocumentationNav(VIEWPORTS[1]), () =>
+  "main navigation Tutorial tab opens the /tutorial documentation dialog");
+await record("6.1.2", viewportName(VIEWPORTS[1]), () => checkDocumentationContent(VIEWPORTS[1]), (page) =>
+  `${page.steps} steps, ${page.links} internal links and images load, #pedal-recording present, no starter content, no sideways scroll`);
 await record("6.2.1", viewportName(VIEWPORTS[1]), () => checkCalibrationNav(VIEWPORTS[1]), () =>
   "home tab → intro → Begin Calibration and About tab both reach /calibration");
 

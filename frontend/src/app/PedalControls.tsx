@@ -79,11 +79,11 @@ export default function PedalControls({ active, clearRef, onTransition }: { onTr
         </button>;
       })}
     </div>
-    <p className="text-sm text-ink-muted">Pedals are included in new recordings and MIDI exports. <a className="underline" href="/documentation#pedal-recording">Recording and replay help</a>.</p>
+    <p className="text-sm text-ink-muted">Pedals are included in new recordings and MIDI exports. <a className="underline" href="/tutorial#pedal-recording">Recording and replay help</a>.</p>
     <details><summary>Pedal keys and hardware setup</summary>
       <p id="pedal-help">No pedals clears all pedal sources and captures, keeping physically held notes sounding. Release and press held pedal keys again after clearing. Losing focus clears pedals.</p>
       <p>Configure keyboard-style USB/Bluetooth hardware with matching keys. Hold uses keydown/keyup; Toggle uses a tap per action. Test while playing. Compatibility depends on the device. Bindings use physical KeyboardEvent.code positions; printed letters may differ by layout. OS/browser intercepted shortcuts may never arrive.</p>
-      <p>Recordings preserve physical key durations and store pedals separately. Pause or seek clears released pedal tails; held notes restart. See <a className="underline" href="/documentation#pedal-recording">pedal recording/replay</a>.</p>
+      <p>Recordings preserve physical key durations and store pedals separately. Pause or seek clears released pedal tails; held notes restart. See <a className="underline" href="/tutorial#pedal-recording">pedal recording/replay</a>.</p>
       {pedalIds.map(id => <div key={id} className="flex flex-wrap gap-2 items-center py-1">
         <span>{labels[id]}: {bindings[id].code || "Unassigned"}</span>
         <button type="button" className="ms-key" onClick={() => { controller.current?.clear(); setCapture(id); setFeedback("Press a letter or digit to assign; Escape cancels."); }}>Assign {labels[id]}</button>

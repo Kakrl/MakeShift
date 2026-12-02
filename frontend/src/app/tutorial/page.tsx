@@ -36,7 +36,7 @@ export default function Tutorial() {
       step: "5",
       title: "Record your song",
       // Covers start, pause/resume, stop and export (RVTM 6.3.1 to 6.3.3).
-      body: "Press Record and play after the count-in. Keys are muted during the count-in, so release held keys and press again once it ends. Press Pause for a break, Stop when you're done, then Download MIDI next to your take.",
+      body: "Press Record and play after the count-in. Keys are muted during the count-in, so release held keys and press again once it ends. Press Pause for a break, then Resume to count in and continue. Press Stop when you're done and save your take. Download MIDI from My recordings.",
     },
   ];
 
@@ -107,28 +107,11 @@ export default function Tutorial() {
             ))}
           </ol>
 
-          <section className="text-ink mb-6">
+          <section id="pedal-recording" className="text-ink">
             <h2 className="text-xl">Use piano pedals</h2>
             <p>While playing, toggle Sustain, Sostenuto or Soft, or select No pedals to clear all. Sostenuto holds only notes already pressed. Soft affects new strikes. New recordings and MIDI exports include pedal changes. Pause and seek clear released tails and restart held notes.</p>
             <p>Open Pedal keys and hardware setup to assign an unmodified letter or digit. Program keyboard-style hardware for Hold (keydown on press, keyup on release) or Toggle (one tap per action). Release pedal keys after clear-all. Focus loss clears pedals. Printed key labels may differ by keyboard layout.</p>
-            <p>Pedals affect live sound only; recordings and MIDI exports omit them. Hardware compatibility and physical latency require device testing.</p>
           </section>
-          {/* PDF download */}
-          <div className="ms-well flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-            <div className="flex items-center gap-3">
-              <svg aria-hidden="true" width="28" height="32" viewBox="0 0 28 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect x="0.75" y="0.75" width="26.5" height="30.5" rx="5" fill="var(--color-white)" stroke="var(--color-divider)" strokeWidth="1.5" />
-                <text x="4.5" y="21" fontSize="9" fontWeight="bold" fill="var(--color-danger)" fontFamily="sans-serif">PDF</text>
-              </svg>
-              <div>
-                <p className="text-ink text-[15px] font-semibold">MakeShift Quick-Start Guide</p>
-                <p className="text-ink-muted text-[13px]">PDF · Coming soon</p>
-              </div>
-            </div>
-            <a href="/tutorial/makeshift-guide.pdf" download className="ms-key px-5">
-              Download
-            </a>
-          </div>
         </div>
       </div>
     </div>
