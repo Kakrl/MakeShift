@@ -212,8 +212,8 @@ try {
   );
   assert.equal(
     await page
-      .getByRole("button", { name: "Turn on sound", exact: true })
-      .isDisabled(),
+      .getByRole("button", { name: "Sound on, volume", exact: true })
+      .isVisible(),
     true,
     "Accepted empty reference refresh preserves the live audio session",
   );

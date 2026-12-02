@@ -47,6 +47,7 @@ export default function CVOverlayCoordinator({
     null,
   );
   const [scan, setScan] = useState<AlignmentScan | null>(null);
+  const [scanBlocked, setScanBlocked] = useState(false);
   const [devMode] = useState(isDevMode);
   const producer = useMemo(
     () => createChromaticKeyProducer(session),
@@ -67,6 +68,7 @@ export default function CVOverlayCoordinator({
       if (!disposed) {
         setResult(null);
         setScan(null);
+        setScanBlocked(false);
         setObservedCamera(null);
       }
     };
@@ -110,6 +112,7 @@ export default function CVOverlayCoordinator({
         setSaved(calibration);
         if (next.referenceScan.status === "captured") {
           setMessage("Keyboard scanned. Tracking your keys.");
+          setScanBlocked(false);
           setScan(
             corners
               ? { camera: observedCamera, corners, at: Date.now() }
@@ -121,6 +124,7 @@ export default function CVOverlayCoordinator({
             "active-presses": "Release all keys.",
             "fingertips-in-piano": "Clear your hands from the keyboard.",
           };
+          setScanBlocked(true);
           setMessage(
             `Scan didn't finish. ${reasons[next.referenceScan.reason!] ?? "Clear the keyboard."} Select Scan keyboard to try again.`,
           );
@@ -167,6 +171,7 @@ export default function CVOverlayCoordinator({
   ]);
 
   const tracking = showControls && ready && !failed && result?.referenceReady === true;
+  const compact = tracking && !scanBlocked;
   const points = (polygon: readonly { x: number; y: number }[]) =>
     polygon.map((p) => `${p.x},${p.y}`).join(" ");
   return (
@@ -223,7 +228,7 @@ export default function CVOverlayCoordinator({
       />
       <div
         hidden={!showControls}
-        className={`absolute bottom-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 text-xs ${tracking ? "ms-pill py-1 pl-3 pr-1" : "right-3 rounded-lg bg-surface px-3 py-2 text-ink"}`}
+        className={`absolute bottom-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 text-xs ${compact ? "ms-pill py-1 pl-3 pr-1" : "right-3 rounded-lg bg-surface px-3 py-2 text-ink"}`}
         data-vision-state={failed ? "error" : ready ? "ready" : "loading"}
       >
         {tracking && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
@@ -246,13 +251,13 @@ export default function CVOverlayCoordinator({
             Reload tracker
           </button>
         )}
-        <p data-vision-status className={tracking ? "sr-only" : undefined}>{message}</p>
+        <p data-vision-status className={compact ? "sr-only" : undefined}>{message}</p>
         {tracking && (
           <>
             <span aria-hidden="true">Tracking</span>
             <button
               type="button"
-              className="ms-key ms-key-glass shrink-0 px-2.5 py-1 text-xs"
+              className={`ms-key shrink-0 ${compact ? "ms-key-glass px-2.5 py-1 text-xs" : ""}`}
               onClick={() => pipelineRef.current?.setReference()}
             >
               Scan keyboard

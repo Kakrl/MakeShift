@@ -845,6 +845,7 @@ export default function Home() {
 
               <Popover
                 label="Metronome"
+                align="end"
                 triggerLabel={`Metronome: ${metronome ? "on" : "off"}, ${tempo} BPM, ${formatMeter(meter)}`}
                 triggerClassName="ms-key ms-transport-key tabular-nums"
                 trigger={<><MetronomeIcon /><span aria-hidden="true" className={`size-1.5 rounded-full ${metronome ? "bg-success" : "bg-control-inactive"}`} />{tempo} · {formatMeter(meter)}<ChevronIcon /></>}
