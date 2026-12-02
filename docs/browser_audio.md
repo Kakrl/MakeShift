@@ -15,8 +15,8 @@ It requests an interactive AudioContext, resumes before awaiting module loading,
 and loads `/audio/piano-worklet.js`. Both the worklet and its relative
 `sampled-piano.js` and `synth.js` imports are static public assets, without a bundler worker transform.
 
-The Audio check link opens `/audio` for velocity, register and
-[full-range checks](#standard-piano-range-262). Starting another test releases
+Test sound in the home Sound menu opens `/audio`. Velocity, register and
+[full-range checks](#standard-piano-range-262) need `/audio?dev=1`. Starting another test releases
 the previous tones. Stop sound clears voices immediately. The page owns and
 closes its context on navigation. The home-page Play handler awaits the
 shared owner's initialization and displays failures with a retry.
@@ -142,7 +142,7 @@ ten-note output, stop, suspension/resume and navigation cleanup.
 These tests do not measure speaker audibility, physical press-to-sound latency,
 CV detection accuracy, user volume controls, or MIDI behavior. Browser tests
 are local, not yet in CI. Record a listening check with the manual template:
-enable audio, compare soft/loud A4, listen to the chord, stop, suspend/resume
+turn on sound, compare soft/loud A4, listen to the chord, stop, suspend/resume
 and navigate away. Do not mark hardware audibility passed from graph samples.
 
 ## Procedural piano reference (#175)
@@ -234,7 +234,7 @@ load, speaker latency and cross-browser timing remain separate verification.
 
 The toggle directly prepares the click context from its user gesture and
 starts standalone playback. It requires no camera, saved calibration or piano
-Enable audio action. Tempo/meter controls are available before calibration. Pause recording silences clicks;
+Turn on sound action. Tempo/meter controls are available before calibration. Pause recording silences clicks;
 Resume counts in; Stop recording returns to live accompaniment. Start and Resume
 always play an audible one-bar count-off (#227), even when continuous clicks are
 off. The toggle controls accompaniment only and stays unchanged. With the toggle
@@ -247,7 +247,7 @@ message port, and permits a fresh attempt. Cleanup checks context ownership so
 a retired initialization cannot release a newer graph. Processor errors or context
 suspension switch the metronome off and show a separate plain error. They cancel
 a pending start/resume count-in, leaving the take stopped or paused, but do not
-interrupt piano playback or an already active recording. Enable audio prepares
+interrupt piano playback or an already active recording. Turn on sound prepares
 only piano audio; starting/resuming recording also prepares the count-in. Failed
 count-in preparation leaves piano playback available and reports a retry instruction. Piano tracking interruption alone leaves standalone clicks
 running; count-ins are cancelled and the take is closed as before. Backgrounding

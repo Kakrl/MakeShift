@@ -146,6 +146,17 @@ body {
     border-radius: 0;
   }
 
+  /* Caps camera rows so controls below stay above the fold. */
+  .ms-stage-row {
+    width: 100%;
+    margin-inline: auto;
+  }
+  @media (min-width: 64rem) {
+    .ms-stage-row {
+      max-width: calc((100dvh - 206px) * 16 / 9 + 267px + var(--gutter-l) + var(--gutter-r));
+    }
+  }
+
   .ms-label {
     font-size: 16px;
     line-height: 1.4;
@@ -170,6 +181,7 @@ body {
     box-shadow: var(--key-shade), var(--key-ledge);
     cursor: pointer;
     user-select: none;
+    touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     transition:
       transform 120ms var(--ease-out),
@@ -323,7 +335,7 @@ body {
       background-color 150ms var(--ease-out),
       box-shadow 150ms var(--ease-out);
   }
-  .ms-switch[aria-pressed="true"] {
+  .ms-switch[aria-checked="true"] {
     background: var(--color-green);
     box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-surface-dark) 40%, transparent);
   }
@@ -338,7 +350,7 @@ body {
     box-shadow: var(--ring), var(--shadow-2);
     transition: transform 150ms var(--ease-out);
   }
-  .ms-switch[aria-pressed="true"] > span {
+  .ms-switch[aria-checked="true"] > span {
     transform: translateX(16px);
   }
   .ms-switch:focus-visible {
@@ -385,6 +397,30 @@ body {
     border-radius: 20px;
     box-shadow: var(--ring), var(--lit), var(--shadow-3);
     animation: ms-dialog-in 240ms var(--ease-out);
+  }
+
+  .ms-popover {
+    width: max-content;
+    max-width: min(320px, calc(100vw - 2rem));
+    padding: 16px;
+    background: var(--color-white);
+    border-radius: 14px;
+    box-shadow: var(--ring), var(--lit), var(--shadow-3);
+    animation: ms-popover-in 160ms var(--ease-out);
+  }
+
+  /* Split key: action on the left, menu on the right. */
+  .ms-split {
+    display: flex;
+  }
+  .ms-split > .ms-key:first-child:not(:only-child) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .ms-split > :last-child:not(:only-child) > .ms-key {
+    margin-left: -1px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
   }
 
   .ms-step {
@@ -441,14 +477,13 @@ body {
     box-shadow: var(--key-lit), var(--shadow-2), var(--halo);
   }
 
-  /* ── Transport: Enable audio / Record / Stop ────────────────────────── */
+  /* ── Transport: Turn on sound / Record / Stop ────────────────────────── */
 
   /* Same white key as everywhere else; equal widths so the row never jumps
      when Record changes to Pause or Resume. */
   .ms-transport-key {
-    min-width: 148px;
-    padding-top: 11px;
-    padding-bottom: 11px;
+    min-width: 0;
+    padding: 11px 14px;
   }
   .ms-transport-key > svg {
     width: 18px;
@@ -546,6 +581,13 @@ body {
   }
 }
 
+@keyframes ms-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+}
+
 @keyframes ms-fade-in {
   from {
     opacity: 0;
@@ -600,5 +642,108 @@ body {
 @keyframes camera-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* Pedals */
+@layer components {
+  .ms-pedal {
+    height: 40px;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .ms-pedal-release {
+    padding: 0 8px;
+  }
+  /* A pedal that is down looks like a held key. */
+  .ms-key.ms-pedal[aria-pressed="true"] {
+    background: var(--color-accent-soft);
+    box-shadow: var(--key-shade), var(--key-pressed);
+  }
+  .ms-key.ms-pedal[aria-pressed="true"]:focus-visible {
+    box-shadow: var(--key-shade), var(--key-pressed), var(--halo);
+  }
+  .ms-pedal-kbd {
+    min-width: 20px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--color-ink-muted);
+    background: var(--color-well);
+    box-shadow: var(--ring);
+  }
+  .ms-pedal[aria-pressed="true"] .ms-pedal-kbd {
+    color: var(--color-ink);
+    background: var(--color-white);
+  }
+
+  /* Key binding chip in pedal settings. */
+  .ms-pedal-chip {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .ms-pedal-chip[data-empty] {
+    font-weight: 400;
+    color: var(--color-ink-muted);
+  }
+  .ms-key.ms-pedal-chip[data-listening] {
+    font-weight: 400;
+    color: var(--color-ink);
+    background: var(--color-accent-soft);
+    box-shadow: var(--key-shade), var(--key-pressed);
+  }
+  .ms-key.ms-pedal-chip[data-listening]:focus-visible {
+    box-shadow: var(--key-shade), var(--key-pressed), var(--halo);
+  }
+
+  /* Two-option segmented control (Hold / Toggle). */
+  .ms-segment {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 10px;
+    background: var(--color-well);
+    box-shadow: var(--sunk);
+  }
+  .ms-segment > button {
+    flex: 1;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--color-ink-muted);
+    cursor: pointer;
+    transition:
+      background-color 120ms var(--ease-out),
+      box-shadow 120ms var(--ease-out),
+      color 120ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ms-segment > button:hover {
+      color: var(--color-ink);
+    }
+  }
+  .ms-segment > button[aria-pressed="true"] {
+    color: var(--color-ink);
+    background: var(--color-white);
+    box-shadow: var(--ring), var(--shadow-2);
+    cursor: default;
+  }
+  .ms-segment > button:focus-visible {
+    outline: none;
+    box-shadow: var(--halo);
+  }
+  .ms-segment > button[aria-pressed="true"]:focus-visible {
+    box-shadow: var(--ring), var(--shadow-2), var(--halo);
   }
 }

@@ -68,7 +68,7 @@ try {
   const cycles = [];
   for (let i = 0; i < 3; i++) {
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Ten-note chord", exact: true })
@@ -79,7 +79,7 @@ try {
     await page.waitForFunction(() =>
       window.profileContexts.every((c) => c.state === "closed"),
     );
-    await page.locator('[data-vision-state="ready"]').waitFor({ timeout: 30000 });
+    await page.locator('[data-vision-state="ready"]').waitFor({ state: "attached", timeout: 30000 });
     await page.waitForTimeout(3000);
     cycles.push({
       cycle: i + 1,
@@ -89,9 +89,10 @@ try {
       visionReady: await page.locator('[data-vision-state]').getAttribute('data-vision-state') === 'ready',
 
     });
-    await page.getByRole("link", { name: "Audio check", exact: true }).click();
+    // Uncalibrated home locks the Sound menu, so load the page directly.
+    await page.goto(base + "/audio");
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .waitFor();
     await page.waitForTimeout(1100);
   }

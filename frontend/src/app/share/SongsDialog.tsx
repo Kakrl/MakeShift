@@ -17,6 +17,7 @@ import DeviceProfilePanel from "../midi/DeviceProfilePanel";
 import { AuthorNameField, BackIcon, CloseIcon, SharedConfirmation, SharingAs, SongControls, StarButton } from "./ShareParts";
 import { DEFAULT_FILTERS, filterMine, isFiltered, toListQuery, type SongFilters } from "./songFilters";
 import SharedPlayer from "./SharedPlayer";
+import { focusOnFinePointer } from "./focusOnFinePointer";
 import {
   asSharedRecording,
   formatDate,
@@ -32,7 +33,7 @@ import {
 
 export type SongsTab = "shared" | "mine";
 
-/** The local library, owned by the Recordings panel and edited from here. */
+/** The local library, owned by the Songs panel and edited from here. */
 export type MyRecordings = {
   entries: LibraryEntry[];
   shares: Record<string, TakeShare>;
@@ -65,7 +66,8 @@ const TABS: { value: SongsTab; label: string }[] = [
  * recordings tab. Picking a song pushes its player in from the right and
  * Back returns the way it came; sharing a take is one more step in the
  * same dialog, never a dialog on a dialog. The dialog has a fixed height,
- * so switching views or finishing a load never resizes it.
+ * so switching views or finishing a load never resizes it; only a song
+ * that fails to load shrinks it to fit the message.
  */
 export default function SongsDialog({
   initialTab = "shared",
@@ -226,6 +228,8 @@ export default function SongsDialog({
   const backLabel =
     view.kind === "shared" ? "Shared songs" : view.kind === "mine" ? "My recordings" : "Back";
   const viewKey = view.kind === "list" ? "list" : `${view.kind}-${view.id}`;
+  // A song that won't load is a short message; the dialog fits it.
+  const compact = view.kind === "shared" && (song === "missing" || song === "error");
   const take = view.kind === "mine" || view.kind === "share"
     ? mine.entries.find(({ recording }) => recording.id === view.id)
     : undefined;
@@ -238,7 +242,7 @@ export default function SongsDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Songs"
-        className="ms-dialog flex w-[640px] max-w-full h-[min(90dvh,640px)] flex-col overflow-hidden text-ink focus:outline-none"
+        className={`ms-dialog flex w-[640px] max-w-full max-h-[90dvh] flex-col overflow-hidden text-ink [interpolate-size:allow-keywords] transition-[height] duration-300 ease-(--ease-out) focus:outline-none motion-reduce:transition-none ${compact ? "h-auto" : "h-[min(90dvh,640px)]"}`}
         onClick={(event) => event.stopPropagation()}
       >
         {/* Fixed-height row: the title and the back key swap in place, so
@@ -260,7 +264,7 @@ export default function SongsDialog({
           </button>
         </div>
 
-        <VolumeControl />
+        <VolumeControl className="shrink-0 px-5 pt-3 pb-1 sm:px-7" />
         {/* Content fades out under the header instead of being cut by a hard edge. */}
         <div
           ref={bodyRef}
@@ -602,12 +606,12 @@ function SharedSongView({
         <h3 ref={headingRef} tabIndex={-1} className={SONG_TITLE}>
           {song === "missing" ? "Song not found" : "This song didn't load"}
         </h3>
-        <p className="mt-2 mb-5 text-[15px] text-ink-muted leading-relaxed">
+        <p className="mt-2 text-[15px] text-ink-muted leading-relaxed">
           {song === "missing"
             ? "This link doesn't match a shared song. It may have been removed or hidden, or the link was copied wrong."
             : "Check your connection, then open the link again."}
         </p>
-        <div className="mt-auto flex shrink-0 gap-2 pt-5">
+        <div className="mt-auto flex shrink-0 gap-2 pt-6">
           <button type="button" className="ms-key ms-key-primary flex-1 px-4 py-2.5 text-[15px]" onClick={onBack}>
             Browse shared songs
           </button>
@@ -719,7 +723,7 @@ function MySongView({
               }
             }}
             className={`${SONG_TITLE} -mx-1.5 min-w-0 flex-1 rounded-[8px] bg-well px-1.5 shadow-(--sunk)`}
-            autoFocus
+            ref={focusOnFinePointer}
           />
         ) : (
           <>
@@ -759,7 +763,7 @@ function MySongView({
                 setStopping(false);
               }}
             >
-              {stopping ? "Stopping..." : "Stop sharing"}
+              {stopping ? "Stopping…" : "Stop sharing"}
             </button>
           </>
         )}
@@ -893,7 +897,7 @@ function ShareTakeView({
       {error && <p role="alert" className="mt-3 text-[14px] text-danger">{error}</p>}
       <div className="mt-auto flex shrink-0 gap-2 pt-5">
         <button type="submit" className="ms-key ms-key-primary flex-1 px-4 py-2.5 text-[15px]" disabled={!ready || pending}>
-          {pending ? "Sharing..." : "Share"}
+          {pending ? "Sharing…" : "Share"}
         </button>
       </div>
     </form>

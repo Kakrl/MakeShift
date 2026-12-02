@@ -144,7 +144,7 @@ try {
     { width: empty.width, height: empty.height, emptyFile: empty.file },
   );
   await page.goto(`${base}/calibration`);
-  await page.getByRole("button", { name: "Next Step", exact: true }).click();
+  await page.getByRole("button", { name: "Next step", exact: true }).click();
   await page.waitForFunction(() => window.visionCameraCanvas);
   await page.evaluate(() => {
     const canvas = window.visionCameraCanvas;
@@ -152,13 +152,13 @@ try {
     context.fillStyle = "rgb(128, 128, 128)";
     context.fillRect(0, 0, canvas.width, canvas.height);
   });
-  await page.getByRole("button", { name: "Next Step", exact: true }).click();
+  await page.getByRole("button", { name: "Next step", exact: true }).click();
   await page.evaluate(name => window.showVisionFrame(name), empty.file);
   await page.locator('[data-vision-calibration="ready"]').waitFor();
-  assert.equal(await page.getByRole("button", { name: "Next Step", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Next step", exact: true }).count(), 0);
   await page.getByRole("button", { name: "Capture reference", exact: true }).click();
   await page.getByText("Sheet geometry validated", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Next Step", exact: true }).click();
+  await page.getByRole("button", { name: "Next step", exact: true }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem("makeshift.calibration.v2")), null);
   await page.screenshot({ path: "/tmp/makeshift-vision-calibration-review.png" });
   await page.getByRole("button", { name: "Start Playing", exact: true }).click();
@@ -170,13 +170,13 @@ try {
 
   await page.locator('[data-vision-state="ready"]').waitFor();
   await page
-    .getByRole("button", { name: "Set reference", exact: true })
+    .getByRole("button", { name: "Scan keyboard", exact: true })
     .click();
   await page
     .locator("[data-vision-status]")
-    .filter({ hasText: "Reference captured" })
+    .filter({ hasText: "Keyboard scanned" })
     .waitFor();
-  await page.getByRole("button", { name: "Enable audio", exact: true }).click();
+  await page.getByRole("button", { name: "Turn on sound", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Playing" }).waitFor();
   const note = 48 + press.expected.pressedKeys[0];
   const before = requests.length;
@@ -198,7 +198,7 @@ try {
     () => window.audioCommands.filter((e) => e.type === "note-on").length,
   );
   await page
-    .getByRole("button", { name: "Set reference", exact: true })
+    .getByRole("button", { name: "Scan keyboard", exact: true })
     .click();
   await page
     .locator("[data-vision-status]")
@@ -220,7 +220,7 @@ try {
     () => window.visionFrames.at(-1).revision,
   );
   await page
-    .getByRole("button", { name: "Set reference", exact: true })
+    .getByRole("button", { name: "Scan keyboard", exact: true })
     .click();
   await page.waitForFunction(
     (revision) =>
@@ -231,8 +231,8 @@ try {
   );
   assert.equal(
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
-      .isDisabled(),
+      .getByRole("button", { name: "Sound on, volume", exact: true })
+      .isVisible(),
     true,
     "Accepted empty reference refresh preserves the live audio session",
   );
@@ -252,11 +252,11 @@ try {
     releases,
   );
   await page
-    .getByRole("button", { name: "Enable audio", exact: true })
+    .getByRole("button", { name: "Turn on sound", exact: true })
     .waitFor({ state: "visible" });
   assert.equal(
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .isDisabled(),
     true,
     "Camera loss disables playing",

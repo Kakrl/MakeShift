@@ -51,8 +51,8 @@ core and WASM. No separate frontend hand model or CV CDN is loaded.
   a lost camera (unplugged, access revoked) shows "Camera disconnected". Both
   offer "Try again". The camera needs at least 1280x720.
 - **Audio:** browsers block sound until a user gesture, so audio starts only
-  from "Enable audio". A suspended context (for example after backgrounding)
-  reports "Audio is unavailable" and resumes through "Enable audio" without
+  from "Turn on sound". A suspended context (for example after backgrounding)
+  reports "Audio is unavailable" and resumes through "Turn on sound" without
   replaying held notes.
 
 ## Piano startup and licensing

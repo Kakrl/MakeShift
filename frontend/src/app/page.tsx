@@ -13,6 +13,8 @@ import { scorePlayAlongPress, startPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
+import Popover from "./Popover";
+import Link from "next/link";
 import PageTopBar from "./PageTopBar";
 import {
   createRecorder,
@@ -33,7 +35,7 @@ import { demoTake } from "./share/mockShareStore";
 
 const RecordingsLibrary = dynamic(
   () => import("./midi/RecordingsLibraryPanel"),
-  { ssr: false, loading: () => <p role="status">Loading recordings...</p> },
+  { ssr: false, loading: () => <p role="status">Loading recordings…</p> },
 );
 
 const MIN_TEMPO = 20;
@@ -101,6 +103,23 @@ function SpeakerIcon() {
   );
 }
 
+function ChevronIcon() {
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-ink-muted">
+      <path d="m6 15 6-6 6 6" />
+    </svg>
+  );
+}
+
+function MetronomeIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M9 3h6l4 18H5L9 3Z" />
+      <path d="M12 16 17 6" />
+    </svg>
+  );
+}
+
 function LockIcon() {
   return (
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -144,7 +163,7 @@ function CalibrateFirstLock({ label, className = "" }: { label: string; classNam
       aria-label={label}
       onPointerEnter={(event) => { if (event.pointerType === "mouse") shake(); }}
       onClick={shake}
-      className={`group absolute -inset-2 z-10 flex cursor-pointer items-center justify-center rounded-[14px] bg-white/60 focus-visible:outline-none ${className}`}
+      className={`group absolute -inset-2 z-10 flex cursor-pointer items-center justify-center rounded-[14px] focus-visible:outline-none ${className}`}
     >
       <span ref={pill} className="ms-lock-pill">
         <LockIcon />
@@ -191,14 +210,12 @@ export default function Home() {
   const [recorder] = useState(createRecorder);
   const recordingsLibraryRef = useRef<RecordingsLibraryHandle | null>(null);
   const [libraryLoaded, setLibraryLoaded] = useState(false);
-  const [hasRecordings, setHasRecordings] = useState(false);
   // `?dev=1&demo=take` acts out a finished take once the library is ready,
   // to preview the post-recording save dialog without a sheet (#203).
   const demoTakePending = useRef(true);
   const [showRecordingComplete, setShowRecordingComplete] = useState(false);
-  const updateLibraryStatus = useCallback((loaded: boolean, hasRecordings: boolean) => {
+  const updateLibraryStatus = useCallback((loaded: boolean) => {
     setLibraryLoaded(loaded);
-    setHasRecordings(hasRecordings);
     if (!loaded || !demoTakePending.current) return;
     demoTakePending.current = false;
     if (!isDevMode() || new URLSearchParams(window.location.search).get("demo") !== "take") return;
@@ -273,7 +290,6 @@ export default function Home() {
   //   countInBeat      → 0 pending, then 1 … beatsPerMeasure, then recording
   //   isRecording      → actively recording (or paused)
   //   isPaused         → recording paused mid-session
-  //   hasRecordings → stop pressed; MIDI controls visible
   // The recorder owns capture state; this React snapshot triggers UI updates.
   // Reading getState() alone cannot rerender when the mutable recorder changes.
   const [recordingState, setRecordingState] = useState<RecordingState>(() => recorder.getState());
@@ -622,13 +638,13 @@ export default function Home() {
                   onClick={() => { setShowWelcome(false); router.push("/tutorial"); }}
                   className="ms-key ms-key-primary flex-1 py-3"
                 >
-                  Read Tutorial
+                  Read tutorial
                 </button>
                 <button
                   onClick={() => { setShowWelcome(false); setShowCalibrationIntro(true); }}
                   className="ms-key flex-1 py-3"
                 >
-                  Start Calibration
+                  Start calibration
                 </button>
               </div>
 
@@ -659,7 +675,7 @@ export default function Home() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 sm:px-8 pt-8 pb-6">
-              <h2 id="calibration-intro-title" className="font-display text-[24px] sm:text-[28px] font-bold leading-tight tracking-tight text-ink">Before You Begin: Calibration</h2>
+              <h2 id="calibration-intro-title" className="font-display text-[24px] sm:text-[28px] font-bold leading-tight tracking-tight text-ink">Before you begin</h2>
               <p className="mt-3 text-[15px] text-ink-muted leading-relaxed">
                 Grab your paper piano and find a bright spot.
               </p>
@@ -687,51 +703,14 @@ export default function Home() {
                 onClick={goToCalibration}
                 className="ms-key ms-key-primary px-6 py-3"
               >
-                Begin Calibration
+                Begin calibration
               </button>
             </div>
           </div>
         </div>
       )}
-      <div className="flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
+      <div className="ms-stage-row flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
         <div className="w-full min-w-0 lg:w-auto lg:flex-1">
-          <div className="relative flex flex-wrap items-center justify-center mx-auto my-4 w-fit max-w-full gap-x-4 gap-y-3">
-            <button
-              onClick={() => enableAudio()}
-              disabled={!canPlay || audioPreparing || liveStatus.state === "starting" || liveStatus.state === "playing"}
-              className="ms-key ms-transport-key"
-            >
-              <SpeakerIcon />
-              Enable audio
-            </button>
-
-            {/* Record / Pause / Resume button */}
-            <button
-              onClick={handlePlay}
-              aria-label={isRecording && !isPaused ? "Pause recording" : isPaused ? "Resume recording" : "Start recording"}
-              disabled={recordDisabled}
-              className={`ms-key ms-transport-key ${isRecording && !isPaused ? "ms-key-live" : ""} ${isPaused ? "text-info" : ""}`}
-            >
-              {isRecording && !isPaused
-                ? <PauseIcon />
-                : isPaused ? <ResumeIcon /> : <RecordIcon />}
-              {recordLabel}
-            </button>
-
-            {/* Stop button */}
-            <button
-              onClick={handleStop}
-              aria-label="Stop recording"
-              disabled={stopDisabled}
-              className="ms-key ms-transport-key"
-            >
-              <StopIcon />
-              Stop
-            </button>
-            {needsCalibration && (
-              <CalibrateFirstLock label="Calibrate first to record" />
-            )}
-          </div>
           {/* Keep the camera sized like the calibration and about pages. */}
           <div className="ms-stage w-full aspect-video bg-surface-dark relative overflow-hidden">
             <video
@@ -743,6 +722,7 @@ export default function Home() {
             />
             {!leavingForCalibration && (
               <CVOverlayCoordinator
+                showControls={!needsCalibration}
                 session={session}
                 videoRef={videoRef}
                 enabled={canPlay && liveStatus.state === "playing"}
@@ -805,103 +785,163 @@ export default function Home() {
               </div>
             )}
 
-            {!canPlay && devMode && <p role="status" className="ms-pill absolute bottom-3 left-3 right-3 z-20 justify-center rounded-[14px] text-center text-[14px]"><span>Dev mode: clear the keyboard, show all four markers, and select Set reference.</span></p>}
+          </div>
+          <div className="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-3 py-3 lg:justify-between">
+            <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-3 sm:w-auto">
+              <div className="relative flex flex-wrap items-center justify-center gap-x-2 gap-y-3 max-sm:w-full">
+              <div className="ms-split max-sm:w-full max-sm:justify-center">
+                {liveStatus.state === "playing" ? null : (
+                  <button
+                    onClick={() => enableAudio()}
+                    disabled={!canPlay || audioPreparing || liveStatus.state === "starting"}
+                    className="ms-key ms-transport-key"
+                  >
+                    <SpeakerIcon />
+                    Turn on sound
+                  </button>
+                )}
+                <Popover
+                  label="Sound"
+                  disabled={needsCalibration}
+                  triggerLabel={liveStatus.state === "playing" ? "Sound on, volume" : "Volume"}
+                  triggerClassName={`ms-key ms-transport-key ${liveStatus.state === "playing" ? "" : "px-2.5"}`}
+                  trigger={liveStatus.state === "playing"
+                    ? <><SpeakerIcon /><span aria-hidden="true" className="size-1.5 rounded-full bg-success" />Sound on<ChevronIcon /></>
+                    : <ChevronIcon />}
+                >
+                  <VolumeControl className="w-[240px]" />
+                  <Link href="/audio" className="mt-3 inline-block text-[14px] text-ink-muted underline underline-offset-2">Test sound</Link>
+                </Popover>
+              </div>
+
+              <span aria-hidden="true" className="mx-1.5 hidden h-8 w-px bg-divider sm:block" />
+
+              <div className="relative flex gap-2">
+                <button
+                  onClick={handlePlay}
+                  aria-label={isRecording && !isPaused ? "Pause recording" : isPaused ? "Resume recording" : "Start recording"}
+                  disabled={recordDisabled}
+                  className={`ms-key ms-transport-key min-w-[108px] ${isRecording && !isPaused ? "ms-key-live" : ""} ${isPaused ? "text-info" : ""}`}
+                >
+                  {isRecording && !isPaused
+                    ? <PauseIcon />
+                    : isPaused ? <ResumeIcon /> : <RecordIcon />}
+                  {recordLabel}
+                </button>
+                <button
+                  onClick={handleStop}
+                  aria-label="Stop recording"
+                  disabled={stopDisabled}
+                  className="ms-key ms-transport-key"
+                >
+                  <StopIcon />
+                  Stop
+                </button>
+              </div>
+              {needsCalibration && (
+                <CalibrateFirstLock label="Calibrate first to play" />
+              )}
+              </div>
+
+              <Popover
+                label="Metronome"
+                align="end"
+                triggerLabel={`Metronome: ${metronome ? "on" : "off"}, ${tempo} BPM, ${formatMeter(meter)}`}
+                triggerClassName="ms-key ms-transport-key tabular-nums"
+                trigger={<><MetronomeIcon /><span aria-hidden="true" className={`size-1.5 rounded-full ${metronome ? "bg-success" : "bg-control-inactive"}`} />{tempo} · {formatMeter(meter)}<ChevronIcon /></>}
+              >
+                <div className="flex w-[240px] flex-col gap-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <label htmlFor="metronome" className={`ms-label transition-colors ${settingLabel}`}>Metronome</label>
+                    <button
+                      id="metronome"
+                      type="button"
+                      role="switch"
+                      onClick={toggleMetronome}
+                      disabled={settingsLocked}
+                      aria-checked={metronome}
+                      className="ms-switch"
+                    >
+                      <span />
+                    </button>
+                  </div>
+                  {/* Tempo */}
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor="set-tempo" className={`ms-label transition-colors ${settingLabel}`}>Tempo</label>
+                    <div className="relative">
+                      <input
+                        id="set-tempo"
+                        type="number"
+                        min={MIN_TEMPO}
+                        max={MAX_TEMPO}
+                        disabled={settingsLocked}
+                        step={1}
+                        value={tempoInput}
+                        onChange={(event) => {
+                          setTempoInput(event.target.value);
+                          setTempoError(null);
+                        }}
+                        onBlur={applyTempo}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            applyTempo();
+                          } else if (event.key === "Escape") {
+                            event.preventDefault();
+                            cancelTempoEdit();
+                          }
+                        }}
+                        aria-invalid={tempoError !== null}
+                        aria-describedby={tempoError ? "tempo-error" : undefined}
+                        className="ms-input w-full pr-12 tabular-nums"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[12px] font-medium text-ink-muted">BPM</span>
+                    </div>
+                    {tempoError && <p id="tempo-error" role="alert">{tempoError}</p>}
+                  </div>
+
+                  {/* Time Signature */}
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor="time-signature" className={`ms-label transition-colors ${settingLabel}`}>Time signature</label>
+                    <div className="flex items-center gap-2">
+                      <input id="time-signature" type="number" min={MIN_NUMERATOR} max={MAX_NUMERATOR} step={1}
+                        aria-label="Time signature numerator" disabled={settingsLocked} value={numeratorDraft}
+                        onChange={(e) => { setNumeratorDraft(e.target.value); setMeterError(null); }}
+                        onBlur={() => commitMeter()} onKeyDown={(e) => {
+                          if (e.key === "Enter") { e.preventDefault(); commitMeter(); }
+                          if (e.key === "Escape") { setNumeratorDraft(String(meter.numerator)); setMeterError(null); }
+                        }} aria-invalid={meterError !== null} aria-describedby={[settingsLocked && settingsLoaded ? "meter-help" : "", meterError ? "meter-error" : ""].filter(Boolean).join(" ") || undefined}
+                        className="ms-input w-full min-w-0" />
+                      <span aria-hidden="true">/</span>
+                      <div className="relative w-full min-w-0">
+                        <select aria-label="Time signature denominator" disabled={settingsLocked}
+                          value={meter.denominator} onChange={(e) => commitMeter(Number(e.target.value))}
+                          className="ms-input w-full min-w-0 pr-8">
+                          {DENOMINATORS.map((d) => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"><path d="m6 9 6 6 6-6" /></svg>
+                      </div>
+                    </div>
+                    {settingsLocked && settingsLoaded && <p id="meter-help" className="text-sm text-ink-muted">Stop to edit.</p>}
+                    {meterError && <p id="meter-error" role="alert">{meterError}</p>}
+                  </div>
+                  <p className="text-[13px] text-ink-muted">Count-in and recordings use this tempo.</p>
+                </div>
+              </Popover>
+            </div>
+            <PedalControls locked={needsCalibration} active={liveStatus.state === "playing" && countInBeat === null && !audioPreparing} clearRef={pedalClearRef} onTransition={state => { session.flushNotes(); recorder.pedals(state); }} />
+            {metronomeError && <p role="alert" className="w-full text-center text-[14px] text-danger lg:text-left">{metronomeError}</p>}
           </div>
         </div>
 
         {/* Right sidebar (below the camera under lg) */}
         <SideNav onCalibrationClick={() => setShowCalibrationIntro(true)} calibrationDisabled={devMode} showPianoSheetDownload>
-          <section aria-label="Playback settings" className="relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-[23px] mt-6 lg:mt-[42px] lg:pl-[43px]">
-            {/* Tempo */}
-            <div className="flex flex-col gap-2">
-              <label htmlFor="set-tempo" className={`ms-label transition-colors ${settingLabel}`}>Set Tempo</label>
-              <div className="relative">
-                <input
-                  id="set-tempo"
-                  type="number"
-                  min={MIN_TEMPO}
-                  max={MAX_TEMPO}
-                  disabled={settingsLocked}
-                  step={1}
-                  value={tempoInput}
-                  onChange={(event) => {
-                    setTempoInput(event.target.value);
-                    setTempoError(null);
-                  }}
-                  onBlur={applyTempo}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      applyTempo();
-                    } else if (event.key === "Escape") {
-                      event.preventDefault();
-                      cancelTempoEdit();
-                    }
-                  }}
-                  aria-invalid={tempoError !== null}
-                  aria-describedby={tempoError ? "tempo-error" : undefined}
-                  className="ms-input w-full pr-12 tabular-nums"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[12px] font-medium text-ink-muted">BPM</span>
-              </div>
-              {tempoError && <p id="tempo-error" role="alert">{tempoError}</p>}
-            </div>
-
-            {/* Time Signature */}
-            <div className="flex flex-col gap-2">
-              <label htmlFor="time-signature" className={`ms-label transition-colors ${settingLabel}`}>Time Signature</label>
-              <div className="flex items-center gap-2">
-                <input id="time-signature" type="number" min={MIN_NUMERATOR} max={MAX_NUMERATOR} step={1}
-                  aria-label="Time signature numerator" disabled={settingsLocked} value={numeratorDraft}
-                  onChange={(e) => { setNumeratorDraft(e.target.value); setMeterError(null); }}
-                  onBlur={() => commitMeter()} onKeyDown={(e) => {
-                    if (e.key === "Enter") { e.preventDefault(); commitMeter(); }
-                    if (e.key === "Escape") { setNumeratorDraft(String(meter.numerator)); setMeterError(null); }
-                  }} aria-invalid={meterError !== null} aria-describedby={meterError ? "meter-help meter-error" : "meter-help"}
-                  className="ms-input w-full min-w-0" />
-                <span aria-hidden="true">/</span>
-                <div className="relative w-full min-w-0">
-                  <select aria-label="Time signature denominator" disabled={settingsLocked}
-                    value={meter.denominator} onChange={(e) => commitMeter(Number(e.target.value))}
-                    className="ms-input w-full min-w-0 pr-8">
-                    {DENOMINATORS.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"><path d="m6 9 6 6 6-6" /></svg>
-                </div>
-              </div>
-              <p id="meter-help" className="text-sm text-ink-muted">{formatMeter(meter)} · Quarter-note BPM. Stop to edit.</p>
-              {meterError && <p id="meter-error" role="alert">{meterError}</p>}
-            </div>
-
-            {/* Metronome toggle */}
-            <div className="col-span-2 sm:col-span-1 lg:col-span-1 flex items-center justify-between gap-3 sm:self-end lg:self-auto sm:h-[38px] lg:h-auto lg:pt-1">
-              <span className={`text-[16px] whitespace-nowrap transition-colors ${settingLabel}`}>Metronome</span>
-              <button
-                onClick={toggleMetronome}
-                disabled={settingsLocked}
-                aria-label="Toggle metronome"
-                aria-pressed={metronome}
-                className="ms-switch"
-              >
-                <span />
-              </button>
-            </div>
-            {metronomeError && <p role="alert">{metronomeError}</p>}
-          </section>
-
-          <div className="mt-[23px] lg:pl-[43px]">
+          <div className="mt-6 lg:mt-[42px] lg:pl-[43px]">
             <RecordingsLibrary ref={recordingsLibraryRef} onStatusChange={updateLibraryStatus} onPlayAlong={playAlong} />
           </div>
         </SideNav>
       </div>
 
-      <VolumeControl />
-      <PedalControls active={liveStatus.state === "playing" && countInBeat === null && !audioPreparing} clearRef={pedalClearRef} onTransition={state => { session.flushNotes(); recorder.pedals(state); }} />
-      {hasRecordings && (
-        <div className="flex justify-center pl-(--gutter-l) pr-(--gutter-r) py-4 lg:justify-start">
-          <button className="ms-key px-5">Listen to Recording</button>
-        </div>
-      )}
     </div>
   );
 }

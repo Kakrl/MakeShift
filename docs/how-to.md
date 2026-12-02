@@ -12,18 +12,18 @@ You need a piano sheet to use and start up the MakeShift application!
 
 ## How to enable sound and start playing
 
-You have to first get through calibration to enable audio.
+You have to first get through calibration to turn on sound.
 
 1. Open up MakeShift at [https://make-shift-chi.vercel.app](https://make-shift-chi.vercel.app).
 2. Click the calibration button either on the pop-up or on the right side of the screen
 3. Complete setup, lighting and empty-keyboard reference capture.
 4. Select Next Step, then Start Playing to save and return to Home.
-5. Clear the keyboard, show all four markers, and select Set reference on Home.
-6. Click on ``Enable Audio``.
+5. Clear the keyboard, show all four markers, and select Scan keyboard on Home.
+6. Click on ``Turn on sound``.
 
 If you switch tabs while playing, return to MakeShift and keep the sheet and
 its markers in view. Piano sound returns after tracking reconnects. If the
-browser blocks audio recovery, select **Enable audio** again. Start a new take
+browser blocks audio recovery, select **Turn on sound** again. Start a new take
 if you want to keep recording.
 7. Start playing on your paper piano.
 
@@ -39,7 +39,7 @@ Sometimes, you may find it difficult to get the camera to detect your paper. Her
 
 ## How to record yourself and upload anonymously
 
-You can only record yourself and upload after calibrating and enabling audio. Afterwards, there is a button at the bottom to record yourself. When beginning, you will get a 3-2-1 countdown timer to begin. During recording, you can pause, resume and eventually stop. You also have the option to set your time signature and BPM. After recording, you will get the option to save or delete your MIDI file. Afterwards, you can find the ``View Recordings`` button in the bottom right where you will also find the option to view others' recordings and publish your own!
+You can only record yourself and upload after calibrating and enabling audio. Afterwards, there is a button at the bottom to record yourself. When beginning, you will get a 3-2-1 countdown timer to begin. During recording, you can pause, resume and eventually stop. You also have the option to set your time signature and BPM. After recording, you will be asked ``Keep this recording?`` and can choose ``Keep`` or ``Delete``. Afterwards, open ``My recordings`` in the ``Songs`` section to find your recordings and publish them, or ``Shared songs`` to hear others' songs!
 
 ## How to set up and run locally
 

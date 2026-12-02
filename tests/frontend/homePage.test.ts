@@ -121,27 +121,30 @@ function renderHome() {
   act(() => vi.advanceTimersByTime(0));
 }
 
+const songsPanel = () => screen.getByRole("region", { name: "Songs" });
+
 describe("home page", () => {
-  it("loads multiple takes and persists per-take rename/delete across remounts", () => {
+  it("loads multiple takes and persists per-take rename/delete across remounts", async () => {
     const take = { id: "one", name: "First", bpm: 120, createdAt: "2026-10-03T00:00:00Z", notes: [] };
     localStorage.setItem("makeshift:recordings:v1", JSON.stringify([take, { ...take, id: "two", name: "Second" }]));
     renderHome();
-    expect(screen.getByText("2 recordings")).toBeTruthy();
     // Takes live in the songs dialog's My recordings tab.
-    fireEvent.click(screen.getByRole("button", { name: "My recordings" }));
+    fireEvent.click(within(songsPanel()).getByRole("button", { name: "My recordings (2)" }));
     fireEvent.click(screen.getByRole("button", { name: /^First/ }));
     fireEvent.click(screen.getByRole("button", { name: "Rename" }));
     const field = screen.getByLabelText("Recording name");
     fireEvent.change(field, { target: { value: "Renamed" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    // Back to the list (the dialog's back key shares the sidebar button's name).
+    // Back to the list.
     fireEvent.click(within(screen.getByRole("dialog", { name: "Songs" })).getByRole("button", { name: "My recordings" }));
     fireEvent.click(screen.getByRole("button", { name: /^Second/ }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("alertdialog", { name: "Delete this recording?" })).getByRole("button", { name: "Delete recording" }));
+      await vi.advanceTimersByTimeAsync(400);
+    });
     cleanup(); renderHome();
-    expect(screen.getByText("1 recording")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "My recordings" }));
+    fireEvent.click(within(songsPanel()).getByRole("button", { name: "My recordings (1)" }));
     expect(screen.getByRole("button", { name: /^Renamed/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Second/ })).toBeNull();
   });
@@ -167,8 +170,8 @@ describe("home page", () => {
     renderHome();
     expect((screen.getByLabelText("Time signature numerator") as HTMLInputElement).value).toBe("4");
     expect((screen.getByLabelText("Time signature denominator") as HTMLSelectElement).value).toBe("4");
-    expect((screen.getByLabelText("Set Tempo") as HTMLInputElement).value).toBe("180");
-    expect(screen.getByLabelText("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+    expect((screen.getByLabelText("Tempo") as HTMLInputElement).value).toBe("180");
+    expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("commits meter only on Enter/blur, explains invalid drafts, and restores preferences", () => {
@@ -179,7 +182,7 @@ describe("home page", () => {
     expect(JSON.parse(localStorage.getItem(storageKey("playback-settings", 1))!).meter.numerator).toBe(4);
     fireEvent.keyDown(numerator, { key: "Enter" });
     expect(numerator.value).toBe("4");
-    expect(screen.getByRole("alert").textContent).toContain("Restored 4/4");
+    expect(screen.getByRole("alert", { hidden: true }).textContent).toContain("Restored 4/4");
     fireEvent.change(numerator, { target: { value: "7.5" } });
     fireEvent.blur(numerator);
     expect(numerator.value).toBe("4");
@@ -198,41 +201,41 @@ describe("home page", () => {
     render(createElement(Home));
     expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ tempo: 180, metronome: false });
     act(() => vi.advanceTimersByTime(0));
-    expect((screen.getByLabelText("Set Tempo") as HTMLInputElement).value).toBe("180");
-    expect(screen.getByLabelText("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+    expect((screen.getByLabelText("Tempo") as HTMLInputElement).value).toBe("180");
+    expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("allows metronome settings before calibration while piano audio remains unavailable", async () => {
     renderHome();
-    expect((screen.getByLabelText("Set Tempo") as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByLabelText("Tempo") as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByLabelText("Time signature numerator") as HTMLInputElement).disabled).toBe(false);
-    const toggle = screen.getByLabelText("Toggle metronome") as HTMLButtonElement;
+    const toggle = screen.getByRole("switch", { name: "Metronome", hidden: true }) as HTMLButtonElement;
     expect(toggle.disabled).toBe(false);
     await act(async () => fireEvent.click(toggle));
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "Enable audio" })).toHaveProperty("disabled", true);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: "Turn on sound" })).toHaveProperty("disabled", true);
     expect(screen.getByLabelText("Start recording")).toHaveProperty("disabled", true);
   });
 
   it("persists tempo but resets the metronome to off across a remount", () => {
     saveCalibration();
     renderHome();
-    expect((screen.getByLabelText("Set Tempo") as HTMLInputElement).value).toBe("60");
-    expect(screen.getByLabelText("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
-    fireEvent.change(screen.getByLabelText("Set Tempo"), { target: { value: "175" } });
-    fireEvent.blur(screen.getByLabelText("Set Tempo"));
-    fireEvent.click(screen.getByLabelText("Toggle metronome"));
-    expect(screen.getByLabelText("Toggle metronome").getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByLabelText("Tempo") as HTMLInputElement).value).toBe("60");
+    expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.change(screen.getByLabelText("Tempo"), { target: { value: "175" } });
+    fireEvent.blur(screen.getByLabelText("Tempo"));
+    fireEvent.click(screen.getByRole("switch", { name: "Metronome", hidden: true }));
+    expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("true");
     expect(JSON.parse(localStorage.getItem(storageKey("playback-settings", 1))!)).toEqual({ tempo: 175, meter: { numerator: 4, denominator: 4 } });
     cleanup();
     renderHome();
-    expect((screen.getByLabelText("Set Tempo") as HTMLInputElement).value).toBe("175");
-    expect(screen.getByLabelText("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+    expect((screen.getByLabelText("Tempo") as HTMLInputElement).value).toBe("175");
+    expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("keeps the active tempo unchanged while typing and commits on Enter or blur", () => {
     saveCalibration(); renderHome();
-    const input = screen.getByLabelText("Set Tempo") as HTMLInputElement;
+    const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     const stored = () => JSON.parse(localStorage.getItem(storageKey("playback-settings", 1))!).tempo;
     expect(stored()).toBe(60);
     fireEvent.change(input, { target: { value: "75" } });
@@ -242,7 +245,7 @@ describe("home page", () => {
     fireEvent.blur(input); expect(stored()).toBe(90);
     fireEvent.change(input, { target: { value: "10" } }); fireEvent.blur(input);
     expect(input.value).toBe("90"); expect(stored()).toBe(90);
-    expect(screen.getByRole("alert").textContent).toContain("Tempo unchanged");
+    expect(screen.getByRole("alert", { hidden: true }).textContent).toContain("Tempo unchanged");
   });
 
   it.each([
@@ -254,22 +257,22 @@ describe("home page", () => {
   ])("uses defaults for invalid stored settings: %s", (raw) => {
     localStorage.setItem(storageKey("playback-settings", 1), raw);
     renderHome();
-    expect((screen.getByLabelText("Set Tempo") as HTMLInputElement).value).toBe("60");
-    expect(screen.getByLabelText("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+    expect((screen.getByLabelText("Tempo") as HTMLInputElement).value).toBe("60");
+    expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("false");
   });
 
   it.each([true, false, "invalid"])("ignores an old stored metronome value (%s) while restoring tempo", metronome => {
     localStorage.setItem(storageKey("playback-settings", 1), JSON.stringify({ tempo: 180, metronome }));
     renderHome();
-    expect((screen.getByLabelText("Set Tempo") as HTMLInputElement).value).toBe("180");
-    expect(screen.getByLabelText("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+    expect((screen.getByLabelText("Tempo") as HTMLInputElement).value).toBe("180");
+    expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("false");
     expect(JSON.parse(localStorage.getItem(storageKey("playback-settings", 1))!)).toEqual({ tempo: 180, meter: { numerator: 4, denominator: 4 } });
   });
 
   it.each([20, 300])("restores valid boundary tempo %s", (tempo) => {
     localStorage.setItem(storageKey("playback-settings", 1), JSON.stringify({ tempo, metronome: true }));
     renderHome();
-    expect((screen.getByLabelText("Set Tempo") as HTMLInputElement).value).toBe(String(tempo));
+    expect((screen.getByLabelText("Tempo") as HTMLInputElement).value).toBe(String(tempo));
   });
 
   it("rejects invalid input and keeps controls usable when settings storage fails", () => {
@@ -282,7 +285,7 @@ describe("home page", () => {
     });
     vi.spyOn(window.localStorage, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
     renderHome();
-    const input = screen.getByLabelText("Set Tempo") as HTMLInputElement;
+    const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "350" } });
     fireEvent.blur(input);
     expect(input.value).toBe("60");
@@ -293,13 +296,13 @@ describe("home page", () => {
     fireEvent.change(input, { target: { value: "90" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(input.getAttribute("aria-invalid")).toBe("false");
-    fireEvent.click(screen.getByLabelText("Toggle metronome"));
-    expect(screen.getByLabelText("Toggle metronome").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("switch", { name: "Metronome", hidden: true }));
+    expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("allows intermediate digits and empty input without changing saved tempo", () => {
     saveCalibration(); renderHome();
-    const input = screen.getByLabelText("Set Tempo") as HTMLInputElement;
+    const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     const key = storageKey("playback-settings", 1);
     for (const value of ["", "1", "12", "120"]) {
       fireEvent.change(input, { target: { value } });
@@ -312,7 +315,7 @@ describe("home page", () => {
 
   it.each(["", "19", "301", "120.5"])("rejects committed invalid tempo %s and Escape restores active value", value => {
     saveCalibration(); renderHome();
-    const input = screen.getByLabelText("Set Tempo") as HTMLInputElement;
+    const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     fireEvent.change(input, { target: { value } });
     fireEvent.blur(input);
     expect(input.value).toBe("60");
@@ -326,7 +329,7 @@ describe("home page", () => {
 
   it("restores the applied tempo after an invalid Enter commit", () => {
     saveCalibration(); renderHome();
-    const input = screen.getByLabelText("Set Tempo") as HTMLInputElement;
+    const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "90" } });
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.change(input, { target: { value: "350" } });
@@ -338,7 +341,7 @@ describe("home page", () => {
 
   it.each([20, 300])("commits boundary tempo %s on blur", value => {
     saveCalibration(); renderHome();
-    const input = screen.getByLabelText("Set Tempo") as HTMLInputElement;
+    const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     fireEvent.change(input, { target: { value: String(value) } }); fireEvent.blur(input);
     expect(JSON.parse(localStorage.getItem(storageKey("playback-settings", 1))!).tempo).toBe(value);
   });
@@ -346,8 +349,9 @@ describe("home page", () => {
   it("shows the welcome modal on the first visit only", () => {
     renderHome();
     expect(screen.getByText("Welcome to MakeShift")).toBeTruthy();
-    expect(screen.getByText("Read Tutorial").classList.contains("ms-key-primary")).toBe(true);
-    expect(screen.getByText("Start Calibration").classList.contains("ms-key-primary")).toBe(false);
+    expect(screen.getByText("Read tutorial").classList.contains("ms-key-primary")).toBe(true);
+    const welcome = screen.getByRole("dialog", { name: "Welcome to MakeShift" });
+    expect(within(welcome).getByText("Start calibration").classList.contains("ms-key-primary")).toBe(false);
     fireEvent.click(screen.getByText("Skip for now"));
     expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
 
@@ -360,8 +364,8 @@ describe("home page", () => {
     localStorage.setItem("hasVisited", "true");
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Calibration" }));
-    expect(screen.getByText("Before You Begin: Calibration")).toBeTruthy();
-    fireEvent.click(screen.getByText("Begin Calibration"));
+    expect(screen.getByText("Before you begin")).toBeTruthy();
+    fireEvent.click(screen.getByText("Begin calibration"));
     expect(push).toHaveBeenCalledWith("/calibration");
   });
 
@@ -370,7 +374,7 @@ describe("home page", () => {
     const dialog = screen.getByRole("dialog", { name: "Welcome to MakeShift" });
     expect(document.activeElement).toBe(dialog);
 
-    const first = screen.getByText("Read Tutorial");
+    const first = screen.getByText("Read tutorial");
     const last = screen.getByText("Skip for now");
     last.focus();
     fireEvent.keyDown(document, { key: "Tab" });
@@ -388,7 +392,7 @@ describe("home page", () => {
     const tab = screen.getByRole("button", { name: "Calibration" });
     tab.focus();
     fireEvent.click(tab);
-    const dialog = screen.getByRole("dialog", { name: "Before You Begin: Calibration" });
+    const dialog = screen.getByRole("dialog", { name: "Before you begin" });
     expect(document.activeElement).toBe(dialog);
     // Tab from the dialog itself lands on its first control, not the page behind.
     document.body.focus();
@@ -405,10 +409,10 @@ describe("home page", () => {
     renderHome();
     expect(screen.getByRole("heading", { name: "Calibrate first!" })).toBeTruthy();
     // Locked recording only shakes; the camera card starts calibration.
-    fireEvent.click(screen.getByRole("button", { name: "Calibrate first to record" }));
-    expect(screen.queryByText("Before You Begin: Calibration")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Calibrate first to play" }));
+    expect(screen.queryByText("Before you begin")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start calibration" }));
-    expect(screen.getByText("Before You Begin: Calibration")).toBeTruthy();
+    expect(screen.getByText("Before you begin")).toBeTruthy();
   });
 
   it("hides the calibrate-first prompts once a calibration is saved", () => {
@@ -416,7 +420,7 @@ describe("home page", () => {
     saveCalibration();
     renderHome();
     expect(screen.queryByRole("heading", { name: "Calibrate first!" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Calibrate first to record" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Calibrate first to play" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Calibrate first to set tempo and metronome" })).toBeNull();
   });
 
@@ -438,7 +442,7 @@ describe("home page", () => {
     localStorage.setItem(CALIBRATION_KEY, JSON.stringify(validCalibration()));
     renderHome();
     // Exercise recording with the metronome explicitly on via simulated audio.
-    fireEvent.click(screen.getByLabelText("Toggle metronome"));
+    fireEvent.click(screen.getByRole("switch", { name: "Metronome", hidden: true }));
 
     // Play awaits audio initialization before starting the count-in.
     await act(async () => {
@@ -455,8 +459,8 @@ describe("home page", () => {
       throw new DOMException("full", "QuotaExceededError");
     }) : null;
     fireEvent.click(screen.getByLabelText("Stop recording"));
-    // The take is kept already; closing the question leaves it in Recordings.
-    const review = screen.getByRole("dialog", { name: "Would you like to save your recording?" });
+    // The take is kept already; closing the question leaves it in My recordings.
+    const review = screen.getByRole("dialog", { name: "Keep this recording?" });
     fireEvent.click(within(review).getByRole("button", { name: "Close" }));
 
     if (quota) {
@@ -467,12 +471,14 @@ describe("home page", () => {
       expect(screen.queryByText(/not saved/i)).toBeNull();
     }
     cleanup(); renderHome();
-    expect(screen.getByText("1 recording")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "My recordings" }));
+    fireEvent.click(within(songsPanel()).getByRole("button", { name: "My recordings (1)" }));
     fireEvent.click(screen.getByRole("button", { name: /^Untitled recording/ }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(screen.getByText("No recordings yet.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("alertdialog", { name: "Delete this recording?" })).getByRole("button", { name: "Delete recording" }));
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(within(songsPanel()).getByRole("button", { name: "My recordings" })).toBeTruthy();
   });
 
   async function recordTake() {
@@ -480,18 +486,18 @@ describe("home page", () => {
     calibration.valid = true;
     localStorage.setItem(CALIBRATION_KEY, JSON.stringify(validCalibration()));
     renderHome();
-    fireEvent.click(screen.getByLabelText("Toggle metronome"));
+    fireEvent.click(screen.getByRole("switch", { name: "Metronome", hidden: true }));
     await act(async () => {
       fireEvent.click(screen.getByLabelText("Start recording"));
     });
     for (let beat = 0; beat < 4; beat++) act(() => vi.advanceTimersByTime(1000));
     fireEvent.click(screen.getByLabelText("Stop recording"));
-    return screen.getByRole("dialog", { name: "Would you like to save your recording?" });
+    return screen.getByRole("dialog", { name: "Keep this recording?" });
   }
 
   it("asks to save after Stop and saves privately under a new name without asking for a name", async () => {
     const review = await recordTake();
-    fireEvent.click(within(review).getByRole("button", { name: "Yes, save it" }));
+    fireEvent.click(within(review).getByRole("button", { name: "Keep" }));
 
     const details = screen.getByRole("dialog", { name: "Save your recording" });
     fireEvent.change(within(details).getByLabelText("Recording name"), { target: { value: "Song for Mom" } });
@@ -500,7 +506,7 @@ describe("home page", () => {
     fireEvent.click(within(details).getByRole("button", { name: "Save" }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "My recordings" }));
+    fireEvent.click(screen.getByRole("button", { name: "My recordings (1)" }));
     const card = screen.getByRole("button", { name: /^Song for Mom/ });
     expect(within(card).getByText("Only me")).toBeTruthy();
   });
@@ -511,8 +517,8 @@ describe("home page", () => {
     window.history.replaceState(null, "", "/?dev=1&demo=take&mock=1");
     localStorage.setItem("hasVisited", "true");
     renderHome();
-    const review = screen.getByRole("dialog", { name: "Would you like to save your recording?" });
-    fireEvent.click(within(review).getByRole("button", { name: "Yes, save it" }));
+    const review = screen.getByRole("dialog", { name: "Keep this recording?" });
+    fireEvent.click(within(review).getByRole("button", { name: "Keep" }));
     const details = screen.getByRole("dialog", { name: "Save your recording" });
     fireEvent.change(within(details).getByLabelText("Recording name"), { target: { value: "Twinkle" } });
     fireEvent.click(within(details).getByRole("radio", { name: /Everyone/ }));
@@ -526,7 +532,7 @@ describe("home page", () => {
     const done = screen.getByRole("dialog", { name: "Your song is shared!" });
     expect(within(done).getByText(/\/play\//)).toBeTruthy();
     fireEvent.click(within(done).getByRole("button", { name: "Done" }));
-    fireEvent.click(screen.getByRole("button", { name: "My recordings" }));
+    fireEvent.click(screen.getByRole("button", { name: "My recordings (1)" }));
     // The name shared under becomes the profile's sharing name (#125),
     // shown and edited in My recordings.
     const profile = screen.getByRole("region", { name: "Sharing name" });
@@ -536,9 +542,9 @@ describe("home page", () => {
 
     // Deleting a shared take stops its share too, so no link is left orphaned.
     fireEvent.click(card);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      fireEvent.click(within(screen.getByRole("alertdialog", { name: "Delete this recording?" })).getByRole("button", { name: "Delete recording" }));
       await vi.advanceTimersByTimeAsync(400);
     });
     expect(localStorage.getItem("makeshift:mock-shared-recordings:v1")).not.toContain("Twinkle");
@@ -549,8 +555,8 @@ describe("home page", () => {
     window.history.replaceState(null, "", "/?dev=1&demo=take&mock=1");
     localStorage.setItem("hasVisited", "true");
     renderHome();
-    const review = screen.getByRole("dialog", { name: "Would you like to save your recording?" });
-    fireEvent.click(within(review).getByRole("button", { name: "Yes, save it" }));
+    const review = screen.getByRole("dialog", { name: "Keep this recording?" });
+    fireEvent.click(within(review).getByRole("button", { name: "Keep" }));
     const details = screen.getByRole("dialog", { name: "Save your recording" });
     fireEvent.change(within(details).getByLabelText("Recording name"), { target: { value: "Twinkle" } });
     fireEvent.click(within(details).getByRole("radio", { name: /Everyone/ }));
@@ -567,11 +573,11 @@ describe("home page", () => {
 
     // The store now fails: the take holds the only delete token, so it stays.
     window.history.replaceState(null, "", "/?dev=1&mock=error");
-    fireEvent.click(screen.getByRole("button", { name: "My recordings" }));
+    fireEvent.click(screen.getByRole("button", { name: "My recordings (1)" }));
     fireEvent.click(screen.getByRole("button", { name: /^Twinkle/ }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      fireEvent.click(within(screen.getByRole("alertdialog", { name: "Delete this recording?" })).getByRole("button", { name: "Delete recording" }));
       await vi.advanceTimersByTimeAsync(400);
     });
     expect(screen.getAllByRole("alert").some((alert) => /could not be stopped/.test(alert.textContent ?? ""))).toBe(true);
@@ -588,8 +594,8 @@ describe("home page", () => {
       if (key === "makeshift:take-shares:v1") throw new DOMException("full", "QuotaExceededError");
       write(key, value);
     });
-    const review = screen.getByRole("dialog", { name: "Would you like to save your recording?" });
-    fireEvent.click(within(review).getByRole("button", { name: "Yes, save it" }));
+    const review = screen.getByRole("dialog", { name: "Keep this recording?" });
+    fireEvent.click(within(review).getByRole("button", { name: "Keep" }));
     const details = screen.getByRole("dialog", { name: "Save your recording" });
     fireEvent.change(within(details).getByLabelText("Recording name"), { target: { value: "Twinkle" } });
     fireEvent.click(within(details).getByRole("radio", { name: /Everyone/ }));
@@ -609,7 +615,7 @@ describe("home page", () => {
     window.history.replaceState(null, "", "/?dev=1&demo=take");
     localStorage.setItem("hasVisited", "true");
     renderHome();
-    fireEvent.click(screen.getByRole("button", { name: "Yes, save it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     const details = screen.getByRole("dialog", { name: "Save your recording" });
     fireEvent.change(within(details).getByLabelText("Recording name"), { target: { value: "Twinkle" } });
     fireEvent.click(within(details).getByRole("radio", { name: /Everyone/ }));
@@ -620,7 +626,7 @@ describe("home page", () => {
 
   it("keeps an empty take private", async () => {
     const review = await recordTake();
-    fireEvent.click(within(review).getByRole("button", { name: "Yes, save it" }));
+    fireEvent.click(within(review).getByRole("button", { name: "Keep" }));
     const details = screen.getByRole("dialog", { name: "Save your recording" });
     expect(within(details).getByRole("radio", { name: /Everyone/ })).toHaveProperty("disabled", true);
     expect(within(details).getByText("Play a note first to share")).toBeTruthy();
@@ -628,9 +634,12 @@ describe("home page", () => {
 
   it("deletes the take when the player says no", async () => {
     const review = await recordTake();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    fireEvent.click(within(review).getByRole("button", { name: "No, delete it" }));
+    fireEvent.click(within(review).getByRole("button", { name: "Delete" }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("alertdialog", { name: "Delete this recording?" })).getByRole("button", { name: "Delete recording" }));
+      await vi.advanceTimersByTimeAsync(400);
+    });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText("No recordings yet.")).toBeTruthy();
+    expect(within(songsPanel()).getByRole("button", { name: "My recordings" })).toBeTruthy();
   });
 });

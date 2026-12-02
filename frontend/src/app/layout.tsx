@@ -23,15 +23,6 @@ export const metadata: Metadata = {
   description: "Your virtual piano.",
 };
 
-function SpeakerIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-      <path d="M2.5 6v4h2.5l3.5 3V3L5 6H2.5Z" fill="currentColor" />
-      <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.75 3.5a6 6 0 0 1 0 9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -67,10 +58,6 @@ export default function RootLayout({
               className="h-[30px] sm:h-[34px] w-auto select-none"
               draggable={false}
             />
-          </Link>
-          <Link href="/audio" className="ms-key ms-key-ghost ml-auto text-[14px] px-3 py-2">
-            <SpeakerIcon />
-            Audio check
           </Link>
         </header>
         <CameraProvider>

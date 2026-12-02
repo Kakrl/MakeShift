@@ -46,7 +46,7 @@ fields are retained. Storage and parse failures return an unavailable result.
 
 A reference image and press anchors belong to one Vision instance. Leaving
 calibration destroys that worker. **Home must capture its own reference:** clear
-the keyboard, select **Set reference**, then **Enable audio**. Reload, camera
+the keyboard, select **Scan keyboard**, then **Turn on sound**. Reload, camera
 loss/change, reset and layout changes also require a new live reference.
 Persisted setup alone never makes tracking or audio ready.
 

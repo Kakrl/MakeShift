@@ -114,7 +114,7 @@ export class VisionCameraPipeline {
     if (this.disposed || this.failed) return;
     this.referenceRequested = true;
     this.options.onStatus(
-      "Reference requested. Keep the keyboard empty and all four markers visible.",
+      "Scanning. Keep your hands off the paper.",
       false,
     );
   }
@@ -138,7 +138,7 @@ export class VisionCameraPipeline {
         this.source = "";
         this.reset();
         this.options.onStatus(
-          "Camera paused. Set reference again when the camera returns.",
+          "Camera paused. Select Scan keyboard again when the camera returns.",
           false,
         );
       }
@@ -154,7 +154,7 @@ export class VisionCameraPipeline {
     if (this.pending) {
       if (this.now() - this.pending.timestampMs >= VISION_FRAME_TIMEOUT_MS)
         this.fail(
-          "Vision stopped returning fresh frames. Reload the tracker and set reference again.",
+          "Vision stopped returning fresh frames. Reload the tracker and scan the keyboard again.",
         );
       return;
     }
@@ -216,7 +216,7 @@ export class VisionCameraPipeline {
       clearTimeout(this.startupTimer);
       this.ready = true;
       this.options.onStatus(
-        "Vision ready. Clear the keyboard, show all four markers, then select Set reference.",
+        "Ready. Move your hands off the paper, then select Scan keyboard.",
         false,
       );
       return;

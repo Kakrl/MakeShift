@@ -7,6 +7,7 @@ import type { Recording } from "../midi/midiUtils";
 import { useDialogFocus } from "../useDialogFocus";
 import { AuthorNameField, BackIcon, CloseIcon, NameIssue, SharedConfirmation, SharingAs } from "./ShareParts";
 import SharedPlayer from "./SharedPlayer";
+import { focusOnFinePointer } from "./focusOnFinePointer";
 import {
   asSharedRecording,
   formatDuration,
@@ -25,7 +26,7 @@ const AUDIENCES: { value: Audience; label: string; hint: string }[] = [
 ];
 
 /**
- * Shown after Stop. The take is already kept in Recordings (so closing the
+ * Shown after Stop. The take is already in My recordings (so closing the
  * tab never loses it); this asks whether to keep it, then names it and
  * picks who can hear it. The dialog keeps one size across steps, with its
  * keys on the bottom edge, so nothing jumps between steps.
@@ -41,7 +42,7 @@ export default function SaveTakeDialog({
   onSave: (name: string) => void;
   keepShare: KeepShare;
   /** Returns false when the person backs out of the confirmation. */
-  onDelete: () => boolean;
+  onDelete: () => boolean | Promise<boolean>;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -130,7 +131,7 @@ export default function SaveTakeDialog({
           {step === "review" && (
             <>
               <h2 id="save-take-title" ref={headingRef} tabIndex={-1} className={heading}>
-                Would you like to save your recording?
+                Keep this recording?
               </h2>
               <p className="mt-1.5 mb-5 text-[14px] text-ink-muted tabular-nums">
                 {formatDuration(preview.durationMs)}
@@ -138,16 +139,16 @@ export default function SaveTakeDialog({
               <SharedPlayer recording={preview} fill shareActions={false} />
               <div className="mt-5 flex shrink-0 gap-2 border-t border-divider-subtle pt-5">
                 <button type="button" className="ms-key ms-key-primary flex-1 px-4 py-2.5 text-[15px]" onClick={() => go("details", "push")}>
-                  Yes, save it
+                  Keep
                 </button>
                 <button
                   type="button"
                   className="ms-key ms-key-ghost ms-key-danger flex-1 px-4 py-2.5 text-[15px]"
-                  onClick={() => {
-                    if (onDelete()) onClose();
+                  onClick={async () => {
+                    if (await onDelete()) onClose();
                   }}
                 >
-                  No, delete it
+                  Delete
                 </button>
               </div>
             </>
@@ -177,7 +178,7 @@ export default function SaveTakeDialog({
                 aria-invalid={titleIssue !== undefined}
                 aria-describedby={titleIssue ? "save-take-name-issue" : undefined}
                 className="ms-input mt-1.5 w-full"
-                autoFocus
+                ref={focusOnFinePointer}
               />
               {titleIssue && <NameIssue id="save-take-name-issue" message={titleIssue} />}
 
@@ -232,7 +233,7 @@ export default function SaveTakeDialog({
               {error && <p role="alert" className="mt-3 text-[14px] text-danger">{error}</p>}
               <div className="mt-auto flex shrink-0 gap-2 pt-5">
                 <button type="submit" className="ms-key ms-key-primary flex-1 px-4 py-2.5 text-[15px]" disabled={!ready || pending}>
-                  {pending ? "Sharing..." : audience === "public" ? "Save and share" : "Save"}
+                  {pending ? "Sharing…" : audience === "public" ? "Save and share" : "Save"}
                 </button>
               </div>
             </form>

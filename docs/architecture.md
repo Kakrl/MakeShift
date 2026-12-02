@@ -138,7 +138,7 @@ A main-thread canvas reads unmirrored RGBA only when the worker is ready and no
 frame is pending; its buffer is transferred to the module worker. New camera
 frames are sampled after completion, with no queued backlog. Vision owns marker
 scanning, reference/geometry, contact retention and chromatic lookup. A temporary
-Set reference button requests capture on the next submitted frame. Calibration uses the same worker for explicit setup capture and saves version 2
+Scan keyboard button requests capture on the next submitted frame. Calibration uses the same worker for explicit setup capture and saves version 2
 camera/layout/geometry metadata. Home captures its own live reference after navigation.
 Replay uses the same worker protocol with explicit reference-frame sidecars.
 The legacy browser hand/depth/contact/shadow pipeline and packages are removed.

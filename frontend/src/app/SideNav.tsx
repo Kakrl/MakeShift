@@ -77,8 +77,8 @@ export default function SideNav({
         })}
         {showPianoSheetDownload && (
           <a href="/piano-sheets.zip" download className={TAB_LINK_CLASS}>
-            <span className="text-center text-sm leading-none text-black font-sans lg:text-right lg:text-base">
-              Download piano sheets (ZIP)
+            <span className={`${TAB_LABEL_CLASS} max-sm:text-sm max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight`}>
+              Print piano sheets
             </span>
           </a>
         )}

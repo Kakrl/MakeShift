@@ -250,13 +250,14 @@ async function profileChords() {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(installAudioProbe, 48000);
     const base = process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000";
-    await page.goto(base + "/audio");
+    // Register, key picker and sweep controls render only in dev mode.
+    await page.goto(base + "/audio?dev=1");
     const moduleResponse = await page.request.get(
       base + "/audio/piano-worklet.js",
     );
     const initializationStart = Date.now();
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .click();
     assert.equal(moduleResponse.status(), 200);
     await page
@@ -388,7 +389,7 @@ async function profileChords() {
     await page.getByRole("status").filter({ hasText: "unavailable" }).waitFor();
     const interrupted = await attacks();
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .click();
     await page
       .getByRole("status")
@@ -417,7 +418,7 @@ async function profileChords() {
           probe.on("pageerror", (error) => errors.push(error.message));
           await probe.addInitScript(installAudioProbe, rate);
           await probe.goto(base + "/audio");
-          await probe.getByRole("button", { name: "Enable audio" }).click();
+          await probe.getByRole("button", { name: "Turn on sound" }).click();
           await probe
             .getByRole("status")
             .filter({ hasText: "Audio enabled" })

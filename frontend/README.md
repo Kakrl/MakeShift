@@ -18,7 +18,7 @@ npm run dev   # starts the local dev server at http://localhost:3000
 ## Live sampled piano
 
 Live notes and recording playback use locally hosted Salamander grand-piano
-recordings through a ten-voice stereo AudioWorklet. Enable audio preloads the
+recordings through a ten-voice stereo AudioWorklet. Turn on sound preloads the
 19 recordings; playing afterward needs no network. The selected balance uses
 +6 dB bass presence after per-recording RMS normalization. `/audio` provides
 matched-velocity C2/C4/C6 comparisons plus the existing velocity/chord checks.
@@ -49,13 +49,13 @@ reference geometry, finger/shadow contact detection and chromatic key lookup.
 build/dev. No MediaPipe model, external CV CDN or OpenCV.js package is required.
 
 Calibration has setup, lighting and empty-keyboard reference steps. It saves a
-version 2 setup record; Home owns a separate worker and needs a new **Set
-reference** capture before **Enable audio**. See [calibration](../docs/calibration.md).
-The **Capture reference** / **Set reference** actions require users to remove
+version 2 setup record; Home owns a separate worker and needs a new **Scan
+keyboard** capture before **Turn on sound**. See [calibration](../docs/calibration.md).
+The **Capture reference** / **Scan keyboard** actions require users to remove
 their hands first; initial empty-scene detection is not independently verified.
 
-`DEBUG_FLAGS.visualDebug` in `src/debugFlags.ts` controls Vision fingertip
-markers. Key feedback and falling notes use shared geometry helpers; contact
+Vision fingertip markers are hidden by default. Set
+`NEXT_PUBLIC_VISUAL_DEBUG=1` at build time or open `?dev=1` to show them. Key feedback and falling notes use shared geometry helpers; contact
 logic stays in Vision. Pressed-key snapshots feed `chromaticKeyProducer.ts`
 with fixed onset velocity 0.2. Variable physical velocity remains future work.
 
@@ -134,7 +134,7 @@ retries after initial storage failure. The panel adopts the saved profile.
 ## Continuous metronome (#206)
 
 Turning the metronome on starts clicks directly, without camera access,
-calibration or the piano Enable audio button. Tempo and meter are available
+calibration or the piano Turn on sound button. Tempo and meter are available
 before calibration. Enabled clicks also accompany live playing and recording. Pause recording silences it; Resume uses the existing one-bar
 count-in before accompaniment resumes. Stop recording returns to live playing,
 so enabled clicks continue. Turning the toggle off silences clicks. Backgrounding or leaving the page

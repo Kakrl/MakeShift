@@ -29,16 +29,16 @@ export const RECOVERY_COPY: Record<ReadinessReason, string> = {
   "camera-dimensions": "Camera resolution changed. Restore the calibrated resolution or calibrate again.",
   "camera-facing": "Camera direction changed. Restore the calibrated direction or calibrate again.",
   "layout-changed": "Keyboard layout changed. Calibrate the selected layout before playing.",
-  "markers-unavailable": "Clear the keyboard, show all four markers, then select Set reference.",
+  "markers-unavailable": "Move your hands off the paper, then select Scan keyboard.",
   "geometry-mismatch": "The last complete scan did not match the calibrated position. The sheet or camera may have moved. Align the sheet-reference outlines, or calibrate the new position.",
   "backgrounded": "Playing stopped in the background. Return and wait for tracking to reconnect.",
   "tracking-paused": "Tracking paused. Keep the camera view clear while tracking reconnects.",
-  "tracking-failed": "Tracking could not reconnect. Reload the tracker, then select Enable audio when tracking is ready.",
-  "audio-interrupted": "Audio interrupted. Select Enable audio to continue.",
-  "audio-error": "Audio could not start. Select Enable audio to retry; check browser audio permissions.",
-  "count-in-audio": "Count-in audio could not start. Select Enable audio to retry.",
-  "audio-required": "Tracking ready. Select Enable audio to continue.",
-  "starting": "Enabling audio…", "ready": "Audio ready.", "playing": "Playing",
+  "tracking-failed": "Tracking could not reconnect. Reload the tracker, then select Turn on sound when tracking is ready.",
+  "audio-interrupted": "Audio interrupted. Select Turn on sound to continue.",
+  "audio-error": "Audio could not start. Select Turn on sound to retry; check browser audio permissions.",
+  "count-in-audio": "Count-in audio could not start. Select Turn on sound to retry.",
+  "audio-required": "Tracking ready. Select Turn on sound to continue.",
+  "starting": "Turning on sound…", "ready": "Audio ready.", "playing": "Playing",
 };
 export type LiveStatus = Readonly<{
   state: LiveState;

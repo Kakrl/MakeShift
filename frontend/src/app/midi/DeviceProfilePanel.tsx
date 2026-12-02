@@ -8,6 +8,7 @@ import {
   type DeviceProfile,
 } from "../../lib/deviceProfile";
 import { blockedNameMessage, RECORDING_LIMITS } from "../../lib/recordings";
+import { focusOnFinePointer } from "../share/focusOnFinePointer";
 
 /**
  * The name shown on songs you share, at the top of My recordings. It reads
@@ -88,7 +89,7 @@ export default function DeviceProfilePanel() {
             aria-describedby="display-name-help"
             autoComplete="nickname"
             className="ms-input w-full"
-            autoFocus
+            ref={focusOnFinePointer}
           />
           <p id="display-name-help" className="mt-1.5 text-[13px] text-ink-muted">
             Shown on songs you share. Don&apos;t use your full name.

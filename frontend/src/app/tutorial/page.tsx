@@ -25,7 +25,7 @@ export default function Tutorial() {
     {
       step: "3",
       title: "Set your playing reference",
-      body: "On Home, remove your hands, show all four markers, then select Set reference. Repeat after a camera change or reload.",
+      body: "On Home, remove your hands, show all four markers, then select Scan keyboard. Repeat after a camera change or reload.",
     },
     {
       step: "4",
@@ -78,20 +78,8 @@ export default function Tutorial() {
               Print the starter and any extensions at 100% / Actual size.
             </p>
             <a href="/piano-sheets.zip" download className="ms-key px-5">
-              Download piano sheets (ZIP)
+              Print piano sheets
             </a>
-          </div>
-
-          {/* Video placeholder */}
-          <div className="w-full aspect-video bg-surface-dark rounded-[16px] flex items-center justify-center mb-8 shadow-(--ring)">
-            <div className="flex flex-col items-center gap-3">
-              <span className="flex size-14 items-center justify-center rounded-full bg-white/10 shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-white)_25%,transparent)]">
-                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none">
-                  <path d="M7.5 5v12l9.5-6-9.5-6Z" fill="var(--color-white)" stroke="var(--color-white)" strokeWidth="1.5" strokeLinejoin="round" />
-                </svg>
-              </span>
-              <span className="text-ink-inverse-muted text-[14px]">Video coming soon</span>
-            </div>
           </div>
 
           {/* Step-by-step guide */}
@@ -109,9 +97,8 @@ export default function Tutorial() {
 
           <section className="text-ink mb-6">
             <h2 className="text-xl">Use piano pedals</h2>
-            <p>While playing, toggle Sustain, Sostenuto or Soft, or select No pedals to clear all. Sostenuto holds only notes already pressed. Soft affects new strikes. New recordings and MIDI exports include pedal changes. Pause and seek clear released tails and restart held notes.</p>
-            <p>Open Pedal keys and hardware setup to assign an unmodified letter or digit. Program keyboard-style hardware for Hold (keydown on press, keyup on release) or Toggle (one tap per action). Release pedal keys after clear-all. Focus loss clears pedals. Printed key labels may differ by keyboard layout.</p>
-            <p>Pedals affect live sound only; recordings and MIDI exports omit them. Hardware compatibility and physical latency require device testing.</p>
+            <p>While playing, press Sustain, Sostenuto or Soft under the camera. Release all clears every pedal. Sostenuto holds only notes already pressed. Soft affects new strikes. New recordings and MIDI exports include pedal changes.</p>
+            <p>Open Pedal keys (the gear) to assign a letter or digit to each pedal, in Hold or Toggle mode. Foot pedals that type a key work too.</p>
           </section>
           {/* PDF download */}
           <div className="ms-well flex flex-wrap items-center justify-between gap-4 px-5 py-4">

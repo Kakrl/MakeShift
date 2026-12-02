@@ -285,7 +285,7 @@ cross-browser result is claimed.
 ## Live readiness integration (#24)
 
 The home page now uses [LiveSession](live_session.md) to validate #87 calibration,
-track detector freshness, initialize audio from Enable audio or Record and retire notes on
+track detector freshness, initialize audio from Turn on sound or Record and retire notes on
 interruption. Its `receive` path uses the shared NoteSession contract before
 synchronous BrowserAudio dispatch. The current CV coordinator retains session and press identities around overlap
 transitions and uses named note methods; LiveSession supplies event envelopes

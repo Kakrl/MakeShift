@@ -46,9 +46,9 @@ Open the [MakeShift website](https://make-shift-chi.vercel.app).
 Check that the address bar shows exactly `make-shift-chi.vercel.app`; other
 addresses are not run by the MakeShift team.
 
-1. Select **Start Calibration** in the welcome window. If you have
+1. Select **Start calibration** in the welcome window. If you have
    visited before and it does not appear, select **Calibration** instead.
-2. Read the preparation instructions and select **Begin Calibration**.
+2. Read the preparation instructions and select **Begin calibration**.
 
 Select **Allow** whenever your browser asks for camera access.
 
@@ -77,10 +77,10 @@ If you move either, you may need to repeat calibration.
 ### 2. Enable sound and play
 
 On Home, remove your hands and other objects, keep all four markers
-in view, and select **Set reference**. Home needs its own empty-keyboard
+in view, and select **Scan keyboard**. Home needs its own empty-keyboard
 reference after navigation or reload; the saved setup does not restore it.
 
-Once **Enable audio** becomes available, select it.
+Once **Turn on sound** becomes available, select it.
 
 Press and release the printed squares at the key tips to play notes. You should
 hear sound and see visual feedback for detected presses.
@@ -91,8 +91,9 @@ hear sound and see visual feedback for detected presses.
 2. Wait until the count-in finishes and recording begins.
 3. Play your notes.
 4. Select **Stop** when finished.
-5. In the save window, name your recording, choose **Only me**
-   to keep it on this device, and select **Save**.
+5. When asked **Keep this recording?**, select **Keep**. Name
+   your recording, choose **Only me** to keep it on this device,
+   and select **Save**.
 
 You can also use **Pause** and **Resume** to take a break
 without starting a new recording.
@@ -129,9 +130,9 @@ Close other applications using the webcam, then retry.
 Check that the whole sheet and all four markers are visible.
 Improve the lighting and remove anything covering the markers.
 
-### Enable audio or recording is unavailable
+### Turn on sound or recording is unavailable
 
-Clear the keyboard, show all four markers, select **Set reference**,
+Clear the keyboard, show all four markers, select **Scan keyboard**,
 and wait for tracking to settle.
 
 If you moved the paper or camera, restore their calibrated
@@ -141,7 +142,7 @@ alone does not guarantee that the app is ready.
 ### I cannot hear notes
 
 Check your volume and audio output, and make sure you selected
-**Enable audio**.
+**Turn on sound**.
 
 ### Notes are missed or extra notes appear
 
