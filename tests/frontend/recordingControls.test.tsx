@@ -116,7 +116,7 @@ vi.mock("next/dynamic", async () => {
 import { browserAudio } from "../../frontend/src/app/audio/audioEngine";
 import Home from "../../frontend/src/app/page";
 import Coordinator from "../../frontend/src/app/CVOverlayCoordinator";
-import { saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
+import { loadKeyboardLayout, saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
 import { getPlayAlong } from "../../frontend/src/app/midi/playAlong";
 
 let root: Root;
@@ -255,6 +255,69 @@ async function start() {
   await countIn();
   expect(button("Pause recording").disabled).toBe(false);
 }
+
+const lowestC = () => host.querySelector<HTMLSelectElement>("#lowest-c")!;
+async function chooseStartingNote(midi: number) {
+  await act(async () => {
+    const select = lowestC();
+    select.value = String(midi);
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+}
+
+it("changes Lowest C on Home with existing calibration and records the new pitches", async () => {
+  const calibration = localStorage.getItem("makeshift.calibration.v2");
+  await click(button("Turn on sound"));
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(48, 0.45);
+  await chooseStartingNote(60);
+  expect(lowestC().value).toBe("60");
+  expect(localStorage.getItem("makeshift.calibration.v2")).toBe(calibration);
+  expect(browserAudio.pauseInput).toHaveBeenCalledTimes(1);
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
+  await keys();
+  await keys(1);
+  await advance(0);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(61, 0.45);
+  expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("C#4");
+  expect(fixtures.initializeAudio).toHaveBeenCalledTimes(1);
+  await keys();
+
+  await start();
+  await keys(0);
+  await advance(100);
+  await click(button("Stop recording"));
+  expect(fixtures.takes.at(-1)?.notes[0]).toMatchObject({ pitch: "C4", durationMs: 100 });
+  await chooseStartingNote(72);
+  expect(fixtures.takes.at(-1)?.notes[0].pitch).toBe("C4");
+});
+
+it("locks Lowest C through count-in, recording and pause and defers another tab's preference", async () => {
+  await click(button("Start recording"));
+  expect(lowestC().disabled).toBe(true);
+  await chooseStartingNote(60);
+  expect(loadKeyboardLayout().startingMidi).toBe(48);
+  await countIn();
+  expect(lowestC().disabled).toBe(true);
+  await keys(0);
+  await advance(100);
+  await click(button("Pause recording"));
+  expect(lowestC().disabled).toBe(true);
+  await act(async () => {
+    localStorage.setItem("makeshift:keyboard-layout:v1", JSON.stringify({
+      ...loadKeyboardLayout(), startingMidi: 60,
+    }));
+    window.dispatchEvent(new window.StorageEvent("storage", { key: "makeshift:keyboard-layout:v1" }));
+  });
+  expect(lowestC().value).toBe("48");
+  await click(button("Resume recording"));
+  expect(lowestC().disabled).toBe(true);
+  await click(button("Stop recording"));
+  expect(lowestC().disabled).toBe(false);
+  expect(lowestC().value).toBe("60");
+  expect(fixtures.takes.at(-1)?.notes[0].pitch).toBe("C3");
+});
 
 it("uses one recovery announcement and preserves calibrated/current alignment through displacement, misses and restoration", async () => {
   const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
@@ -1190,6 +1253,17 @@ it("keeps the songs dialog open with the reason when Play along cannot start aud
   expect(getPlayAlong()).toBeNull();
   expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain("Play along could not start");
   expect(dialogButton(/^Play along$/).disabled).toBe(false);
+});
+
+it("ends a Play Along round built for the previous range without changing the saved song", async () => {
+  await remountWithSong();
+  await click(await openPlayAlong());
+  const song = getPlayAlong()!;
+  expect(song.notes[0].midi).toBe(60);
+  await chooseStartingNote(60);
+  expect(getPlayAlong()).toBeNull();
+  expect(song.timeline.getSnapshot().state).toBe("disposed");
+  expect(button("My recordings (1)")).toBeTruthy();
 });
 
 // #225 diagnostics: message delivery is delayed independently of the real

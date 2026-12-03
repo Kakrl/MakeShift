@@ -89,8 +89,13 @@ Translating the extension artwork by -45.7 mm preserves these distances.
 The targets use the existing marker transform and calibration schema. Download
 the updated sheets to get the printed targets.
 
-In calibration, choose **1, 2 or 3 octaves**, the starting pitch assigned to
-the leftmost printed C, and the number of octaves actually assembled on paper.
+In calibration, choose **1, 2 or 3 octaves** and the number of octaves
+actually assembled on paper. On Home, **Lowest C** sets the pitch of the
+leftmost printed key. Changing it keeps the saved calibration and live
+reference. Release and press held keys again after a change. The choice is
+locked during count-in, recording and pause. Existing takes keep their pitches.
+Changing the range ends a current Play Along round because its score uses the
+range selected when the round begins.
 The application exposes 8, 15 or 22 white targets and 5, 10 or 15 black targets
 and maps their pitches to audio, MIDI and highlights. Vision's shadow-based
 detection must confirm a press with an anchor inside that key's target.
@@ -105,7 +110,7 @@ blocks advancement until you add sheets or explicitly allow the full range to
 extend beyond the paper. Override preserves key size and all selected pitches;
 it does not squeeze extra octaves onto one sheet. Paper size is declared by the
 user: identical marker IDs cannot independently prove how many pages are present.
-Changing any keyboard/paper/override setting clears both saved calibration
+Changing the playable octave count, paper count or override clears saved calibration
 records, releases active notes and requires a fresh calibration and audio start.
 
 ## Regeneration and verification

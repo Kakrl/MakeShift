@@ -72,7 +72,10 @@ The actual-size starter/extension PDFs preserve marker IDs 0–3 and use a
 the same four IDs cannot measure millimeters or identify page count. An
 undersized declared assembly blocks calibration until an explicit override,
 which preserves key pitch and extends the selected keyboard beyond paper.
-Every settings change clears saved Vision setup calibration and releases notes.
+Physical layout changes clear saved Vision setup calibration and release notes.
+#288 moves **Lowest C** to Home. Pitch changes release held notes while
+preserving calibration and live tracking, and are locked through count-in and
+recording. Saved takes retain their original pitches.
 The home screen and Tutorial offer a ZIP containing both print-ready PDFs (#236).
 See [print/layout instructions](piano_sheet.md) and the
 [verification mapping](rvtm_browser_addendum.md#octave-layouts-36).

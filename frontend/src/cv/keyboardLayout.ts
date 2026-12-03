@@ -35,10 +35,13 @@ export function paperFits(layout: KeyboardLayout): boolean {
 export function usableLayout(layout: KeyboardLayout): boolean {
   return validLayout(layout) && (paperFits(layout) || layout.paperFitOverride === true);
 }
-export function sameLayout(a: KeyboardLayout, b: KeyboardLayout): boolean {
-  return a.octaves === b.octaves && a.startingMidi === b.startingMidi &&
+export function sameKeyboardGeometry(a: KeyboardLayout, b: KeyboardLayout): boolean {
+  return a.octaves === b.octaves &&
     a.whiteKeys === b.whiteKeys && paperOctaves(a) === paperOctaves(b) &&
     !!a.paperFitOverride === !!b.paperFitOverride;
+}
+export function sameLayout(a: KeyboardLayout, b: KeyboardLayout): boolean {
+  return a.startingMidi === b.startingMidi && sameKeyboardGeometry(a, b);
 }
 export function startingNotes(octaves: number): number[] {
   if (![1, 2, 3].includes(octaves)) return [];

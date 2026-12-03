@@ -25,6 +25,7 @@ Broader recording verification remains #88.
 | ready, playing | audio suspension, close, processor failure or overload | interrupted; release and offer Turn on sound retry |
 | playing | malformed/out-of-order current input or audio rejection | interrupted; shared #86 fail-closed policy |
 | playing | recording Pause / Stop | playing; pause / close MIDI take, keep sound active |
+| playing | Home Lowest C changes outside recording | playing; clear held voices, keep calibrated tracking and wait for held keys to be pressed again |
 | starting | Stop recording | stopped; cancel pending startup |
 | any | navigation/unmount or explicit session stop | stopped; cancel startup and release notes |
 | interrupted/error | compatible observations recover outside the tab-return path | stays interrupted/error; Turn on sound or Record required |
@@ -41,7 +42,8 @@ Held notes are retired at count-in entry and require release plus a fresh press 
 ## Calibration and tracking policy
 
 The controller validates the complete #87 result against the current camera,
-marker corners and implemented layout. A boolean never authorizes playback.
+marker corners and physical layout. The stored starting pitch does not affect
+calibration compatibility. A boolean never authorizes playback.
 Changes to a valid calibration result also retire the old session. Camera,
 sheet or layout incompatibility needs restoration of the original configuration
 or recalibration; see [calibration recovery](calibration.md).
