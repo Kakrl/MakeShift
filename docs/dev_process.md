@@ -144,6 +144,7 @@ MakeShift/
 │   │   ├── browserAudio.test.ts      # production DSP offline rendering
 │   │   ├── browserAudioLifecycle.test.ts # browser owner mocks
 │   │   ├── browserAudio.browser.mjs  # production browser graph check
+│   │   ├── coldReadiness.browser.mjs # cold production page, Vision and first audio signal
 │   │   ├── sampledPiano.test.ts      # sample preparation, PCM, renderer, hashes and loader
 │   │   ├── pianoTimbre.test.ts       # piano modal envelopes/filter/spectra/lifecycle
 │   │   ├── pianoProfile.browser.mjs  # paired synchronous browser DSP benchmark

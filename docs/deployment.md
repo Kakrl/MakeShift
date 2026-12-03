@@ -164,6 +164,10 @@ publish their own deployment; and any address users report. Record the date,
 searches and result (including "none found") in a comment on the monitoring
 issue.
 
+The [initial SEC-02 search record](../tests/manual/2026-12-03_306-browser-audio.md#sec-02-initial-search)
+lists the results from 2026-12-03. The hosting confirmation and agreement on
+monitoring roles remain pending.
+
 ### Responding to an impersonator
 
 1. **Collect evidence** before reporting, since sites disappear: full URL and

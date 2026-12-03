@@ -27,9 +27,23 @@ const browser = await chromium.launch({ channel: process.env.AUDIO_BROWSER_CHANN
 try {
   const page = await browser.newPage();
   await page.addInitScript(() => {
+    const NativeContext = window.AudioContext;
+    window.AudioContext = class extends NativeContext {
+      createDynamicsCompressor() {
+        const compressor = super.createDynamicsCompressor();
+        window.volumeOutput = this.createAnalyser();
+        compressor.connect(window.volumeOutput);
+        return compressor;
+      }
+    };
     const Native = window.AudioWorkletNode;
     window.AudioWorkletNode = class extends Native {
-      constructor(...args) { super(...args); window.volumeBank = args[2].processorOptions.samples; window.volumeRate = args[0].sampleRate; }
+      constructor(...args) {
+        super(...args);
+        window.volumeBank = args[2].processorOptions.samples;
+        window.volumeRate = args[0].sampleRate;
+        window.volumeParameter = this.parameters.get("volume");
+      }
     };
   });
   const base = process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000";
@@ -113,7 +127,7 @@ try {
     return { rows, chordCases: chords.length, chordPeak: Math.max(...chords.map(c => c.peak)), muted, ramped, liveWorklet: "held-note expression/mute/unmute passed", rate, browser: navigator.userAgent };
   }, { volume, audio });
   // Dev mode skips calibration, which unlocks the Sound menu.
-  await page.goto(`${base}/?dev=1`);
+  await page.goto(`${base}/?dev=1&mock=1`);
   const openSound = () => page.getByRole("button", { name: "Volume", exact: true }).click();
   const slider = page.getByRole("slider", { name: "Volume" });
   await openSound();
@@ -135,8 +149,35 @@ try {
   assert.equal(await playbackSlider.inputValue(), "0");
   await playbackSlider.focus(); await playbackSlider.press("End");
   assert.equal(await playbackSlider.inputValue(), "200");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await dialog.getByRole("button", { name: /^Canon in C/ }).click();
+  await dialog.getByRole("button", { name: "Play", exact: true }).click();
+  await dialog.getByRole("button", { name: "Pause", exact: true }).waitFor();
+  const waitForOutput = (muted) => page.waitForFunction(expectMute => {
+    const analyser = window.volumeOutput;
+    const expression = window.volumeParameter?.value;
+    if (!analyser || expression !== (expectMute ? 0 : 4)) return;
+    window.volumeOutputSamples ??= new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(window.volumeOutputSamples);
+    const peak = window.volumeOutputSamples.reduce(
+      (maximum, sample) => Math.max(maximum, Math.abs(sample)), 0,
+    );
+    if (expectMute ? peak === 0 : peak > 0.00005) return { expression, peak };
+  }, muted, { timeout: 5000 });
+  const playing = await (await waitForOutput(false)).jsonValue();
+  await playbackSlider.focus(); await playbackSlider.press("Home");
+  assert.equal(await playbackSlider.getAttribute("aria-valuetext"), "Muted");
+  const muted = await (await waitForOutput(true)).jsonValue();
+  await playbackSlider.press("End");
+  const restored = await (await waitForOutput(false)).jsonValue();
+  await dialog.getByRole("button", { name: "Pause", exact: true }).click();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await openSound();
   assert.equal(await slider.inputValue(), "200");
-  console.log(JSON.stringify({ result: "PASS", ...result, acousticVerification: "pending" }, null, 2));
+  console.log(JSON.stringify({
+    result: "PASS",
+    ...result,
+    playbackSliderOutput: { playing, muted, restored },
+    acousticVerification: "pending",
+  }, null, 2));
 } finally { await browser.close(); }
