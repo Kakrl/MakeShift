@@ -56,7 +56,16 @@ describe("piano volume and strike dynamics (#315)", () => {
     normal.render(baseline, new Float32Array(4800), new Float32Array([volumeGain(50)]));
     boosted.render(maximum, new Float32Array(4800), new Float32Array([volumeGain(100)]));
     expect(rms(maximum) / rms(baseline)).toBeCloseTo(2, 6);
-    expect(boosted.voices.find(v => v.press)?.gain).toBeCloseTo(velocity ** 1.5, 10);
+    expect(boosted.voices.find(v => v.press)?.gain).toBe(normal.voices.find(v => v.press)?.gain);
+  });
+  it("retains the soft and medium curve and increases gain through the loud end", () => {
+    let previousGain = 0;
+    for (const velocity of [0.25, 0.45, 0.6, 0.65, 0.75, 0.85, 0.95, 1]) {
+      const { gain } = start(48000, 69, velocity).voices[0];
+      if (velocity <= 0.6) expect(gain).toBeCloseTo(velocity ** 1.5, 10);
+      expect(gain).toBeGreaterThan(previousGain);
+      previousGain = gain;
+    }
   });
   it("scales downward, mutes held notes and processes audio-rate changes without changing strike velocity", () => {
     const reference = start(48000, 60, 0.3), piano = start(48000, 60, 0.3);
@@ -98,6 +107,12 @@ describe("sampled piano (#210)", () => {
     const output = render(piano);
     expect(output.left[1000]).toBeCloseTo(0.95, 6);
     expect(output.right[1000]).toBeCloseTo(-0.95, 6);
+    const workletLeft = new Float32Array(4800);
+    const workletRight = new Float32Array(4800);
+    piano.render(workletLeft, workletRight, new Float32Array([2]));
+    expect(workletLeft[1000]).toBeGreaterThan(0.75);
+    expect(workletLeft[1000]).toBeLessThan(1.1);
+    expect(workletRight[1000]).toBeCloseTo(-workletLeft[1000], 6);
   });
 
   it("preserves sampled sustain, sostenuto, soft strikes and reset", () => {

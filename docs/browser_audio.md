@@ -319,13 +319,13 @@ levels before bass shaping, not universal perceived loudness. It never adjusts
 one held note's gain in response to other active voices. Near-silent leading
 frames are skipped at 0.2% of recording peak with a 1 ms margin.
 
-Velocity multiplies gain by `velocity ** 1.5`. The live motion mapping now reaches
-velocity 1 at 4 palm lengths/s (formerly 8), making loud notes easier to reach
-without increasing maximum output. Its 0.5 palm lengths/s noise floor and soft
-velocity 0.2 remain. Shared events pass that normalized onset velocity unchanged;
-new recordings capture it through the existing MIDI conversion, while saved
-recordings retain their original velocities. There is one recorded dynamic
-layer: velocity changes amplitude, not recorded hammer timbre. Multi-layer
+The sampler uses a `velocity ** 1.5` base curve. Above velocity 0.6, a quadratic
+emphasis increases the strike gain multiplier to 2.1 at velocity 0.95. Audio
+check's Loud A4 and a full-strength Vision contact both send velocity 0.95.
+That renders A4 at about three times the previous test tone's amplitude at
+equal master volume. Shared events and MIDI recording keep the normalized
+velocity from the producer. The single recorded dynamic layer changes
+amplitude with velocity and retains the same source timbre. Multi-layer
 samples, pedal resonance, release-noise samples and reverb remain future work.
 
 The sampler preallocates ten voices. A 2 ms linear onset and 200 ms release
@@ -334,10 +334,10 @@ maximum retires it. Oldest-press stealing blends the last stereo sample into
 the replacement for 3 ms using a convex crossfade. Repeated pitches are
 independent; duplicate/stale releases cannot stop their replacement. Stop,
 release-all, reset, overload and suspension keep the existing identity and
-immediate-silence behavior. Linear sample interpolation, envelopes and convex
-stealing keep each channel of each valid voice at or below 0.085, bounding a
-ten-voice mix to 0.85 at unity volume before the final boost. The standalone
-renderer uses a 0.95 safety clamp. The production worklet applies the
+immediate-silence behavior. The sample preparation cap is 0.085 per channel
+before strike gain and mixing. The standalone renderer uses a 0.95 safety
+clamp. The production worklet rounds off exceptional peaks with a stereo-linked
+soft knee after master volume and before the browser compressor. It applies the
 [volume expression and output compressor](#piano-volume-228). The sampler
 allocates no objects in the render loop. This is not an acoustic distortion or
 intersample-peak guarantee. The native engine and count-in metronome are unchanged.
@@ -424,12 +424,13 @@ See [the camera integration](cv_wasm.md) for the speed mapping and limitations.
 
 Home and the Songs dialog share a labeled native keyboard slider (0–100%).
 For #315, 50% is the default at unity, 100% doubles the piano signal before
-compression (+6.02 dB), and 0% mutes. For slider percentage `p`, mix gain is
-`p/50`. Each voice retains the `velocity^1.5` strike curve and its pedal
-behavior. The same gain applies to live and playback, including held notes.
+compression (+6.02 dB) below the peak protection knee, and 0% mutes. For slider
+percentage `p`, mix gain is `p/50`. Live and playback use the same strike curve,
+pedal behavior and master gain, including on held notes.
 Versioned `makeshift:piano-volume:v2` storage validates finite 0–100 values.
 When a valid v2 value is absent, an old v1 value is mapped to the closest
-available full-velocity gain. Old mute and unity map to 0% and 50%. Missing or
+available master gain using the legacy full-velocity multiplier. Old mute and
+unity map to 0% and 50%. Missing or
 unreadable preferences use 50%. Failed writes retain the current visit's
 setting with visible feedback. Both controls share the in-memory preference.
 

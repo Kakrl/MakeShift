@@ -755,6 +755,24 @@ Speaker loudness and perceived strike dynamics on a Windows laptop remain
 pending in [VOL-04](manual/2026-11-02_VOL-04.md). The gain measurements are
 digital and the compressor can reduce the boost for loud passages.
 
+### Loud A4 and Vision strikes (issue #315)
+
+2026-12-02, Windows / Chromium 151.0.7922.34, 48 kHz. The decoded A4 sample
+at the new loud setting had 2.994× the pre-compressor RMS of the previous
+Loud A4 at the same master volume. The Audio check button sent velocity
+0.95. A synthetic fast Vision contact on A4 sent the same velocity through
+the live session to the audio sink. The sampler retained soft and medium
+strike gains and increased gain monotonically through the loud end.
+
+At maximum volume, the 129 decoded pedal chord cases peaked at 0.883 after
+the overload knee and browser compressor. Browser audio, deployment, and
+keyboard layout checks passed. All 965 Vitest cases, lint, TypeScript and
+all 40 contrast checks passed. The production Vision browser runner could not
+start because its native fixture exporter requires OpenCV 4.12 development
+files. The synthetic Vision-to-audio integration test ran in Vitest.
+A physical A4 comparison at the same volume
+remains pending in [VOL-04](manual/2026-11-02_VOL-04.md).
+
 ## Piano volume (issue #228)
 
 2026-11-16 merge verification against main at `1970f43`: lint, TypeScript,

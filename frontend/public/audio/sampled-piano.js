@@ -1,4 +1,5 @@
 import { LegacySynth } from "./synth.js";
+import { STRONG_STRIKE_VELOCITY } from "./strike-velocity.js";
 
 /** Same 19 recordings and fixed headroom used in the accepted listening prototype. */
 export const PIANO_SAMPLES = Object.freeze(
@@ -32,6 +33,10 @@ export const PIANO_BOOST_DB = 6;
 const OUTPUT_GAIN = 10 ** (PIANO_BOOST_DB / 20);
 const VOICE_PEAK = 0.085;
 const MAX_BLEND_BOOST = 10 ** (3 / 20);
+const MEDIUM_STRIKE_VELOCITY = 0.6;
+const STRONG_STRIKE_BOOST = 2.1;
+const MIX_KNEE = 0.75;
+const MIX_HEADROOM = 0.35;
 
 function interpolate(data, index, fraction) {
   return data[index] + (data[index + 1] - data[index]) * fraction;
@@ -281,7 +286,11 @@ export class SampledPiano extends LegacySynth {
     }
     selected.held = true;
     selected.captured = false;
-    selected.gain = event.velocity ** 1.5 * (this.pedals.soft ? 0.65 : 1);
+    // Expand the loud end of the curve without raising soft and medium strikes.
+    const emphasis = Math.min(1, Math.max(0, (event.velocity - MEDIUM_STRIKE_VELOCITY) /
+      (STRONG_STRIKE_VELOCITY - MEDIUM_STRIKE_VELOCITY)));
+    const strikeGain = event.velocity ** 1.5 * (1 + (STRONG_STRIKE_BOOST - 1) * emphasis ** 2);
+    selected.gain = strikeGain * (this.pedals.soft ? 0.65 : 1);
     selected.age = 0;
     selected.oldL = oldL;
     selected.oldR = oldR;
@@ -340,8 +349,16 @@ export class SampledPiano extends LegacySynth {
         l += v.lastL;
         r += v.lastR;
       }
-      // Worklet output goes to the compressor. Standalone rendering keeps its safety ceiling.
-      const outputGain = OUTPUT_GAIN * amount;
+      let outputGain = OUTPUT_GAIN * amount;
+      if (volume) {
+        // Round off only extreme mix peaks before the browser compressor.
+        // Use the same gain on both channels to preserve the stereo image.
+        const peak = Math.max(Math.abs(l), Math.abs(r)) * outputGain;
+        if (peak > MIX_KNEE) {
+          const over = peak - MIX_KNEE;
+          outputGain *= (MIX_KNEE + over / (1 + over / MIX_HEADROOM)) / peak;
+        }
+      }
       left[i] = volume ? l * outputGain : Math.max(-0.95, Math.min(0.95, l * outputGain));
       if (right !== left) right[i] = volume ? r * outputGain : Math.max(-0.95, Math.min(0.95, r * outputGain));
     }
