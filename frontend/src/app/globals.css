@@ -761,10 +761,15 @@ body {
     box-shadow:
       0 0 0 3px var(--color-yellow),
       0 0 0 200vmax color-mix(in srgb, var(--color-surface-dark) 62%, transparent);
+  }
+  .ms-tour[data-ready] .ms-tour-spot {
     transition:
       transform 320ms var(--ease-in-out),
       width 320ms var(--ease-in-out),
       height 320ms var(--ease-in-out);
+  }
+  .ms-tour[data-ready] .ms-tour-card {
+    transition: transform 320ms var(--ease-in-out);
   }
   .ms-tour-spot[data-clickable] {
     cursor: pointer;
@@ -793,7 +798,6 @@ body {
     top: 0;
     left: 0;
     width: min(340px, calc(100vw - 24px));
-    transition: transform 320ms var(--ease-in-out);
   }
   .ms-tour-body {
     max-height: calc(100dvh - 24px);

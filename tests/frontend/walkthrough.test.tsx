@@ -88,6 +88,14 @@ describe("walkthrough (#310)", () => {
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
   });
 
+  it("turns on the glide only after the first placement", async () => {
+    render(createElement(Walkthrough, { onClose }));
+    const tour = screen.getByRole("dialog");
+    expect(document.querySelector<HTMLElement>(".ms-tour-card")!.style.transform).toMatch(/^translate/);
+    expect(tour.hasAttribute("data-ready")).toBe(false);
+    await vi.waitFor(() => expect(tour.hasAttribute("data-ready")).toBe(true));
+  });
+
   it("locks page scroll only while open", () => {
     const { unmount } = render(createElement(Walkthrough, { onClose }));
     expect(document.documentElement.style.overflow).toBe("hidden");

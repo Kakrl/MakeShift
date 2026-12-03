@@ -229,6 +229,13 @@ async function checkTutorial(viewport) {
     );
     const press = (label) =>
       tour.findElement(By.xpath(`.//button[normalize-space(.)="${label}"]`)).click();
+    // The page can still shift while it loads; wait for the card to stop.
+    let cardAt;
+    await driver.wait(async () => {
+      const previous = cardAt;
+      cardAt = JSON.stringify(await tour.findElement(By.css(".ms-tour-card")).getRect());
+      return cardAt === previous;
+    }, TIMEOUT);
     for (const [flow, targets] of TOUR) {
       await press(flow);
       for (const [i, target] of targets.entries()) {

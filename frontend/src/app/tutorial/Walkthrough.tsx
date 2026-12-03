@@ -67,7 +67,12 @@ export default function Walkthrough({ onClose }: { onClose: () => void }) {
       place();
       frame = requestAnimationFrame(follow);
     };
-    follow();
+    place();
+    frame = requestAnimationFrame(() => {
+      // Glide only after the first placement.
+      root.current?.setAttribute("data-ready", "");
+      follow();
+    });
     return () => {
       cancelAnimationFrame(frame);
       target?.removeAttribute("data-tour-active");
