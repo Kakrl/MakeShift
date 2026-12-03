@@ -9,35 +9,50 @@ export type TourStep = {
   body: string;
   /** Names the highlight when it runs the real control. */
   action?: string;
+  /** Next stays off until calibration is saved. */
+  needsCalibration?: boolean;
+  /** Read aloud and drawn, since the screen faces down. */
+  lookDown?: boolean;
+  image?: { src: string; alt: string; width: number; height: number };
 };
 
-export type FlowId = "play" | "record" | "pedals";
+export type FlowId = "setup" | "record" | "pedals";
 
 export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
   {
-    id: "play",
-    label: "Play",
+    id: "setup",
+    label: "Set up",
     steps: [
       {
         target: "print",
         title: "Download and print the paper piano sheet",
-        body: "Click here to download it. Print at 100% or Actual size.",
+        body: "Click here or press D to download it. Print at 100% or Actual size.",
         action: "Download piano sheets",
-      },
-      {
-        target: "calibration",
-        title: "Calibrate",
-        body: "When your paper is ready, click here to calibrate.",
-      },
-      {
-        target: "sound",
-        title: "Turn on sound",
-        body: "After you calibrate and scan the keyboard, click here to hear your piano.",
+        image: {
+          src: "/piano-sheet-starter.svg",
+          alt: "Printed piano sheet: one octave of keys with a square marker in each corner",
+          width: 792,
+          height: 612,
+        },
       },
       {
         target: "camera",
         title: "Position the paper in camera view",
-        body: "Lay it flat with all four markers showing. To play, tap the squares at the tips of the keys.",
+        body: "Tilt your screen down until all four markers show.",
+        lookDown: true,
+      },
+      {
+        target: "calibration",
+        title: "Calibrate",
+        body: "Click here to calibrate.",
+        action: "Start calibration",
+        needsCalibration: true,
+      },
+      {
+        target: "sound",
+        title: "Turn on sound",
+        body: "After you scan the keyboard, click here or press A to turn on audio. Tap the squares to play.",
+        action: "Turn on sound",
       },
     ],
   },
@@ -64,7 +79,7 @@ export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
   },
   {
     id: "pedals",
-    label: "Pedals",
+    label: "Use pedals",
     steps: [
       {
         target: "pedals",
@@ -80,7 +95,17 @@ export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
         target: "camera",
         title: "Point the camera down",
         body: "Keep all four markers in view, then press your pedal keys as you play.",
+        lookDown: true,
       },
     ],
   },
 ];
+
+export type TourStart = { flowId: FlowId; index: number };
+
+export function isTourStart(value: unknown): value is TourStart {
+  if (typeof value !== "object" || value === null) return false;
+  const { flowId, index } = value as Record<string, unknown>;
+  const flow = FLOWS.find(({ id }) => id === flowId);
+  return !!flow && Number.isInteger(index) && flow.steps[index as number] !== undefined;
+}

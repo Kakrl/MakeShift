@@ -108,6 +108,13 @@ vi.stubGlobal("localStorage", {
   clear: () => store.clear(),
 });
 
+const sessionStore = new Map<string, string>();
+vi.stubGlobal("sessionStorage", {
+  getItem: (key: string) => sessionStore.get(key) ?? null,
+  setItem: (key: string, value: string) => void sessionStore.set(key, String(value)),
+  removeItem: (key: string) => void sessionStore.delete(key),
+});
+
 const { default: Home } = await import("../../frontend/src/app/page");
 
 // Playback settings unlock only once a calibration is saved.
@@ -348,24 +355,28 @@ describe("home page", () => {
 
   it("shows the welcome modal on the first visit only", () => {
     renderHome();
-    expect(screen.getByText("Welcome to MakeShift")).toBeTruthy();
     const welcome = screen.getByRole("dialog", { name: "Welcome to MakeShift" });
     expect(within(welcome).getAllByRole("button").map((button) => button.textContent)).toEqual(["Go to Tutorial", "Skip"]);
-    expect(welcome.textContent).toBe("Welcome to MakeShiftGo to TutorialSkip");
+    expect(welcome.textContent).toBe(
+      "Welcome to Your paper piano.Go to TutorialSkipAllow camera access when your browser asks.",
+    );
+    expect(welcome.classList.contains("inset-0")).toBe(true);
+    expect(within(welcome).getByRole("img", { name: "MakeShift" }).getAttribute("src")).toContain("makeshift-logo.svg");
     expect(within(welcome).getByText("Go to Tutorial").classList.contains("ms-key-primary")).toBe(true);
     fireEvent.click(within(welcome).getByText("Skip"));
-    expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
 
     cleanup();
     renderHome();
-    expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
   });
 
   it("opens the tutorial from the welcome screen", () => {
     renderHome();
     fireEvent.click(screen.getByText("Go to Tutorial"));
-    expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
-    expect(screen.getByRole("dialog", { name: "Tutorial" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
+    const tour = screen.getByRole("dialog", { name: "Tutorial" });
+    expect(within(tour).getByRole("button", { name: "Set up" }).classList.contains("ms-key-primary")).toBe(true);
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -376,6 +387,7 @@ describe("home page", () => {
     tab.focus();
     fireEvent.click(tab);
     expect(screen.getByRole("dialog", { name: "Tutorial" })).toBe(document.activeElement);
+    expect(screen.getByRole("button", { name: "Set up" }).classList.contains("ms-key-primary")).toBe(false);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(tab);
@@ -385,17 +397,18 @@ describe("home page", () => {
     window.history.replaceState(null, "", "/?tutorial=1");
     renderHome();
     expect(screen.getByRole("dialog", { name: "Tutorial" })).toBeTruthy();
-    expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
     expect(window.location.search).toBe("");
     expect(localStorage.getItem("hasVisited")).toBe("true");
   });
 
   it.each([
-    ["Play", ["print", "calibration", "sound", "camera"]],
+    ["Set up", ["print", "camera", "calibration", "sound"]],
     ["Record", ["record", "stop", "recordings"]],
-    ["Pedals", ["pedals", "pedal-keys", "camera"]],
+    ["Use pedals", ["pedals", "pedal-keys", "camera"]],
   ])("highlights every %s tutorial target on Home, then closes", (flow, targets) => {
     localStorage.setItem("hasVisited", "true");
+    saveCalibration();
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
     const tour = screen.getByRole("dialog", { name: "Tutorial" });
@@ -407,6 +420,61 @@ describe("home page", () => {
     });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.querySelector("[data-tour-active]")).toBeNull();
+  });
+
+  it("leaves the tutorial to calibrate and resumes after the trip", () => {
+    localStorage.setItem("hasVisited", "true");
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set up" }));
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByText("Next"));
+    expect(screen.getByText("Next")).toHaveProperty("disabled", true);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Start calibration" }));
+    expect(push).toHaveBeenCalledWith("/calibration");
+
+    // Back without calibrating: same step, still locked.
+    cleanup();
+    renderHome();
+    expect(screen.getByRole("heading", { name: "Calibrate" })).toBeTruthy();
+    expect(screen.getByText("Next")).toHaveProperty("disabled", true);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Start calibration" }));
+
+    cleanup();
+    saveCalibration();
+    renderHome();
+    expect(screen.getByText("Step 4 of 4")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    // Resumes once only.
+    cleanup();
+    renderHome();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("turns on piano audio with A once playing is ready, also during the tutorial", async () => {
+    localStorage.setItem("hasVisited", "true");
+    calibration.valid = true;
+    saveCalibration();
+    renderHome();
+    act(() => vi.advanceTimersByTime(0));
+    const sound = screen.getByRole("button", { name: "Turn on sound" });
+    expect(sound.getAttribute("aria-keyshortcuts")).toBe("A");
+    fireEvent.keyDown(document.body, { code: "KeyA", key: "a", ctrlKey: true });
+    fireEvent.keyDown(screen.getByLabelText("Tempo"), { code: "KeyA", key: "a" });
+    expect(screen.getByRole("button", { name: "Turn on sound" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole("dialog", { name: "Tutorial" }), { code: "KeyA", key: "a" });
+    });
+    expect(screen.queryByRole("button", { name: "Turn on sound" })).toBeNull();
+  });
+
+  it("ignores A before calibration and under other dialogs", async () => {
+    renderHome();
+    await act(async () => { fireEvent.keyDown(document.body, { code: "KeyA", key: "a" }); });
+    fireEvent.click(screen.getByText("Skip"));
+    await act(async () => { fireEvent.keyDown(document.body, { code: "KeyA", key: "a" }); });
+    expect(screen.getByRole("button", { name: "Turn on sound" })).toBeTruthy();
   });
 
   it("hides the calibrate-first prompts while the tutorial is open", () => {

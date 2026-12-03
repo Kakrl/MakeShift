@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Walkthrough from "../../frontend/src/app/tutorial/Walkthrough";
 import { FLOWS } from "../../frontend/src/app/tutorial/flows";
-import { placeCard } from "../../frontend/src/app/tutorial/placeCard";
+import { fitsBeside, placeCard } from "../../frontend/src/app/tutorial/placeCard";
 
 const onClose = vi.fn();
+
+const onCalibrate = vi.fn();
+const onTurnOnSound = vi.fn();
+
+function open(flow: string | null = "setup", firstVisit = false, calibrated = true) {
+  const view = render(createElement(Walkthrough, { onClose, firstVisit, calibrated, onCalibrate, onTurnOnSound }));
+  if (flow) fireEvent.click(document.querySelector(`[data-flow="${flow}"]`)!);
+  return view;
+}
 
 function addTarget(name: string) {
   const target = document.createElement("button");
@@ -20,19 +29,21 @@ function addTarget(name: string) {
 afterEach(() => {
   cleanup();
   onClose.mockReset();
+  onCalibrate.mockReset();
+  onTurnOnSound.mockReset();
   document.body.replaceChildren();
 });
 
 describe("tutorial flows (#310)", () => {
-  it("has separate play, record and pedals flows", () => {
-    expect(FLOWS.map(({ id }) => id)).toEqual(["play", "record", "pedals"]);
+  it("has separate setup, record and pedals flows", () => {
+    expect(FLOWS.map(({ id }) => id)).toEqual(["setup", "record", "pedals"]);
   });
 
-  it("starts play with printing, points at calibration and ends with the paper", () => {
+  it("prints, positions the paper, calibrates, then turns on sound", () => {
     const { steps } = FLOWS[0];
     expect(steps[0].title).toBe("Download and print the paper piano sheet");
-    expect(steps.map(({ target }) => target)).toContain("calibration");
-    expect(steps.at(-1)!.title).toBe("Position the paper in camera view");
+    expect(steps.map(({ target }) => target)).toEqual(["print", "camera", "calibration", "sound"]);
+    expect(steps[1].body).toBe("Tilt your screen down until all four markers show.");
   });
 
   it("points the camera down only on the last pedal step", () => {
@@ -52,59 +63,265 @@ describe("tutorial flows (#310)", () => {
 describe("walkthrough (#310)", () => {
   it("runs the print control from the highlight and moves on with focus", () => {
     const clicked = addTarget("print");
-    render(createElement(Walkthrough, { onClose }));
+    open();
     fireEvent.click(screen.getByRole("button", { name: "Download piano sheets" }));
     expect(clicked).toHaveBeenCalledOnce();
-    expect(screen.getByRole("heading", { name: "Calibrate" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Position/ })).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByText("Next"));
   });
 
-  it("previews other controls without running them", () => {
-    const clicked = addTarget("calibration");
-    render(createElement(Walkthrough, { onClose }));
+  it("shows the piano sheet on the print step only", () => {
+    open();
+    expect(screen.getByRole("img", { name: /piano sheet/i }).getAttribute("src")).toBe("/piano-sheet-starter.svg");
     fireEvent.click(screen.getByText("Next"));
+    expect(screen.queryByRole("img", { name: /piano sheet/i })).toBeNull();
+  });
+
+  it("previews other controls without running them", () => {
+    const clicked = addTarget("record");
+    open("record");
     fireEvent.click(document.querySelector(".ms-tour-spot")!);
     expect(clicked).not.toHaveBeenCalled();
+    expect(screen.getByText("Step 2 of 3")).toBeTruthy();
+  });
+
+  it("turns on sound from the last highlight and finishes", () => {
+    open();
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on sound" }));
+    expect(onTurnOnSound).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("does not pass the calibrate step until calibrated", () => {
+    const view = open("setup", false, false);
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByText("Next"));
+    const dialog = screen.getByRole("dialog");
+    expect(screen.getByText<HTMLButtonElement>("Next").disabled).toBe(true);
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(dialog, { key: "ArrowRight" });
+    expect(screen.getByRole("heading", { name: "Calibrate" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start calibration" }));
+    fireEvent.keyDown(dialog, { key: "Enter" });
+    expect(onCalibrate.mock.calls).toEqual([[{ flowId: "setup", index: 2 }], [{ flowId: "setup", index: 2 }]]);
+    expect(screen.getByRole("heading", { name: "Calibrate" })).toBeTruthy();
+
+    view.rerender(createElement(Walkthrough, { onClose, calibrated: true, onCalibrate }));
+    fireEvent.click(screen.getByText("Next"));
     expect(screen.getByRole("heading", { name: "Turn on sound" })).toBeTruthy();
   });
 
+  it("lets a developer skip calibrating", () => {
+    render(createElement(Walkthrough, { onClose, calibrated: true }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "1" });
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByText("Next"));
+    expect(screen.queryByRole("button", { name: "Start calibration" })).toBeNull();
+    fireEvent.click(screen.getByText("Next"));
+    expect(screen.getByRole("heading", { name: "Turn on sound" })).toBeTruthy();
+  });
+
+  it("shows the laptop tilting only when the player must look down", () => {
+    for (const { id, steps } of FLOWS) {
+      open(id);
+      for (const { target } of steps) {
+        expect(screen.queryAllByRole("img", { name: /lid tilts down/ })).toHaveLength(target === "camera" ? 1 : 0);
+        fireEvent.click(screen.getByText(target === steps.at(-1)!.target ? "Done" : "Next"));
+      }
+      cleanup();
+    }
+  });
+
   it("does not finish when the camera highlight is clicked", () => {
-    render(createElement(Walkthrough, { onClose }));
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByText("Next"));
+    open("pedals");
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByText("Next"));
     fireEvent.click(document.querySelector(".ms-tour-spot")!);
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Done"));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("goes back, and restarts at step one when the flow changes", () => {
-    render(createElement(Walkthrough, { onClose }));
-    expect(screen.queryByText("Back")).toBeNull();
-    fireEvent.click(screen.getByText("Next"));
-    fireEvent.click(screen.getByText("Back"));
-    expect(screen.getByRole("heading").textContent).toMatch(/print/);
-    fireEvent.click(screen.getByText("Next"));
+  it("starts with a menu, and Back from step one returns to it", () => {
+    open(null);
+    expect(screen.getByRole("heading").textContent).toBe("Learn how to");
+    expect([...document.querySelectorAll("[data-flow]")].map((el) => el.textContent)).toEqual(["Set up1", "Record2", "Use pedals3"]);
+    expect(document.querySelector("[data-tour-active]")).toBeNull();
+    expect(screen.queryByText("Next")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByText("Next"));
+    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByText("Back"));
+    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
+    fireEvent.click(screen.getByText("Back"));
+    expect(screen.getByRole("heading").textContent).toBe("Learn how to");
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
+  });
+
+  it.each([["1", 4], ["2", 3], ["3", 3]])("picks a tutorial with %s", (key, count) => {
+    open(null);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key });
+    expect(screen.getByText(`Step 1 of ${count}`)).toBeTruthy();
+  });
+
+  it("makes Set up the main choice, on Enter too, for a first visit only", () => {
+    const first = open(null, true);
+    const primary = () => [...document.querySelectorAll("[data-flow].ms-key-primary")].map((el) => el.getAttribute("data-flow"));
+    expect(primary()).toEqual(["setup"]);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter" });
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    first.unmount();
+
+    open(null);
+    expect(primary()).toEqual([]);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter" });
+    expect(screen.getByRole("heading").textContent).toBe("Learn how to");
   });
 
   it("turns on the glide only after the first placement", async () => {
-    render(createElement(Walkthrough, { onClose }));
+    open();
     const tour = screen.getByRole("dialog");
     expect(document.querySelector<HTMLElement>(".ms-tour-card")!.style.transform).toMatch(/^translate/);
     expect(tour.hasAttribute("data-ready")).toBe(false);
     await vi.waitFor(() => expect(tour.hasAttribute("data-ready")).toBe(true));
   });
 
+  it("moves with Enter and the arrow keys, and ignores a held Enter", () => {
+    open();
+    const dialog = screen.getByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Enter" });
+    expect(screen.getByRole("heading", { name: /^Position/ })).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Enter", repeat: true });
+    expect(screen.getByRole("heading", { name: /^Position/ })).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "ArrowLeft" });
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "ArrowRight" });
+    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(dialog, { key: "Enter" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Enter to a focused button, so it acts once", () => {
+    open();
+    fireEvent.keyDown(screen.getByText("Next"), { key: "Enter" });
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+  });
+
+  it("downloads the sheet with D on the print step only", () => {
+    const clicked = addTarget("print");
+    open();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "d" });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "d" });
+    expect(clicked).toHaveBeenCalledOnce();
+    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
+  });
+
+  it("stays usable without speech support", () => {
+    open();
+    expect(screen.queryByRole("button", { name: /voice/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "t" });
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+  });
+
   it("locks page scroll only while open", () => {
-    const { unmount } = render(createElement(Walkthrough, { onClose }));
+    const { unmount } = open();
     expect(document.documentElement.style.overflow).toBe("hidden");
     unmount();
     expect(document.documentElement.style.overflow).toBe("");
   });
 });
 
+describe("read aloud (#310)", () => {
+  const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: vi.fn(() => voices) };
+  const voices = [
+    { name: "remote", lang: "en-US", localService: false, default: true },
+    { name: "french", lang: "fr-FR", localService: true, default: false },
+    { name: "local", lang: "en-GB", localService: true, default: false },
+  ];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("speechSynthesis", synth);
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    });
+    vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(public text: string) {} });
+    synth.speak.mockClear();
+    synth.cancel.mockClear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  const spoken = () => {
+    act(() => vi.advanceTimersByTime(100));
+    return synth.speak.mock.calls.map(([utterance]) => utterance.text);
+  };
+
+  const toLookDown = () => {
+    const view = open();
+    fireEvent.click(screen.getByText("Next"));
+    return view;
+  };
+
+  it("reads only the look-down step, with an on-device English voice", () => {
+    open();
+    expect(spoken()).toEqual([]);
+    expect(screen.queryByRole("button", { name: /voice/ })).toBeNull();
+    fireEvent.click(screen.getByText("Next"));
+    const line = "Position the paper in camera view. Tilt your screen down until all four markers show. Press Enter to go to the next step.";
+    expect(spoken()).toEqual([line]);
+    fireEvent.click(screen.getByText("Next"));
+    expect(screen.queryByRole("button", { name: /voice/ })).toBeNull();
+    expect(spoken()).toEqual([line]);
+    expect(synth.speak.mock.calls[0][0].voice.name).toBe("local");
+  });
+
+  it("says to press A for piano audio", () => {
+    const sound = FLOWS[0].steps.find(({ target }) => target === "sound")!;
+    expect(sound.body).toMatch(/press A to turn on audio/);
+  });
+
+  it("stops and stays off after T, until T turns it back on", () => {
+    const first = toLookDown();
+    expect(spoken()).toHaveLength(1);
+    synth.cancel.mockClear();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "t" });
+    expect(synth.cancel).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Press T to turn on voice" })).toBeTruthy();
+    first.unmount();
+
+    toLookDown();
+    expect(spoken()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Press T to turn on voice" }));
+    expect(spoken()).toHaveLength(2);
+  });
+
+  it("stops reading when the tutorial closes", () => {
+    const { unmount } = toLookDown();
+    synth.cancel.mockClear();
+    unmount();
+    expect(synth.cancel).toHaveBeenCalled();
+    expect(spoken()).toEqual([]);
+  });
+
+  it("never says click here aloud", () => {
+    const aloud = FLOWS.flatMap(({ steps }) => steps).filter(({ lookDown }) => lookDown);
+    expect(aloud.map(({ target }) => target)).toEqual(["camera", "camera"]);
+    for (const { body } of aloud) expect(body).not.toMatch(/click here/i);
+  });
+});
+
 describe("placeCard", () => {
+  it("knows when a card fits above or below", () => {
+    expect(fitsBeside({ top: 320, bottom: 380 }, 340, 700)).toBe(false);
+    expect(fitsBeside({ top: 600, bottom: 660 }, 340, 700)).toBe(true);
+  });
+
   const card = { width: 340, height: 200 };
   const view = { width: 1440, height: 900 };
 

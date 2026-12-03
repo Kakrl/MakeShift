@@ -3,14 +3,15 @@
 ## Tutorial walkthrough and welcome screen (issues #310 and #311)
 
 The tutorial page is now a walkthrough over Home (TOUR-01 to TOUR-03). Only the
-print step runs its control; other steps preview theirs, so nobody has to move
-the camera before reading the last step. The welcome screen has a greeting and
-two buttons (3.1.3). `/tutorial` redirects to `/?tutorial=1`.
+print and calibrate steps run their control; other steps preview theirs. Set up
+waits at Calibrate until calibration is saved, then resumes after the trip to
+the calibration page. Dev mode (`?dev=1`) skips the wait. The full-page welcome screen has a
+greeting, subhead, camera access note and two buttons (3.1.3). `/tutorial` redirects to `/?tutorial=1`.
 
 Local macOS run on 2026-12-02, Node 25.9.0, with fake media:
 
 - Lint, TypeScript, all contrast pairs and the production build passed.
-- Vitest: 53 files / 987 tests passed with
+- Vitest: 53 files / 1009 tests passed with
   `NODE_OPTIONS=--no-experimental-webstorage`. Without it, 14 tests in
   `pedalControls` and `volume` fail because Node 25 supplies its own
   `localStorage`.
@@ -22,6 +23,9 @@ The first Actions run failed TOUR-03 at 1024x768
 ([run](https://github.com/Kakrl/MakeShift/actions/runs/47036380409)): the card
 glided in from the top-left corner, so the click missed it. The glide now starts
 after the first placement, and the test waits for the card to stop.
+
+The voice reads only the two look-down steps. It is on by default and uses the browser's own speech. Tests mock it, so
+real speech was not heard. On Home, A turns on piano audio when it is ready.
 
 Screen readers, other browsers and real players were not
 tested. 6.3.1 to 6.3.3 still need a manual review of the new record copy.

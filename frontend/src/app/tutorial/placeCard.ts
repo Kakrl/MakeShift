@@ -6,6 +6,11 @@ const MARGIN = 12;
 
 const clamp = (value: number, max: number) => Math.max(MARGIN, Math.min(value, max));
 
+/** Whether a card this tall fits above or below the target. */
+export function fitsBeside(target: { top: number; bottom: number }, cardHeight: number, viewHeight: number): boolean {
+  return Math.max(target.top, viewHeight - target.bottom) >= cardHeight + GAP + MARGIN;
+}
+
 // Falls back to covering the target's lower edge.
 export function placeCard(target: Box | null, card: Size, view: Size): { left: number; top: number } {
   const maxLeft = view.width - card.width - MARGIN;

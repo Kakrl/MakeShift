@@ -12,9 +12,11 @@ import PlayAlongBar from "./midi/PlayAlongBar";
 import { scorePlayAlongPress, startPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
 import Walkthrough from "./tutorial/Walkthrough";
+import { isTourStart, type TourStart } from "./tutorial/flows";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
 import Popover from "./Popover";
+import Image from "next/image";
 import Link from "next/link";
 import PageTopBar from "./PageTopBar";
 import {
@@ -28,7 +30,7 @@ import { LiveSession } from "../events/liveSession";
 import { loadCalibration } from "../cv/calibration";
 import { connectPianoConsumers } from "../events/pianoConsumers";
 import type { RecordingsLibraryHandle } from "./midi/RecordingsLibraryPanel";
-import { readStored, writeStored } from "../lib/storage";
+import { readStored, removeStored, writeStored, type StorageAccess } from "../lib/storage";
 import { rainbow } from "./rainbow";
 import { useDialogFocus } from "./useDialogFocus";
 import { isDevMode } from "../debugFlags";
@@ -45,6 +47,16 @@ const SETTINGS_NAME = "playback-settings";
 const SETTINGS_VERSION = 1;
 type PlaybackSettings = { tempo: number; meter?: unknown };
 const DEFAULT_SETTINGS: PlaybackSettings = { tempo: 60 };
+
+// Survives the trip to the calibration page, not a new tab.
+const tutorialStorage: StorageAccess = () => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+const isTourStartOrNull = (value: unknown): value is TourStart | null => value === null || isTourStart(value);
 
 function isPlaybackSettings(value: unknown): value is PlaybackSettings {
   if (typeof value !== "object" || value === null) return false;
@@ -282,7 +294,12 @@ export default function Home() {
   // ── Welcome modal (first visit only) ────────────────────────────────────
   const [showWelcome, setShowWelcome] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
-  const closeTutorial = useCallback(() => setShowTutorial(false), []);
+  const [firstVisit, setFirstVisit] = useState(false);
+  const [tutorialStart, setTutorialStart] = useState<TourStart | null>(null);
+  const closeTutorial = useCallback(() => {
+    setShowTutorial(false);
+    setTutorialStart(null);
+  }, []);
   const [showCalibrationIntro, setShowCalibrationIntro] = useState(false);
   const welcomeRef = useRef<HTMLDivElement>(null);
   const calibrationIntroRef = useRef<HTMLDivElement>(null);
@@ -326,7 +343,8 @@ export default function Home() {
       setSettingsLoaded(true);
       const dev = isDevMode();
       setDevMode(dev);
-      setHasCalibration(dev || loadCalibration() !== null);
+      const calibrated = dev || loadCalibration() !== null;
+      setHasCalibration(calibrated);
       // Show welcome modal only on the very first visit. Arriving from a
       // share link (`/play/<id>` → `?song=<id>`) opens that song instead; the
       // welcome waits for the next visit rather than stacking under it.
@@ -335,12 +353,22 @@ export default function Home() {
         setShowTutorial(true);
         url.searchParams.delete("tutorial");
         window.history.replaceState(window.history.state, "", url);
-        try { localStorage.setItem("hasVisited", "true"); } catch { /* Storage blocked. */ }
+        try {
+          setFirstVisit(!localStorage.getItem("hasVisited"));
+          localStorage.setItem("hasVisited", "true");
+        } catch { /* Storage blocked. */ }
+      }
+      const resume = readStored("tutorial-resume", 1, null, isTourStartOrNull, tutorialStorage);
+      removeStored("tutorial-resume", 1, tutorialStorage);
+      if (resume) {
+        setTutorialStart(calibrated ? { ...resume, index: resume.index + 1 } : resume);
+        setShowTutorial(true);
       }
       const openingSharedSongs = new URLSearchParams(window.location.search).get("song") !== null;
       if (!dev && !openingSharedSongs) try {
         if (!localStorage.getItem("hasVisited")) {
           setShowWelcome(true);
+          setFirstVisit(true);
           localStorage.setItem("hasVisited", "true");
         }
       } catch { /* Calibration displays storage recovery separately. */ }
@@ -581,6 +609,20 @@ export default function Home() {
   const recordLabel = isRecording && !isPaused ? "Pause" : isPaused ? "Resume" : "Record";
   const recordDisabled = !libraryLoaded || !canPlay || countInBeat !== null || audioPreparing || liveStatus.state === "starting";
   const stopDisabled = !isRecording && countInBeat === null && !audioPreparing && liveStatus.state !== "starting";
+  const soundDisabled = !canPlay || audioPreparing || liveStatus.state === "starting";
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "KeyA" || event.repeat || event.defaultPrevented || event.isComposing) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (soundDisabled || liveStatus.state === "playing") return;
+      if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable]:not([contenteditable=false])")) return;
+      if (document.querySelector('[aria-modal="true"]:not(.ms-tour)')) return;
+      event.preventDefault();
+      void enableAudio();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  });
   // Metronome settings are usable independently once preferences have loaded.
   const settingsLocked = !settingsLoaded || isRecording || countInBeat !== null || audioPreparing;
   const needsCalibration = hasCalibration === false;
@@ -616,29 +658,64 @@ export default function Home() {
 
       {/* ── Welcome Modal (first visit) ─────────────────────────────────────── */}
       {showWelcome && (
-        <div className="ms-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div ref={welcomeRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="welcome-title" className="ms-dialog w-[440px] max-w-full max-h-[90dvh] overflow-y-auto focus:outline-none">
-            <div className="p-6 sm:p-9 text-center">
-              <h2 id="welcome-title" className="font-display text-[26px] sm:text-[32px] font-bold leading-tight tracking-tight text-ink">
-                Welcome to MakeShift
-              </h2>
-              <div className="mt-7 flex gap-3">
-                <button
-                  onClick={() => { setShowWelcome(false); setShowTutorial(true); }}
-                  className="ms-key ms-key-primary flex-1 py-3"
-                >
-                  Go to Tutorial
-                </button>
-                <button onClick={() => setShowWelcome(false)} className="ms-key flex-1 py-3">
-                  Skip
-                </button>
-              </div>
+        <div
+          ref={welcomeRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="welcome-title"
+          aria-describedby="welcome-subhead welcome-camera"
+          className="ms-welcome fixed inset-0 z-50 flex overflow-y-auto bg-surface px-6 py-10 focus:outline-none"
+        >
+          <div className="m-auto flex w-full max-w-[880px] flex-col items-center text-center">
+            <h2 id="welcome-title" className="ms-rise flex w-full flex-col items-center gap-4 font-display text-[clamp(30px,4.6vw,52px)] font-bold leading-none tracking-tight text-ink">
+              Welcome to{" "}
+              <Image
+                src="/makeshift-logo.svg"
+                alt="MakeShift"
+                width={409}
+                height={76}
+                priority
+                className="h-auto w-full max-w-[680px] select-none"
+                draggable={false}
+              />
+            </h2>
+            <p id="welcome-subhead" className="ms-rise mt-4 text-[clamp(20px,2.6vw,30px)] leading-snug text-ink-muted [--i:1]">
+              Your paper piano.
+            </p>
+            <div className="ms-rise mt-10 flex w-full max-w-[400px] flex-col gap-3 [--i:2] sm:flex-row">
+              <button
+                onClick={() => { setShowWelcome(false); setShowTutorial(true); }}
+                className="ms-key ms-key-primary flex-1 py-3.5 text-[18px]"
+              >
+                Go to Tutorial
+              </button>
+              <button onClick={() => setShowWelcome(false)} className="ms-key flex-1 py-3.5 text-[18px]">
+                Skip
+              </button>
             </div>
+            <p id="welcome-camera" className="ms-rise mt-8 text-[16px] leading-relaxed text-ink-muted [--i:3]">
+              Allow camera access when your browser asks.
+            </p>
           </div>
         </div>
       )}
 
-      {showTutorial && <Walkthrough onClose={closeTutorial} />}
+      {showTutorial && (
+        <Walkthrough
+          firstVisit={firstVisit}
+          calibrated={hasCalibration === true}
+          start={tutorialStart}
+          onCalibrate={devMode ? undefined : (at) => {
+            writeStored("tutorial-resume", 1, at, tutorialStorage);
+            goToCalibration();
+          }}
+          onTurnOnSound={() => {
+            if (!soundDisabled && liveStatus.state !== "playing") void enableAudio();
+          }}
+          onClose={closeTutorial}
+        />
+      )}
 
       {/* ── Calibration Intro Modal ─────────────────────────────────────────── */}
       {showCalibrationIntro && (
@@ -774,11 +851,14 @@ export default function Home() {
                 {liveStatus.state === "playing" ? null : (
                   <button
                     onClick={() => enableAudio()}
-                    disabled={!canPlay || audioPreparing || liveStatus.state === "starting"}
+                    disabled={soundDisabled}
+                    aria-label="Turn on sound"
+                    aria-keyshortcuts="A"
                     className="ms-key ms-transport-key"
                   >
                     <SpeakerIcon />
                     Turn on sound
+                    <kbd aria-hidden="true" className="ms-pedal-kbd">A</kbd>
                   </button>
                 )}
                 <Popover

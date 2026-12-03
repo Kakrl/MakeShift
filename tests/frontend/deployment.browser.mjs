@@ -56,6 +56,7 @@ const ASSETS = [
   [base + "/audio/piano-samples/manifest.json", /application\/json/],
   [base + "/audio/piano-samples/C2.mp3", /audio\/mpeg/],
   [base + "/piano-sheets.zip", /^application\/zip/],
+  [base + "/piano-sheet-starter.svg", /^image\/svg/],
 ];
 
 const results = {};
@@ -103,6 +104,7 @@ async function checkPianoSheetDownloads(context) {
     await page.goto(base + path);
     const label = "Print piano sheets";
     const onTour = path === "/tutorial";
+    if (onTour) await page.getByRole("button", { name: "Set up", exact: true }).click();
     const link = onTour
       ? page.getByRole("button", { name: "Download piano sheets", exact: true })
       : page.getByRole("link", { name: label, exact: true });

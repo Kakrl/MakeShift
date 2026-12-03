@@ -47,8 +47,11 @@ Check that the address bar shows exactly `make-shift-chi.vercel.app`; other
 addresses are not run by the MakeShift team.
 
 1. On your first visit, select **Go to Tutorial** for a short tour, or **Skip**.
-   The tour has Play, Record and Pedals parts. Open it again at any time
-   with the **Tutorial** tab.
+   Choose **Set up**, **Record** or **Use pedals**, or press **1**, **2** or **3**.
+   Open the tour again at any time with the **Tutorial** tab. Set up waits at
+   **Calibrate** until you have calibrated. Steps where you look down at the paper
+   are read aloud; press **T** there to turn the voice off or on. Press **Enter** or the right arrow for the next step, the left
+   arrow to go back, **D** to download the piano sheet, and **Escape** to close.
 2. Select **Calibration**.
 3. Read the preparation instructions and select **Begin calibration**.
 
@@ -82,7 +85,7 @@ On Home, remove your hands and other objects, keep all four markers
 in view, and select **Scan keyboard**. Home needs its own empty-keyboard
 reference after navigation or reload; the saved setup does not restore it.
 
-Once **Turn on sound** becomes available, select it.
+Once **Turn on sound** becomes available, select it or press **A**.
 
 Press and release the printed squares at the key tips to play notes. You should
 hear sound and see visual feedback for detected presses.

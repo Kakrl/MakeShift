@@ -88,7 +88,7 @@ MakeShift/
 │   │   │   ├── midi/                # MIDI recorder, export and playback timeline
 │   │   │   ├── play/[id]/           # share link; opens the song, or "Song not found", in the shared songs dialog
 │   │   │   ├── share/               # share API client and store, mock fixtures, save and songs dialogs, piano roll
-│   │   │   ├── tutorial/            # tutorial walkthrough over Home: flows, card placement; /tutorial redirect
+│   │   │   ├── tutorial/            # tutorial walkthrough over Home: flows, speech, card placement; /tutorial redirect
 │   │   │   ├── PipelineDiagnostics.tsx # opt-in metrics and report export
 │   │   │   ├── CameraContext.tsx
 │   │   │   ├── CameraStatusOverlay.tsx
