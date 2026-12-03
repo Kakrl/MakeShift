@@ -46,9 +46,11 @@ Open the [MakeShift website](https://make-shift-chi.vercel.app).
 Check that the address bar shows exactly `make-shift-chi.vercel.app`; other
 addresses are not run by the MakeShift team.
 
-1. Select **Start calibration** in the welcome window. If you have
-   visited before and it does not appear, select **Calibration** instead.
-2. Read the preparation instructions and select **Begin calibration**.
+1. On your first visit, select **Go to Tutorial** for a short tour, or **Skip**.
+   The tour has Play, Record and Pedals parts. Open it again at any time
+   with the **Tutorial** tab.
+2. Select **Calibration**.
+3. Read the preparation instructions and select **Begin calibration**.
 
 Select **Allow** whenever your browser asks for camera access.
 
@@ -109,6 +111,16 @@ you recorded.
 MIDI stores note instructions rather than recorded sound.
 To hear the file in another music application, open it there
 and assign an instrument.
+
+### 5. Use pedals
+
+While sound is on, select **Sustain**, **Sostenuto** or **Soft** under the
+camera, or press its key. The up-arrow button releases every pedal.
+Sostenuto holds only notes that are already pressed. Soft affects new notes.
+
+Select the gear to change pedal keys and choose **Hold** or **Toggle**.
+Foot pedals that type a key work too. New recordings and MIDI downloads
+include pedal changes.
 
 ## Expected Results
 

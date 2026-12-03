@@ -1174,7 +1174,7 @@ it("prepares piano audio from the Play along click and starts the song only once
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(soundAvailable()).toBe(false);
 
-  // Leaving the page (e.g. for Tutorial) ends the song.
+  // Leaving the page (e.g. for About) ends the song.
   const song = getPlayAlong()!;
   await act(async () => root.unmount());
   root = createRoot(host);

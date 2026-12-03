@@ -122,7 +122,7 @@ export default function PedalControls({ active, locked = false, clearRef, onTran
   }
 
   const anyDown = state.sustain || state.sostenuto || state.soft;
-  return <div role="group" aria-label="Piano pedals" className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-ink">
+  return <div role="group" aria-label="Piano pedals" data-tour="pedals" className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-ink">
     <div className="flex items-center gap-1.5">
       {pressable.map(id => {
         const code = bindings[id].code;
@@ -137,7 +137,7 @@ export default function PedalControls({ active, locked = false, clearRef, onTran
       <button type="button" aria-label={pedalNames.none} title={pedalNames.none} disabled={!active || !anyDown} onClick={() => controller.current?.toggle("none")} className="ms-key ms-key-ghost ms-pedal ms-pedal-release">
         <ReleaseIcon /><KeyChip code={bindings.none.code} />
       </button>
-      <button type="button" aria-label="Pedal keys" aria-haspopup="dialog" disabled={locked} onClick={() => setOpen(true)} className="ms-key ms-key-ghost ms-key-icon">
+      <button type="button" aria-label="Pedal keys" data-tour="pedal-keys" aria-haspopup="dialog" disabled={locked} onClick={() => setOpen(true)} className="ms-key ms-key-ghost ms-key-icon">
         <GearIcon />
       </button>
     </div>

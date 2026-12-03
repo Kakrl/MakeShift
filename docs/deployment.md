@@ -79,7 +79,7 @@ entries only from a completed manual report in `tests/manual/`.
 ## Verifying a deployment
 
 The smoke test waits for Home Vision readiness and the initial calibration setup controls, and for
-the Audio check, Tutorial and About page controls or headings. It checks displayed
+the Audio check and About page controls or headings, and the Tutorial dialog. It checks displayed
 and uncaught errors after those signals instead of waiting for all network traffic
 to stop. Audio checks still require successful initialization before asserting
 that playing notes makes no requests.

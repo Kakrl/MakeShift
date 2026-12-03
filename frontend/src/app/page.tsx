@@ -11,6 +11,7 @@ import CameraStatusOverlay from "./CameraStatusOverlay";
 import PlayAlongBar from "./midi/PlayAlongBar";
 import { scorePlayAlongPress, startPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
+import Walkthrough from "./tutorial/Walkthrough";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
 import Popover from "./Popover";
@@ -280,6 +281,8 @@ export default function Home() {
 
   // ── Welcome modal (first visit only) ────────────────────────────────────
   const [showWelcome, setShowWelcome] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const closeTutorial = useCallback(() => setShowTutorial(false), []);
   const [showCalibrationIntro, setShowCalibrationIntro] = useState(false);
   const welcomeRef = useRef<HTMLDivElement>(null);
   const calibrationIntroRef = useRef<HTMLDivElement>(null);
@@ -327,6 +330,13 @@ export default function Home() {
       // Show welcome modal only on the very first visit. Arriving from a
       // share link (`/play/<id>` → `?song=<id>`) opens that song instead; the
       // welcome waits for the next visit rather than stacking under it.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("tutorial")) {
+        setShowTutorial(true);
+        url.searchParams.delete("tutorial");
+        window.history.replaceState(window.history.state, "", url);
+        try { localStorage.setItem("hasVisited", "true"); } catch { /* Storage blocked. */ }
+      }
       const openingSharedSongs = new URLSearchParams(window.location.search).get("song") !== null;
       if (!dev && !openingSharedSongs) try {
         if (!localStorage.getItem("hasVisited")) {
@@ -607,57 +617,28 @@ export default function Home() {
       {/* ── Welcome Modal (first visit) ─────────────────────────────────────── */}
       {showWelcome && (
         <div className="ms-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div ref={welcomeRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="welcome-title" className="ms-dialog w-[540px] max-w-full max-h-[90dvh] overflow-y-auto focus:outline-none">
-            <div className="px-6 sm:px-9 pt-8 sm:pt-9 pb-6 sm:pb-8">
-              <KeysIllustration />
-              <h2 id="welcome-title" className="mt-5 mb-2 font-display text-[26px] sm:text-[32px] font-bold leading-tight tracking-tight text-ink">
+          <div ref={welcomeRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="welcome-title" className="ms-dialog w-[440px] max-w-full max-h-[90dvh] overflow-y-auto focus:outline-none">
+            <div className="p-6 sm:p-9 text-center">
+              <h2 id="welcome-title" className="font-display text-[26px] sm:text-[32px] font-bold leading-tight tracking-tight text-ink">
                 Welcome to MakeShift
               </h2>
-              <p className="text-[15px] text-ink-muted leading-relaxed mb-7">
-                Turn paper and your webcam into a piano! Here&apos;s how:
-              </p>
-
-              <ol className="flex flex-col gap-4 mb-8">
-                {[
-                  { title: "Watch the tutorial", body: "See how it works." },
-                  { title: "Calibrate", body: "Show MakeShift your paper piano." },
-                  { title: "Play!", body: "Tap the squares at the tips of the paper keys." },
-                ].map(({ title, body }, i) => (
-                  <li key={title} className="flex gap-3.5 items-start">
-                    <span className={`ms-step ${rainbow(i * 2).fill}`}>{i + 1}</span>
-                    <div>
-                      <p className="text-[15px] font-semibold text-ink">{title}</p>
-                      <p className="text-[14px] text-ink-muted leading-relaxed">{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-
-              <div className="flex gap-3">
+              <div className="mt-7 flex gap-3">
                 <button
-                  onClick={() => { setShowWelcome(false); router.push("/tutorial"); }}
+                  onClick={() => { setShowWelcome(false); setShowTutorial(true); }}
                   className="ms-key ms-key-primary flex-1 py-3"
                 >
-                  Read tutorial
+                  Go to Tutorial
                 </button>
-                <button
-                  onClick={() => { setShowWelcome(false); setShowCalibrationIntro(true); }}
-                  className="ms-key flex-1 py-3"
-                >
-                  Start calibration
+                <button onClick={() => setShowWelcome(false)} className="ms-key flex-1 py-3">
+                  Skip
                 </button>
               </div>
-
-              <button
-                onClick={() => setShowWelcome(false)}
-                className="ms-key ms-key-ghost w-full mt-2 text-[13px]"
-              >
-                Skip for now
-              </button>
             </div>
           </div>
         </div>
       )}
+
+      {showTutorial && <Walkthrough onClose={closeTutorial} />}
 
       {/* ── Calibration Intro Modal ─────────────────────────────────────────── */}
       {showCalibrationIntro && (
@@ -712,7 +693,7 @@ export default function Home() {
       <div className="ms-stage-row flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
         <div className="w-full min-w-0 lg:w-auto lg:flex-1">
           {/* Keep the camera sized like the calibration and about pages. */}
-          <div className="ms-stage w-full aspect-video bg-surface-dark relative overflow-hidden">
+          <div data-tour="camera" className="ms-stage w-full aspect-video bg-surface-dark relative overflow-hidden">
             <video
               ref={videoRef}
               autoPlay
@@ -734,7 +715,7 @@ export default function Home() {
             {devMode && <p className="ms-pill absolute top-3 right-3 z-30 py-1.5 px-3 text-[12px] font-semibold">Dev mode: calibration skipped</p>}
 
             {/* Calibrate-first call to action: the first thing to do on this page */}
-            {needsCalibration && cameraReady && (
+            {needsCalibration && cameraReady && !showTutorial && (
               <div className="absolute inset-0 z-20 flex items-center justify-center p-3 pointer-events-none">
                 <section
                   aria-labelledby="calibrate-first-title"
@@ -789,7 +770,7 @@ export default function Home() {
           <div className="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-3 py-3 lg:justify-between">
             <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-3 sm:w-auto">
               <div className="relative flex flex-wrap items-center justify-center gap-x-2 gap-y-3 max-sm:w-full">
-              <div className="ms-split max-sm:w-full max-sm:justify-center">
+              <div data-tour="sound" className="ms-split max-sm:w-full max-sm:justify-center">
                 {liveStatus.state === "playing" ? null : (
                   <button
                     onClick={() => enableAudio()}
@@ -818,6 +799,7 @@ export default function Home() {
 
               <div className="relative flex gap-2">
                 <button
+                  data-tour="record"
                   onClick={handlePlay}
                   aria-label={isRecording && !isPaused ? "Pause recording" : isPaused ? "Resume recording" : "Start recording"}
                   disabled={recordDisabled}
@@ -829,6 +811,7 @@ export default function Home() {
                   {recordLabel}
                 </button>
                 <button
+                  data-tour="stop"
                   onClick={handleStop}
                   aria-label="Stop recording"
                   disabled={stopDisabled}
@@ -838,7 +821,7 @@ export default function Home() {
                   Stop
                 </button>
               </div>
-              {needsCalibration && (
+              {needsCalibration && !showTutorial && (
                 <CalibrateFirstLock label="Calibrate first to play" />
               )}
               </div>
@@ -935,7 +918,7 @@ export default function Home() {
         </div>
 
         {/* Right sidebar (below the camera under lg) */}
-        <SideNav onCalibrationClick={() => setShowCalibrationIntro(true)} calibrationDisabled={devMode} showPianoSheetDownload>
+        <SideNav onCalibrationClick={() => setShowCalibrationIntro(true)} onTutorialClick={() => setShowTutorial(true)} calibrationDisabled={devMode} showPianoSheetDownload>
           <div className="mt-6 lg:mt-[42px] lg:pl-[43px]">
             <RecordingsLibrary ref={recordingsLibraryRef} onStatusChange={updateLibraryStatus} onPlayAlong={playAlong} />
           </div>

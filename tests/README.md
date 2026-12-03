@@ -1,5 +1,26 @@
 # MakeShift Testing
 
+## Tutorial walkthrough and welcome screen (issues #310 and #311)
+
+The tutorial page is now a walkthrough over Home (TOUR-01 to TOUR-03). Only the
+print step runs its control; other steps preview theirs, so nobody has to move
+the camera before reading the last step. The welcome screen has a greeting and
+two buttons (3.1.3). `/tutorial` redirects to `/?tutorial=1`.
+
+Local macOS run on 2026-12-02, Node 25.9.0, with fake media:
+
+- Lint, TypeScript, all contrast pairs and the production build passed.
+- Vitest: 53 files / 986 tests passed with
+  `NODE_OPTIONS=--no-experimental-webstorage`. Without it, 14 tests in
+  `pedalControls` and `volume` fail because Node 25 supplies its own
+  `localStorage`.
+- Selenium: 3.1.1, 3.1.2, 6.2.1 and TOUR-03 passed at every size.
+- Chromium deployment, keyboard layout and audio checks passed; the database
+  was unconfigured.
+
+Actions are pending. Screen readers, other browsers and real players were not
+tested. 6.3.1 to 6.3.3 still need a manual review of the new record copy.
+
 ## Frontend CV cleanup (#297)
 
 Home, calibration and labeled replay now use the production Vision WASM module

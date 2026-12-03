@@ -25,7 +25,7 @@ describe("play-along lifecycle (#131)", () => {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
   });
 
-  it("disposes the song when the view unmounts, e.g. visiting Tutorial", async () => {
+  it("disposes the song when the view unmounts, e.g. visiting About", async () => {
     const { unmount } = render(createElement(PlayAlongBar));
     await act(async () => startPlayAlong(recording));
     const song = getPlayAlong()!;

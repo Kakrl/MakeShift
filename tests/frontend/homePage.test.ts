@@ -349,15 +349,74 @@ describe("home page", () => {
   it("shows the welcome modal on the first visit only", () => {
     renderHome();
     expect(screen.getByText("Welcome to MakeShift")).toBeTruthy();
-    expect(screen.getByText("Read tutorial").classList.contains("ms-key-primary")).toBe(true);
     const welcome = screen.getByRole("dialog", { name: "Welcome to MakeShift" });
-    expect(within(welcome).getByText("Start calibration").classList.contains("ms-key-primary")).toBe(false);
-    fireEvent.click(screen.getByText("Skip for now"));
+    expect(within(welcome).getAllByRole("button").map((button) => button.textContent)).toEqual(["Go to Tutorial", "Skip"]);
+    expect(welcome.textContent).toBe("Welcome to MakeShiftGo to TutorialSkip");
+    expect(within(welcome).getByText("Go to Tutorial").classList.contains("ms-key-primary")).toBe(true);
+    fireEvent.click(within(welcome).getByText("Skip"));
     expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
 
     cleanup();
     renderHome();
     expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
+  });
+
+  it("opens the tutorial from the welcome screen", () => {
+    renderHome();
+    fireEvent.click(screen.getByText("Go to Tutorial"));
+    expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Tutorial" })).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("opens the tutorial from the Tutorial tab and returns focus on Escape", () => {
+    localStorage.setItem("hasVisited", "true");
+    renderHome();
+    const tab = screen.getByRole("button", { name: "Tutorial" });
+    tab.focus();
+    fireEvent.click(tab);
+    expect(screen.getByRole("dialog", { name: "Tutorial" })).toBe(document.activeElement);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(tab);
+  });
+
+  it("opens the tutorial instead of the welcome screen for ?tutorial=1", () => {
+    window.history.replaceState(null, "", "/?tutorial=1");
+    renderHome();
+    expect(screen.getByRole("dialog", { name: "Tutorial" })).toBeTruthy();
+    expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
+    expect(window.location.search).toBe("");
+    expect(localStorage.getItem("hasVisited")).toBe("true");
+  });
+
+  it.each([
+    ["Play", ["print", "calibration", "sound", "camera"]],
+    ["Record", ["record", "stop", "recordings"]],
+    ["Pedals", ["pedals", "pedal-keys", "camera"]],
+  ])("highlights every %s tutorial target on Home, then closes", (flow, targets) => {
+    localStorage.setItem("hasVisited", "true");
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
+    const tour = screen.getByRole("dialog", { name: "Tutorial" });
+    fireEvent.click(within(tour).getByRole("button", { name: flow }));
+    targets.forEach((target, i) => {
+      const lit = [...document.querySelectorAll("[data-tour-active]")];
+      expect(lit.map((el) => el.getAttribute("data-tour"))).toEqual([target]);
+      fireEvent.click(within(tour).getByText(i === targets.length - 1 ? "Done" : "Next"));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector("[data-tour-active]")).toBeNull();
+  });
+
+  it("hides the calibrate-first prompts while the tutorial is open", () => {
+    localStorage.setItem("hasVisited", "true");
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
+    expect(screen.queryByRole("heading", { name: "Calibrate first!" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Calibrate first to play" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("heading", { name: "Calibrate first!" })).toBeTruthy();
   });
 
   it("opens the calibration intro from the Calibration tab and navigates", () => {
@@ -374,8 +433,8 @@ describe("home page", () => {
     const dialog = screen.getByRole("dialog", { name: "Welcome to MakeShift" });
     expect(document.activeElement).toBe(dialog);
 
-    const first = screen.getByText("Read tutorial");
-    const last = screen.getByText("Skip for now");
+    const first = screen.getByText("Go to Tutorial");
+    const last = screen.getByText("Skip");
     last.focus();
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(first);
