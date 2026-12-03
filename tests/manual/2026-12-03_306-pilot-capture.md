@@ -4,7 +4,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| Test cases | 1.2.1, 1.3.1, 2.1.2, 2.2.3, 2.3.1, 2.4.2, VISION-BROWSER-01 |
+| Test cases | 1.2.1, 1.3.1, 2.1.2, 2.2.3, 2.3.1, 2.4.2, VISION-BROWSER-01, METER-04, CI-04 |
 | Requirements | 1.2, 1.3, 2.1–2.4 |
 | Level | System pilot |
 | Tester | Carl Xu supplied the recording and its exported MIDI. Codex reviewed the evidence. |
@@ -47,7 +47,7 @@ start of their respective files.
 | 2 | Compare representative isolated pitches against the soundtrack. | The soundtrack contains the MIDI pitches at the corresponding point in the take. | The first G3 and two E3 notes have prominent pitch components in the aligned audio. C4 also matches a later isolated window. The final MIDI onset contains C3/E3/G3. The corresponding soundtrack window contains strong C3/E3 components; G3 was not independently verified in the mix. | PARTIAL |
 | 3 | Check black-key, release and feedback coverage. | Intended physical notes, releases and visible highlights can be matched across the take. | C♯3 and D♯3 appear in the MIDI. Exact intended key labels and highlights could not be read, and overlapping acoustic releases were not scored. | PARTIAL |
 | 4 | Inspect one isolated press for physical timing. | A known contact edge and identifiable audio onset support a bounded delay. | The video gives a rough contact interval for a representative E3 press. No calibrated onset uncertainty or distribution can be established. | PARTIAL |
-| 5 | Check evidence for dynamics, pedals, count-in, recovery and listening. | Labeled speed groups, multiple playback scenarios and independently identifiable controls. | The MIDI has a velocity range but no control-change events. The clip does not identify fixed-gain speed groups, count-ins, interruption/recovery or a replay/listening procedure. | PENDING |
+| 5 | Check evidence for dynamics, pedals, count-in, recovery and listening. | Labeled speed groups, multiple playback scenarios and independently identifiable controls. | Frame timing supports two faster approaches and one slower approach. Four opening audio pulses match the count-in. The MIDI has no control-change events, and recovery and replay could not be identified. | PARTIAL |
 
 ## Measurements
 
@@ -86,8 +86,8 @@ video time and cannot serve as counts of intentional physical presses.
 
 | Video time | Visual label | MIDI and audio evidence |
 | :--- | :--- | :--- |
-| 0.0–5.3 s | Mouse interaction, then hands away from the sheet | Before the first aligned MIDI note. The app state is unreadable. |
-| 5.3–6.3 s | Hand approaches and hovers over the sheet | No aligned MIDI attack in this interval. |
+| 0.0–5.4 s | Mouse interaction, then hands away from the sheet | Four opening count-in clicks from about 2.37 to 5.33 s. No aligned MIDI notes. The app state is unreadable. |
+| 5.4–6.3 s | Hand approaches and hovers over the sheet | No aligned MIDI attack in this interval. |
 | 6.3–8.4 s | Two press/hold/lift sequences, with a single finger clearly extended on the second | Two G3 onsets near 6.55 and 7.66 s, held about 648 and 586 ms in MIDI. G3 harmonics match the first. |
 | 8.4–10.1 s | Repeated single-finger strikes with visible lifts between presses | Three E3 onsets near 8.62, 9.29 and 9.82 s, followed by the first short D♯3 event. The first two E3 pitches match the audio. |
 | 10.1–15.8 s | Single-finger taps, brief holds and repositioning around the printed black-key strips | 29 MIDI attacks include C♯3 and D♯3 amid short neighboring white-key events. The view cannot resolve each intended key or distinguish every lift from a tracking retrigger. |
@@ -115,9 +115,41 @@ within this clip.
 The higher-velocity windows were about 16 dB stronger in this comparison.
 Moving the windows by 20 ms in either direction preserved the ordering.
 The third event has weak pitch evidence and the previous E3 contributes
-energy nearby. The video does not independently label the approach speeds
-or establish that the recorder used fixed gain. The values are not labeled
-slow/normal/fast trials and do not satisfy the 2.4.2 criterion.
+energy nearby. The recorder's gain was not documented. The comparison covers
+three approaches and does not satisfy the ten-trial 2.4.2 criterion.
+
+### Relative approach speed
+
+Tracked the lowest visible fingertip pixels in a separate crop around each
+approach. Interpolated the video timestamps at rows 830 and 890 of the
+1920×1080 image to compare the same 60-pixel vertical band before contact.
+Alternate bands (rows 825–900 and 835–885) preserved the faster/slower
+ordering. The near-identical first two estimates are indistinguishable at
+the source frame rate.
+
+| Estimated MIDI onset in video | Time to cross the band | Approximate projected speed | Inferred category |
+| ---: | ---: | ---: | :--- |
+| 8.615 s | 56 ms | 1080 px/s | Faster |
+| 9.287 s | 55 ms | 1080 px/s | Faster |
+| 9.818 s | 93 ms | 640 px/s | Slower |
+
+The first two approaches were about 1.7 times as fast as the third in the
+camera projection. The third approached another position on the sheet,
+although all three events appear as E3 in MIDI. These estimates describe
+motion in the phone image. Physical speed in world units, speed at contact,
+and a distinct normal-speed trial were not established.
+
+### Opening count-in
+
+Short-window spectrum checks in the microphone track found the strongest
+matching pulses at approximately 2.37 s (1050 Hz) and 3.33, 4.33 and
+5.33 s (820 Hz). This matches the [production metronome's accent and regular
+click frequencies](../../frontend/public/audio/metronome-worklet.js) and the
+exported 4/4 meter at 60 BPM. The timestamps are peak observations. The
+first piano note appears around 6.55 s on the video after alignment.
+The clip verifies four initial audible beats. It cannot establish input
+gating because no deliberate piano or pedal press is identifiable during
+those beats, and it does not show a Resume count-in.
 
 ### Issue #306 checklist coverage
 
@@ -127,10 +159,10 @@ slow/normal/fast trials and do not satisfy the 2.4.2 criterion.
 | Physical note delivery | Inferred taps, holds, lifts and chords, paired MIDI edges, two accidental pitches in MIDI, and representative pitch matches in the microphone track | **Partial.** Intended pitches, readable highlights, additional layouts and a full audio-to-MIDI reconciliation are unverified. |
 | Press-to-sound latency | One identifiable contact and E3-energy interval on the MOV timeline | **Inconclusive.** The pilot does not resolve the 50 ms threshold or provide a calibrated distribution. |
 | Runtime timing and replay | Sustained multi-note playing and matched MIDI closures on the final chord | **Not observed** for replay, instrumented worklet timing or device dropout attribution. |
-| Physical dynamics | Same-pitch recorded level differences and corresponding MIDI velocities | **Partial.** Physical approach speeds and the ten controlled trial groups are unverified. |
+| Physical dynamics | Same-pitch recorded level differences, corresponding MIDI velocities, and two relatively faster and one slower image-plane approach | **Partial.** The ten controlled trial groups are unverified. |
 | Cold startup and readiness | Mouse interaction before playing | **Not measured by this clip.** Separate [production browser measurements](2026-12-03_306-browser-audio.md#measurements) cover the documented emulated profile. |
 | Structured listening | Recorded midrange single notes and a chord release | **Partial.** Register endpoints, volume changes, pedals, replay and device-specific listening are outside this capture. |
-| Live count-in and recovery | Short pre-play hover interval and hands-away ending | **Not observed.** The clip and exported MIDI do not identify count-in, pedal gating or a recovery action. |
+| Live count-in and recovery | Four initial audible count-in beats and first piano sound after the count-in | **Partial.** Deliberate piano/pedal gating, Resume count-in and recovery were not observed. |
 | Official-address monitoring | This concerns a hosting and team procedure | **Outside capture.** The [initial search](2026-12-03_306-browser-audio.md#sec-02-initial-search) is recorded and ownership confirmation remains pending. |
 
 ## Evidence
