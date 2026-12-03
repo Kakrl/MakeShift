@@ -77,6 +77,62 @@ ambiguity, unmeasured A/V skew, and the audio window prevent a defensible
 individual latency classification at 50 ms. No latency percentile or
 pass/fail result is reported.
 
+### Inferred timeline
+
+Times in this table are video times. Movement labels are visual
+interpretations. Pitches come from the approximately aligned MIDI unless
+an audio match is stated. The counts group MIDI attacks by estimated
+video time and cannot serve as counts of intentional physical presses.
+
+| Video time | Visual label | MIDI and audio evidence |
+| :--- | :--- | :--- |
+| 0.0–5.3 s | Mouse interaction, then hands away from the sheet | Before the first aligned MIDI note. The app state is unreadable. |
+| 5.3–6.3 s | Hand approaches and hovers over the sheet | No aligned MIDI attack in this interval. |
+| 6.3–8.4 s | Two press/hold/lift sequences, with a single finger clearly extended on the second | Two G3 onsets near 6.55 and 7.66 s, held about 648 and 586 ms in MIDI. G3 harmonics match the first. |
+| 8.4–10.1 s | Repeated single-finger strikes with visible lifts between presses | Three E3 onsets near 8.62, 9.29 and 9.82 s, followed by the first short D♯3 event. The first two E3 pitches match the audio. |
+| 10.1–15.8 s | Single-finger taps, brief holds and repositioning around the printed black-key strips | 29 MIDI attacks include C♯3 and D♯3 amid short neighboring white-key events. The view cannot resolve each intended key or distinguish every lift from a tracking retrigger. |
+| 15.8–19.0 s | Transition to multiple fingers, with staggered taps and lifts | 14 attacks, including synchronized C3/E3 near 17.12 s and E3/G3 near 18.92 s. |
+| 19.0–26.0 s | Repeated multi-finger presses and holds | 19 attacks. Several pitches overlap, including a held D3/F3 pair under a short A3 near 20.0 s. |
+| 26.0–32.65 s | Mixed single-finger and multi-finger presses, with a visible brief lift toward the end | 18 attacks. C4 near 26.25 s has a matching sound component. |
+| 32.65–35.2 s | Two apparent chord attempts, separated by a lift, with the final chord visibly held and released | Both C3/E3/G3 groups share a MIDI onset, near 32.90 and 33.98 s. In the final group the three notes close after about 1.11–1.14 s. Ten-note listening and dropout scenarios are outside this sample. |
+| 35.2–39.0 s | Hand leaves the sheet and returns to the mouse | No further aligned MIDI attacks. E3-band audio returned close to the pre-playing background by the 35.3–35.8 s analysis window. The exact app action is unclear. |
+
+### Exploratory level comparison
+
+For the three E3 events, compare the same 65 ms microphone window starting
+30 ms after each aligned MIDI onset. Sum the first four E3 harmonic
+components in quadrature and express the result in dBFS relative to the
+recorded digital full scale. Use the harmonic level to reduce the influence
+of broadband background sound. This provides a relative level comparison
+within this clip.
+
+| Estimated video onset | Inferred label | Exported velocity | Recorded E3 harmonic level |
+| ---: | :--- | ---: | ---: |
+| 8.615 s | Stronger-sounding repeated strike | 121 | −52.7 dBFS |
+| 9.287 s | Stronger-sounding repeated strike | 121 | −52.9 dBFS |
+| 9.818 s | Weaker E3 candidate | 57 | −69.3 dBFS |
+
+The higher-velocity windows were about 16 dB stronger in this comparison.
+Moving the windows by 20 ms in either direction preserved the ordering.
+The third event has weak pitch evidence and the previous E3 contributes
+energy nearby. The video does not independently label the approach speeds
+or establish that the recorder used fixed gain. The values are not labeled
+slow/normal/fast trials and do not satisfy the 2.4.2 criterion.
+
+### Issue #306 checklist coverage
+
+| Check | What the existing recording contributes | Status after review |
+| :--- | :--- | :--- |
+| Volume, synthesis and audible output | Isolated recorded pitches and a post-release return toward the background level | **Partial.** Software volume checks have separate evidence. The clip does not show a slider or device/loopback comparison. |
+| Physical note delivery | Inferred taps, holds, lifts and chords, paired MIDI edges, two accidental pitches in MIDI, and representative pitch matches in the microphone track | **Partial.** Intended pitches, readable highlights, additional layouts and a full audio-to-MIDI reconciliation are unverified. |
+| Press-to-sound latency | One identifiable contact and E3-energy interval on the MOV timeline | **Inconclusive.** The pilot does not resolve the 50 ms threshold or provide a calibrated distribution. |
+| Runtime timing and replay | Sustained multi-note playing and matched MIDI closures on the final chord | **Not observed** for replay, instrumented worklet timing or device dropout attribution. |
+| Physical dynamics | Same-pitch recorded level differences and corresponding MIDI velocities | **Partial.** Physical approach speeds and the ten controlled trial groups are unverified. |
+| Cold startup and readiness | Mouse interaction before playing | **Not measured by this clip.** Separate [production browser measurements](2026-12-03_306-browser-audio.md#measurements) cover the documented emulated profile. |
+| Structured listening | Recorded midrange single notes and a chord release | **Partial.** Register endpoints, volume changes, pedals, replay and device-specific listening are outside this capture. |
+| Live count-in and recovery | Short pre-play hover interval and hands-away ending | **Not observed.** The clip and exported MIDI do not identify count-in, pedal gating or a recovery action. |
+| Official-address monitoring | This concerns a hosting and team procedure | **Outside capture.** The [initial search](2026-12-03_306-browser-audio.md#sec-02-initial-search) is recorded and ownership confirmation remains pending. |
+
 ## Evidence
 
 Only derived results are included here. The user’s original video, frame
