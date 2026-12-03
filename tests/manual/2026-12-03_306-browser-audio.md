@@ -137,6 +137,9 @@ trials qualified, along with any aborted or invalid trials and their causes.
 
 ## Evidence
 
+- The [physical pilot](2026-12-03_306-pilot-capture.md) adds same-take
+  MIDI and representative acoustic pitch observations. Its timing and
+  device verification remain partial.
 - Use the [testing guide](../README.md#browser-audio-and-readiness-verification-306)
   for rerun commands and the [inventory](../verification_test_inventory.md) for
   case-specific scope. The baseline revision passed the frontend unit and
