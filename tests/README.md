@@ -735,6 +735,26 @@ CV work stalls the route transition (D28).
   matched locally for 3.1.1 (D25) and 6.2.1 (PASS); 3.1.2 was KNOWN FAIL (D26)
   with a 15 px scrollbar on `/` and `/?dev=1`.
 
+## Piano volume and strike dynamics (issue #315)
+
+2026-12-02, Windows / Node 22.20.0, production build from `c444c7a`
+plus #315. Lint, TypeScript, 963 Vitest cases, all 40 contrast checks and
+the production build passed. Chromium passed the deployment, keyboard layout,
+browser audio and VOL-03 checks against localhost with no database configured.
+
+At 48 kHz, the decoded C2, C4 and C6 samples at velocities 0.3 and 0.6
+had twice the pre-compressor RMS at 100% as at 50%. The stronger strike
+remained louder at both levels after compression. The first 1.2 s of all
+129 maximum-volume pedal chord cases stayed below full scale (peak 0.920).
+The real worklet started at unity and reached 2× at maximum. A held note
+muted to zero and sounded again after unmuting. Home and Songs shared the
+same slider value after keyboard adjustment and reload. Camera-derived
+velocity and recording tests passed in the full suite.
+
+Speaker loudness and perceived strike dynamics on a Windows laptop remain
+pending in [VOL-04](manual/2026-11-02_VOL-04.md). The gain measurements are
+digital and the compressor can reduce the boost for loud passages.
+
 ## Piano volume (issue #228)
 
 2026-11-16 merge verification against main at `1970f43`: lint, TypeScript,
@@ -2060,6 +2080,7 @@ defect report is filed.
 | D25 | Medium | Calibration / UI | (Req 3.2, 6.2) A moved sheet can have all four markers and a visible debug keyboard while saved calibration is incompatible, leaving Enable audio/Record disabled without a clear recovery explanation. | `frontend/src/events/liveSession.ts`, `frontend/src/app/page.tsx`, `frontend/src/app/SheetAlignment.tsx` | [#226](https://github.com/Kakrl/MakeShift/issues/226) | Addressed with #220 in [PR #238](https://github.com/Kakrl/MakeShift/pull/238); 2.1.5/REC-03 automated recovery checks passed; physical recovery, including knuckles enabled, remains pending in REC-04; review/merge pending |
 
 | D29 | Medium | Audio / UI | Vision reset on tab hide interrupts live play before background recovery remembers it was playing; returning requires Enable audio instead of automatic live-audio recovery. | `frontend/src/app/CVOverlayCoordinator.tsx` | [#237](https://github.com/Kakrl/MakeShift/issues/237) | Merge regression fixed locally; both tab-switch/page-restoration cases pass; physical verification and review/merge pending. [Verification](#vision-merge-reconciliation-2026-11-19) |
+| D32 | Medium | Audio | (VOL-1) UAT reported weak piano output from Windows laptop speakers; model and volume settings were not recorded. | `frontend/src/app/audio/volume.ts`, `frontend/public/audio/sampled-piano.js` | [#315](https://github.com/Kakrl/MakeShift/issues/315) | [Local digital verification passed](#piano-volume-and-strike-dynamics-issue-315); Windows laptop listening and review/merge pending |
 
 ## Root Cause Analysis Log
 

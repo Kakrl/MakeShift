@@ -204,7 +204,6 @@ export class SampledPiano extends LegacySynth {
     this.voices = this.voices.map((v) => ({
       ...v,
       held: false,
-      velocity: 0,
       captured: false,
       preset: this.presets[60],
       age: 0,
@@ -283,7 +282,6 @@ export class SampledPiano extends LegacySynth {
     selected.held = true;
     selected.captured = false;
     selected.gain = event.velocity ** 1.5 * (this.pedals.soft ? 0.65 : 1);
-    selected.velocity = event.velocity;
     selected.age = 0;
     selected.oldL = oldL;
     selected.oldR = oldR;
@@ -331,9 +329,7 @@ export class SampledPiano extends LegacySynth {
           voiceL += interpolate(sample.left, index, fraction) * gain;
           voiceR += interpolate(sample.right, index, fraction) * gain;
         }
-        // Apply volume expression once to the blended voice.
-        const expression = amount <= 1 ? amount : 1 + (amount - 1) * v.velocity ** 2;
-        const envelope = v.gain * v.level * expression;
+        const envelope = v.gain * v.level;
         v.lastL = voiceL * envelope;
         v.lastR = voiceR * envelope;
         if (v.fadeLeft) {
@@ -344,9 +340,10 @@ export class SampledPiano extends LegacySynth {
         l += v.lastL;
         r += v.lastR;
       }
-      // Uniform output boost; only overloads reach this fixed safety ceiling.
-      left[i] = volume ? l * OUTPUT_GAIN : Math.max(-0.95, Math.min(0.95, l * OUTPUT_GAIN));
-      if (right !== left) right[i] = volume ? r * OUTPUT_GAIN : Math.max(-0.95, Math.min(0.95, r * OUTPUT_GAIN));
+      // Worklet output goes to the compressor. Standalone rendering keeps its safety ceiling.
+      const outputGain = OUTPUT_GAIN * amount;
+      left[i] = volume ? l * outputGain : Math.max(-0.95, Math.min(0.95, l * outputGain));
+      if (right !== left) right[i] = volume ? r * outputGain : Math.max(-0.95, Math.min(0.95, r * outputGain));
     }
   }
 }
