@@ -14,19 +14,19 @@ const root = path.resolve(
 );
 const require = createRequire(path.join(root, "frontend/package.json"));
 const { chromium } = require("playwright");
-const directory = await mkdtemp(path.join(tmpdir(), "makeshift-vision-live-"));
-const native = spawnSync(
-  process.env.VISION_NATIVE_ORACLE ??
-    path.join(root, "build/vision/wasm_parity_native"),
-  [directory],
-  { encoding: "utf8" },
-);
-if (native.status !== 0)
-  throw new Error(
-    native.stderr ||
-      native.error?.message ||
-      "Build the native Vision oracle first",
+const directory = process.env.VISION_FIXTURE_DIR ??
+  await mkdtemp(path.join(tmpdir(), "makeshift-vision-live-"));
+if (!process.env.VISION_FIXTURE_DIR) {
+  const native = spawnSync(
+    process.env.VISION_NATIVE_ORACLE ??
+      path.join(root, "build/vision/wasm_parity_native"),
+    [directory],
+    { encoding: "utf8" },
   );
+  if (native.status !== 0) {
+    throw new Error(native.stderr || native.error?.message || "Build the native Vision oracle first");
+  }
+}
 const manifest = JSON.parse(
   await readFile(path.join(directory, "manifest.json"), "utf8"),
 );
@@ -34,7 +34,7 @@ const empty = manifest.steps.find((s) => s.action === "frame");
 const press = manifest.steps.find((s) => s.expected?.pressedKeys?.length);
 assert(press, "Fixture contains a real detected press");
 // The native parity fixture is midway down a white key. Translate only its
-// finger and shadow pixels to the center of that key's printed tip square.
+// finger and shadow pixels into the new rectangle, above the old square.
 const reference = await readFile(path.join(directory, empty.file));
 const offTarget = await readFile(path.join(directory, press.file));
 const target = Buffer.from(reference);
@@ -42,7 +42,7 @@ for (let i = 0; i < offTarget.length; i += 4) {
   if (offTarget.readUInt32LE(i) === reference.readUInt32LE(i)) continue;
   const pixel = i / 4;
   const x = pixel % press.width - 13;
-  const y = Math.floor(pixel / press.width) + 106;
+  const y = Math.floor(pixel / press.width) + 76;
   assert(x >= 0 && x < press.width && y >= 0 && y < press.height);
   target.writeUInt32LE(offTarget.readUInt32LE(i), (y * press.width + x) * 4);
 }
@@ -125,8 +125,15 @@ try {
         await window.showVisionFrame(emptyFile);
         const stream = canvas.captureStream(0);
         const track = stream.getVideoTracks()[0];
+        const context = canvas.getContext("2d");
+        let pixel = false;
         setInterval(() => {
-          if (track.readyState === "live") track.requestFrame();
+          if (track.readyState !== "live") return;
+          // Chromium can skip capture of an unchanged canvas even after requestFrame().
+          pixel = !pixel;
+          context.fillStyle = pixel ? "rgb(230, 230, 230)" : "rgb(229, 229, 229)";
+          context.fillRect(0, 0, 1, 1);
+          track.requestFrame();
         }, 1000 / 30);
         const settings = track.getSettings.bind(track);
         track.getSettings = () => ({
@@ -160,7 +167,7 @@ try {
   await page.getByText("Sheet geometry validated", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Next step", exact: true }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem("makeshift.calibration.v2")), null);
-  await page.screenshot({ path: "/tmp/makeshift-vision-calibration-review.png" });
+  await page.screenshot({ path: path.join(directory, "calibration-review.png") });
   await page.getByRole("button", { name: "Start Playing", exact: true }).click();
   await page.waitForURL(`${base}/`);
   const calibration = await page.evaluate(() => JSON.parse(localStorage.getItem("makeshift.calibration.v2")));
@@ -192,8 +199,12 @@ try {
   );
   const highlighted = page.locator(`polygon[data-key-midi="${note}"][data-key-active="true"]`);
   await highlighted.waitFor();
-  assert.equal(await highlighted.getAttribute("fill"), "var(--color-red)", "White press highlights red");
-  await page.screenshot({ path: "/tmp/makeshift-key-highlights.png" });
+  assert.equal(await highlighted.getAttribute("fill"), "var(--color-blue)", "White press highlights the key in blue");
+  const contact = page.locator(`circle[data-key-contact="${note}"]`);
+  assert.equal(await contact.getAttribute("fill"), "var(--color-yellow)");
+  assert.notEqual(await highlighted.getAttribute("points"),
+    await page.locator(`polygon[data-key-target="${note}"]`).getAttribute("points"));
+  await page.screenshot({ path: path.join(directory, "key-highlights.png") });
   const onsets = await page.evaluate(
     () => window.audioCommands.filter((e) => e.type === "note-on").length,
   );
@@ -216,6 +227,7 @@ try {
     window.audioCommands.some((e) => e.type === "note-off"),
   );
   await highlighted.waitFor({ state: "detached" });
+  await contact.waitFor({ state: "detached" });
   const revision = await page.evaluate(
     () => window.visionFrames.at(-1).revision,
   );
@@ -271,8 +283,10 @@ try {
     "Playing must not fetch per-note resources",
   );
   await page.goto(`${base}/cv-video-replay`);
-  const video = await visionReplayVideo(page, { emptyFile: empty.file, pressFile: targetFile,
-    width: empty.width, height: empty.height });
+  const video = process.env.VISION_REPLAY_FILE
+    ? await readFile(process.env.VISION_REPLAY_FILE)
+    : await visionReplayVideo(page, { emptyFile: empty.file, pressFile: targetFile,
+      width: empty.width, height: empty.height });
   await writeFile(path.join(directory, "replay.webm"), video);
   await page.locator("#clip").setInputFiles({ name: "vision.webm", mimeType: "video/webm", buffer: video });
   const sidecar = { schemaVersion: 2, video: "vision.webm", framesPerSecond: 12, timebase: "video-frame",
@@ -303,6 +317,15 @@ try {
   assert(replayReport.transitions.some(t => t.kind === "release"), "Encoded fixture produces a release");
   assert(replayReport.scores.press.truePositive > 0 && replayReport.scores.release.truePositive > 0,
     "Chromatic annotations match encoded fixture transitions");
+  await page.getByLabel("Contact regions").selectOption("legacy-squares");
+  await page.getByRole("button", { name: "Run replay", exact: true }).click();
+  await page.waitForFunction(() => /Replay complete|Replay failed/.test(document.querySelector('[role="status"]').textContent), null, { timeout: 60_000 });
+  assert.equal(await page.getByRole("status").textContent(), "Replay complete");
+  const squareReport = JSON.parse(await page.locator("pre").textContent());
+  await writeFile(path.join(directory, "replay-squares-report.json"), JSON.stringify(squareReport, null, 2));
+  assert.equal(squareReport.regionMode, "legacy-squares");
+  assert.equal(squareReport.scores.press.truePositive, 0);
+  assert.equal(squareReport.scores.press.falseNegative, sidecar.events.length);
   assert.deepEqual(errors, []);
   assert(!requests.some(url => /hand_landmarker|jsdelivr|opencv/.test(url)), "All CV routes avoid old assets");
   console.info(
@@ -316,7 +339,7 @@ try {
     }),
   );
 } catch (error) {
-  if (page) await page.screenshot({ path: "/tmp/makeshift-vision-browser-failure.png" });
+  if (page) await page.screenshot({ path: path.join(directory, "browser-failure.png") });
   console.error(`Fixtures: ${directory}`);
   if (page)
     console.error(

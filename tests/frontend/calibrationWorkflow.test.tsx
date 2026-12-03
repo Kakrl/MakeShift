@@ -31,7 +31,7 @@ vi.mock("../../frontend/src/cv/visionCameraPipeline", () => ({
     dispose() { fixture.disposed(); this.options.onUnavailable(); }
     setReference() {
       const camera = this.options.camera()!;
-      const send = () => this.options.onFrame({ camera, timestampMs: 0, sessionId: null, velocities: new Map(),
+      const send = () => this.options.onFrame({ camera, timestampMs: 0, sessionId: null, velocities: new Map(), contacts: new Map(),
         result: { width: 1000, height: 1000, pressedKeys: [], fingertips: [], pressRanges: [],
           referenceRevision: 1, referenceReady: fixture.markers, homographyReady: fixture.markers,
           referenceScan: fixture.markers ? { status: "captured", reason: null } :

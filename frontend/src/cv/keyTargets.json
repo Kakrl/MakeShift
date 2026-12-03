@@ -1,4 +1,5 @@
 {
-  "white": { "sizeMm": 16, "tipInsetMm": 2 },
-  "black": { "sizeMm": 10, "tipInsetMm": 2 }
+  "whiteDepthMm": 40,
+  "blackDepthMm": 28,
+  "hatchSpacingMm": 4
 }

@@ -42,7 +42,7 @@ export default function CvVideoReplayPage() {
   const [status, setStatus] = useState("Choose an MP4 and its JSON sidecar.");
   const [result, setResult] = useState<string>("");
   const [busy, setBusy] = useState(false);
-  const [regionMode, setRegionMode] = useState<"targets" | "full-keys">("targets");
+  const [regionMode, setRegionMode] = useState<"targets" | "legacy-squares" | "full-keys">("targets");
   const replayRef = useRef<VisionReplay | null>(null);
   const generation = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -68,7 +68,7 @@ export default function CvVideoReplayPage() {
       const { octaves, startingMidiNote } = videoCase.calibration.keyboard;
       const matchTargets = createTargetPressMatcher({
         octaves, startingMidi: startingMidiNote, whiteKeys: 7 * octaves + 1,
-      });
+      }, regionMode === "legacy-squares");
       active();
       url = URL.createObjectURL(videoFile);
       const metadataLoaded = waitForEvent(video, "loadeddata", controller.signal);
@@ -109,7 +109,7 @@ export default function CvVideoReplayPage() {
         if (!result.referenceReady || !result.homographyReady) throw new Error("Vision reference was lost during replay");
         const wallEndMs = performance.now();
         keys.push({ frame, mediaTimeMs, activeKeyIndexes:
-          regionMode === "targets" ? [...matchTargets(result).keys()] : result.pressedKeys });
+          regionMode === "full-keys" ? result.pressedKeys : [...matchTargets(result).keys()] });
         timings.push({ frame, mediaTimeMs, wallStartMs, wallEndMs,
           processMs: wallEndMs - wallStartMs, inferenceMs: null, result: null });
         frameStages.push({ frame, seekMs, workerMs: processMs, roundTripMs: wallEndMs - wallStartMs });
@@ -145,8 +145,11 @@ export default function CvVideoReplayPage() {
     <label>Video <input id="clip" type="file" accept="video/mp4,video/*" /></label>
     <label style={{ marginLeft: 16 }}>Sidecar <input id="sidecar" type="file" accept="application/json,.json" /></label>
     <label>Contact regions <select value={regionMode} disabled={busy}
-      onChange={(event) => setRegionMode(event.target.value === "full-keys" ? "full-keys" : "targets")}>
-      <option value="targets">Key-tip squares</option>
+      onChange={({ target: { value } }) => {
+        if (value === "targets" || value === "legacy-squares" || value === "full-keys") setRegionMode(value);
+      }}>
+      <option value="targets">Contact rectangles</option>
+      <option value="legacy-squares">Previous contact squares</option>
       <option value="full-keys">Full keys</option>
     </select></label>
     <button type="button" disabled={busy} onClick={() => void runReplay()}>

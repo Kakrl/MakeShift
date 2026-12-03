@@ -82,7 +82,7 @@ reference after navigation or reload; the saved setup does not restore it.
 
 Once **Turn on sound** becomes available, select it.
 
-Press and release the printed squares at the key tips to play notes. You should
+Press and release inside the striped rectangles to play notes. You should
 hear sound and see visual feedback for detected presses.
 
 ### 3. Record your playing

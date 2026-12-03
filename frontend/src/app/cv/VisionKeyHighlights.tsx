@@ -1,81 +1,84 @@
 "use client";
 
-import { useMemo } from "react";
-import type { VisionResult } from "../../cv/visionCameraPipeline";
+import { useId, useMemo } from "react";
+import type { VisionFrame, VisionResult } from "../../cv/visionCameraPipeline";
 import type { KeyboardLayout } from "../../cv/keyboardLayout";
-import { getBlackKeyPolygons, getKeyTargets, projectKeyRegions } from "../../cv/keyboardGeometry";
-import { projectPoint } from "../../cv/homography";
+import {
+  getBlackKeyPolygons, getKeyTargets, getWhiteKeyPolygons, projectKeyRegions,
+  projectTargetHatching,
+} from "../../cv/keyboardGeometry";
 import { blackKeyIndexToMidi, keyIndexToMidi } from "../../cv/noteMap";
 import type { Point } from "../../cv/types";
 
 const points = (polygon: readonly Point[]) =>
   polygon.map((p) => `${p.x},${p.y}`).join(" ");
+const closedPath = (polygon: readonly Point[]) => `M${points(polygon)}Z`;
 
-/** Drawing only: detection and chromatic selection remain inside Vision. */
 export default function VisionKeyHighlights({
-  result,
-  layout,
-  activePitches,
-  enabled,
+  result, layout, activePitches, contacts, enabled,
 }: {
   result: VisionResult;
   layout: KeyboardLayout;
   activePitches: ReadonlySet<number>;
+  contacts: VisionFrame["contacts"] | null;
   enabled: boolean;
 }) {
-  const geometry = result.geometry;
-  const targets = useMemo(() => geometry &&
-    projectKeyRegions(geometry.sheetToFrame, getKeyTargets(layout)), [geometry, layout]);
-  const blackKeys = useMemo(() => {
-    if (!geometry) return [];
-    return getBlackKeyPolygons(layout)
-      .map((polygon) =>
-        polygon.map((point) => projectPoint(geometry.sheetToFrame, point)),
-      )
-      .filter((polygon): polygon is Point[] =>
-        polygon.every((point) => point !== null),
-      );
-  }, [geometry, layout]);
-  if (!geometry) return null;
+  const whiteClip = useId();
+  const { white, black, targets } = useMemo(() => ({
+    white: getWhiteKeyPolygons(layout),
+    black: getBlackKeyPolygons(layout),
+    targets: getKeyTargets(layout),
+  }), [layout]);
+  // Vision returns fresh arrays each frame even when its cached transform is unchanged.
+  const transform = result.geometry?.sheetToFrame.join(",");
+  const projected = useMemo(() => {
+    if (!transform) return null;
+    const homography = transform.split(",").map(Number) as NonNullable<VisionResult["geometry"]>["sheetToFrame"];
+    const keys = projectKeyRegions(homography, { white, black });
+    const regions = projectKeyRegions(homography, targets);
+    if (!keys || !regions) return null;
+    return { keys, regions, hatches: {
+      white: targets.white.map((target) => projectTargetHatching(homography, target, layout)),
+      black: targets.black.map((target) => projectTargetHatching(homography, target, layout)),
+    } };
+  }, [transform, white, black, targets, layout]);
+  if (!result.geometry || !projected) return null;
+
+  const isActive = (midi: number | null) => enabled && midi !== null &&
+    activePitches.has(midi) && contacts?.has(midi - layout.startingMidi) === true;
   return (
     <g>
-      {geometry.whiteKeyPolygons.map((polygon, i) => {
-        const midi = keyIndexToMidi(i, layout);
-        const active = enabled && midi !== null && activePitches.has(midi);
+      <defs>
+        <clipPath id={whiteClip}>
+          <path clipRule="evenodd"
+            d={[result.geometry.keyboardOutline, ...projected.keys.black].map(closedPath).join(" ")} />
+        </clipPath>
+      </defs>
+      {(["white", "black"] as const).map((kind) => projected.keys[kind].map((polygon, index) => {
+        const midi = kind === "white" ? keyIndexToMidi(index, layout) : blackKeyIndexToMidi(index, layout);
+        const active = isActive(midi);
+        const hatchColor = active || kind === "black" ? "var(--color-white)" : "var(--color-ink)";
         return (
-          <g key={i}>
-            <polygon
-              points={points(targets?.white[i] ?? [])}
-              fill={active ? "var(--color-red)" : "none"}
-              fillOpacity="0.65"
-              stroke="var(--color-ink)"
-              strokeWidth="1"
-              data-key-midi={midi}
-              data-key-kind="white"
-              data-key-active={active}
-            />
-            <polygon
-              points={points(polygon)}
-              fill="none"
-              stroke="var(--color-accent-light)"
-              strokeWidth="1"
-            />
+          <g key={`${kind}-${index}`}>
+            <polygon points={points(polygon)}
+              fill={active ? "var(--color-blue)" : "none"}
+              fillOpacity="0.9" stroke="var(--color-accent-light)" strokeWidth="1"
+              clipPath={kind === "white" ? `url(#${whiteClip})` : undefined}
+              data-key-midi={midi} data-key-kind={kind} data-key-active={active} />
+            <polygon points={points(projected.regions[kind][index])} fill="none"
+              stroke={hatchColor} strokeWidth="1" data-key-target={midi} />
+            <path d={projected.hatches[kind][index]} fill="none"
+              stroke={hatchColor} strokeWidth="1" data-key-hatch={midi} />
           </g>
         );
-      })}
-      {blackKeys.map((polygon, i) => {
-        const midi = blackKeyIndexToMidi(i, layout);
-        const active = enabled && midi !== null && activePitches.has(midi);
-        return (
-          <g key={i}>
-            <polygon points={points(polygon)} fill="none"
-              stroke="var(--color-accent-light)" strokeWidth="1" />
-            <polygon points={points(targets?.black[i] ?? [])}
-              fill={active ? "var(--color-blue)" : "none"} fillOpacity="0.75"
-              stroke="var(--color-white)" strokeWidth="1"
-              data-key-midi={midi} data-key-kind="black" data-key-active={active} />
-          </g>
-        );
+      }))}
+      {contacts && [...contacts].map(([offset, points]) => {
+        const midi = layout.startingMidi + offset;
+        return isActive(midi) && points.map(({ point }, index) => (
+          <circle key={`${midi}-${index}`} cx={point.x} cy={point.y} r="5"
+            fill="var(--color-yellow)" stroke="var(--color-ink)" strokeWidth="2"
+            data-key-contact={midi} />
+        ));
       })}
     </g>
   );

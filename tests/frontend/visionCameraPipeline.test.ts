@@ -108,11 +108,11 @@ it("sends one transferable frame and samples the newest frame after completion w
   const { white, black } = getKeyTargets(options.layout);
   const center = ([a, , c]: { x: number; y: number }[]) =>
     ({ x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 });
-  reply({ geometry, pressedKeys: [0, 1, 12], pressRanges: [
-    { anchor: center(white[0]), outline: [] },
-    { anchor: center(black[0]), outline: [] },
-    { anchor: { x: center(white[7]).x, y: 0.5 }, outline: [] },
-  ] });
+  const points = [center(white[0]), center(black[0]), { x: center(white[7]).x, y: 0.5 }];
+  reply({ geometry, pressedKeys: [0, 1, 12],
+    pressRanges: points.map((anchor) => ({ anchor, outline: [] })),
+    fingertips: points.map((point, id) => ({ id, point, pressed: true, state: "pressed" })),
+  });
   expect(options.onFrame).toHaveBeenCalledWith(
     expect.objectContaining({
       timestampMs: 100,
@@ -145,6 +145,18 @@ it("passes the estimated onset immediately using camera frame time", () => {
     timestampMs: 112,
     velocities: new Map([[0, 0.95]]),
     result: expect.objectContaining({ pressedKeys: [0] }),
+  }));
+
+  const edge = { ...anchor, y: left.y + 0.005 };
+  const outside = { ...edge, y: left.y - 0.005 };
+  time += 0.04;
+  pipeline.tick();
+  reply({ ...ready, pressedKeys: [0], pressRanges: [{ anchor: edge, outline: [] }], fingertips: [
+    { id: 5, point: outside, pressed: true, state: "pressed" },
+  ] });
+  expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({
+    contacts: new Map(),
+    result: expect.objectContaining({ pressedKeys: [] }),
   }));
 });
 it("consumes the reference button request once on the next available frame", () => {

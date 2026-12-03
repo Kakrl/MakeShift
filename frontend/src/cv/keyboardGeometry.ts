@@ -1,6 +1,6 @@
 import type { Point } from "./types";
 import { projectPoint, type Homography } from "./homography";
-import { DEFAULT_LAYOUT, MARKER_INSET_MM, keyboardWidthMm, paperOctaves, validLayout, type KeyboardLayout } from "./keyboardLayout";
+import { DEFAULT_LAYOUT, MARKER_INSET_MM, WHITE_KEY_PITCH_MM, keyboardWidthMm, paperOctaves, validLayout, type KeyboardLayout } from "./keyboardLayout";
 import keyTargets from "./keyTargets.json";
 import { blackKeyIndexToMidi, keyIndexToMidi } from "./noteMap";
 
@@ -11,6 +11,8 @@ const KEY_TOP = 0.1;
 const KEY_BOTTOM = 0.9;
 export const MARKER_HEIGHT_MM = WHITE_KEY_LENGTH_MM / (KEY_BOTTOM - KEY_TOP);
 const BLACK_KEY_BOUNDARIES = [1, 2, 4, 5, 6] as const;
+const PRESS_MATCH_RADIUS_MM = WHITE_KEY_PITCH_MM / 4;
+const EDGE_EPSILON = 1e-10;
 
 export const PIANO_CORNERS = getPianoCorners(DEFAULT_LAYOUT);
 
@@ -90,14 +92,15 @@ export function getBlackKeyPolygons(
 }
 
 /** Canonical targets, in the same pitch order as the corresponding outlines. */
-export function getKeyTargets(layout: KeyboardLayout = DEFAULT_LAYOUT) {
+export function getKeyTargets(layout: KeyboardLayout = DEFAULT_LAYOUT, legacySquares = false) {
   const corners = getPianoCorners(layout);
   if (corners.length !== 4) return { white: [], black: [] };
 
-  function target(center: number, keyLength: number, { sizeMm, tipInsetMm }: typeof keyTargets.white) {
-    const halfWidth = sizeMm / (2 * keyboardWidthMm(layout.octaves));
+  function target(center: number, keyLength: number, widthMm: number, depthMm: number) {
+    const halfWidth = widthMm / (2 * keyboardWidthMm(layout.octaves));
+    const tipInsetMm = legacySquares ? 2 : 0;
     const bottom = (keyLength - tipInsetMm) / WHITE_KEY_LENGTH_MM;
-    const top = bottom - sizeMm / WHITE_KEY_LENGTH_MM;
+    const top = bottom - depthMm / WHITE_KEY_LENGTH_MM;
     return [
       pointOnPiano(center - halfWidth, top, corners),
       pointOnPiano(center + halfWidth, top, corners),
@@ -108,14 +111,37 @@ export function getKeyTargets(layout: KeyboardLayout = DEFAULT_LAYOUT) {
 
   return {
     white: Array.from({ length: layout.whiteKeys }, (_, index) =>
-      target((index + 0.5) / layout.whiteKeys, WHITE_KEY_LENGTH_MM, keyTargets.white),
+      target((index + 0.5) / layout.whiteKeys, WHITE_KEY_LENGTH_MM,
+        legacySquares ? 16 : WHITE_KEY_PITCH_MM, legacySquares ? 16 : keyTargets.whiteDepthMm),
     ),
     black: Array.from({ length: layout.octaves }, (_, octave) =>
       BLACK_KEY_BOUNDARIES.map((boundary) =>
-        target((octave * 7 + boundary) / layout.whiteKeys, BLACK_KEY_LENGTH_MM, keyTargets.black),
+        target((octave * 7 + boundary) / layout.whiteKeys, BLACK_KEY_LENGTH_MM,
+          legacySquares ? 10 : BLACK_KEY_WIDTH_MM, legacySquares ? 10 : keyTargets.blackDepthMm),
       ),
     ).flat(),
   };
+}
+
+/** Physical diagonal strokes, projected separately so they follow perspective. */
+export function projectTargetHatching(
+  homography: Homography, target: Point[], layout: KeyboardLayout,
+): string {
+  const [left, , right] = target;
+  const span = keyboardWidthMm(paperOctaves(layout)) - 2 * MARKER_INSET_MM;
+  const width = (right.x - left.x) * span;
+  const depth = (right.y - left.y) * MARKER_HEIGHT_MM;
+  const vertex = (x: number, y: number) => projectPoint(homography, {
+    x: left.x + x / span, y: left.y + y / MARKER_HEIGHT_MM,
+  });
+  const lines: string[] = [];
+  const spacing = keyTargets.hatchSpacingMm;
+  for (let offset = spacing; offset < width + depth - EDGE_EPSILON; offset += spacing) {
+    const a = vertex(Math.max(0, offset - depth), Math.min(depth, offset));
+    const b = vertex(Math.min(width, offset), Math.max(0, offset - width));
+    if (a && b) lines.push(`M${a.x},${a.y}L${b.x},${b.y}`);
+  }
+  return lines.join(" ");
 }
 
 export function projectKeyRegions(
@@ -134,39 +160,58 @@ export function projectKeyRegions(
     : null;
 }
 
-/** Only Vision-confirmed anchors inside their own key's printed target sound. */
-export function createTargetPressMatcher(layout: KeyboardLayout) {
-  const { white, black } = getKeyTargets(layout);
-  const targets = new Map<number, Point[]>();
-  white.forEach((target, index) => {
-    const midi = keyIndexToMidi(index, layout);
-    if (midi !== null) targets.set(midi - layout.startingMidi, target);
-  });
-  black.forEach((target, index) => {
-    const midi = blackKeyIndexToMidi(index, layout);
-    if (midi !== null) targets.set(midi - layout.startingMidi, target);
-  });
-  return ({ geometry, pressedKeys, pressRanges }: {
+export type TargetContact = { anchor: Point; point: Point };
+
+/** Keep a Vision-confirmed press only while its current tip is in the same target. */
+export function createTargetPressMatcher(layout: KeyboardLayout, legacySquares = false) {
+  const { white, black } = getKeyTargets(layout, legacySquares);
+  const targets = [
+    ...black.map((polygon, index) => ({ polygon, midi: blackKeyIndexToMidi(index, layout) })),
+    ...white.map((polygon, index) => ({ polygon, midi: keyIndexToMidi(index, layout) })),
+  ];
+  const span = keyboardWidthMm(paperOctaves(layout)) - 2 * MARKER_INSET_MM;
+  const targetAt = (sheet: Point) => targets.find(({ polygon: [left, , right] }) =>
+    sheet.x >= left.x - EDGE_EPSILON && sheet.x <= right.x + EDGE_EPSILON &&
+    sheet.y >= left.y - EDGE_EPSILON && sheet.y <= right.y + EDGE_EPSILON);
+  return ({ geometry, pressedKeys, pressRanges, fingertips }: {
     geometry: { frameToSheet: Homography } | null;
     pressedKeys: readonly number[];
     pressRanges: readonly { anchor: Point }[];
+    fingertips: readonly { point: Point; pressed: boolean }[];
   }) => {
-    const matches = new Map<number, Point[]>();
+    const matches = new Map<number, TargetContact[]>();
     if (!geometry || !pressedKeys.length) return matches;
-    const anchors = pressRanges.map(({ anchor }) => ({
-      anchor, sheet: projectPoint(geometry.frameToSheet, anchor),
-    }));
-    for (const key of pressedKeys) {
-      const target = targets.get(key);
-      if (!target) continue;
-      const [topLeft, , bottomRight] = target;
-      for (const { anchor, sheet } of anchors) {
-        if (!sheet || !(sheet.x >= topLeft.x && sheet.x <= bottomRight.x &&
-            sheet.y >= topLeft.y && sheet.y <= bottomRight.y)) continue;
-        const existing = matches.get(key);
-        if (existing) existing.push(anchor);
-        else matches.set(key, [anchor]);
+    const anchors = pressRanges.flatMap(({ anchor }) => {
+      const sheet = projectPoint(geometry.frameToSheet, anchor);
+      return sheet ? [{ anchor, sheet, target: targetAt(sheet) }] : [];
+    });
+    const contacts = new Map<number, TargetContact[]>();
+    for (const { point, pressed } of fingertips) {
+      if (!pressed) continue;
+      const sheet = projectPoint(geometry.frameToSheet, point);
+      const target = sheet && targetAt(sheet);
+      if (!sheet || !target || target.midi === null) continue;
+      const key = target.midi - layout.startingMidi;
+      if (!pressedKeys.includes(key)) continue;
+      let closest: Point | undefined;
+      let distance = PRESS_MATCH_RADIUS_MM + EDGE_EPSILON;
+      for (const candidate of anchors) {
+        if (candidate.target !== target) continue;
+        const gap = Math.hypot((sheet.x - candidate.sheet.x) * span,
+          (sheet.y - candidate.sheet.y) * MARKER_HEIGHT_MM);
+        if (gap < distance) {
+          closest = candidate.anchor;
+          distance = gap;
+        }
       }
+      if (!closest) continue;
+      const existing = contacts.get(key);
+      if (existing) existing.push({ anchor: closest, point });
+      else contacts.set(key, [{ anchor: closest, point }]);
+    }
+    for (const key of pressedKeys) {
+      const contact = contacts.get(key);
+      if (contact) matches.set(key, contact);
     }
     return matches;
   };

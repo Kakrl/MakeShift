@@ -11,6 +11,7 @@ import {
 } from "../cv/calibration";
 import {
   VisionCameraPipeline,
+  type VisionFrame,
   type VisionResult,
 } from "../cv/visionCameraPipeline";
 import type { Homography } from "../cv/homography";
@@ -39,6 +40,7 @@ export default function CVOverlayCoordinator({
   const pipelineRef = useRef<VisionCameraPipeline | null>(null);
   const homographyRef = useRef<Homography | null>(null);
   const [result, setResult] = useState<VisionResult | null>(null);
+  const [contacts, setContacts] = useState<VisionFrame["contacts"] | null>(null);
   const [message, setMessage] = useState("Loading Vision…");
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -67,6 +69,7 @@ export default function CVOverlayCoordinator({
       session.observeCalibration(loadCalibration(), camera(), null);
       if (!disposed) {
         setResult(null);
+        setContacts(null);
         setScan(null);
         setScanBlocked(false);
         setObservedCamera(null);
@@ -91,6 +94,7 @@ export default function CVOverlayCoordinator({
         timestampMs,
         sessionId,
         velocities,
+        contacts,
       }) => {
         if (disposed) return;
         if (revision !== null && next.referenceRevision !== revision)
@@ -109,6 +113,8 @@ export default function CVOverlayCoordinator({
         homographyRef.current = next.geometry?.sheetToFrame ?? null;
         // Musical delivery above never waits for this drawing snapshot.
         setResult(next);
+        setContacts(valid && next.referenceReady && next.homographyReady &&
+          sessionId === session.sessionId ? contacts : null);
         setObservedCamera(observedCamera);
         setSaved(calibration);
         if (next.referenceScan.status === "captured") {
@@ -173,8 +179,6 @@ export default function CVOverlayCoordinator({
 
   const tracking = showControls && ready && !failed && result?.referenceReady === true;
   const compact = tracking && !scanBlocked;
-  const points = (polygon: readonly { x: number; y: number }[]) =>
-    polygon.map((p) => `${p.x},${p.y}`).join(" ");
   return (
     <>
       {result && (
@@ -188,30 +192,17 @@ export default function CVOverlayCoordinator({
             result={result}
             layout={layout}
             activePitches={activePitches}
+            contacts={contacts}
             enabled={enabled}
           />
-          {result.pressRanges.map((range, i) => (
-            <polygon
-              key={`press-${i}`}
-              points={points(range.outline)}
-              fill="var(--color-accent-light)"
-              fillOpacity="0.3"
-              stroke="var(--color-accent-light)"
-              strokeWidth="2"
-            />
-          ))}
           {(DEBUG_FLAGS.visualDebug || devMode) &&
-            result.fingertips.map((tip) => (
+            result.fingertips.filter((tip) => !tip.pressed).map((tip) => (
               <circle
                 key={tip.id}
                 cx={tip.point.x}
                 cy={tip.point.y}
                 r="5"
-                fill={
-                  tip.pressed
-                    ? "var(--color-accent-light)"
-                    : "var(--color-white)"
-                }
+                fill="var(--color-white)"
               />
             ))}
         </svg>

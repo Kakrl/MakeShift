@@ -30,7 +30,7 @@ export default function Tutorial() {
     {
       step: "4",
       title: "Play!",
-      body: "Press Enable audio, then tap the squares at the tips of the paper keys.",
+      body: "Select Turn on sound, then tap the striped rectangles on the paper keys.",
     },
     {
       step: "5",
