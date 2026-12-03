@@ -31,8 +31,8 @@ give approximate white/black widths of 23.5/14 mm. Key length and black-key
 positioning vary between instruments; this sheet uses centered black keys.
 
 Tap inside the diagonal hatching at the player-facing ends of the keys.
-White contact rectangles are **23.5 × 40 mm** and black contact rectangles
-are **13.7 × 28 mm**. Each spans the key width and starts at the tip.
+White contact rectangles are **23.5 × 32 mm** and black contact rectangles
+are **13.7 × 22.4 mm**. Each spans the key width and starts at the tip.
 The PDF generator and browser use the depths and **4 mm** hatch spacing from
 [`keyTargets.json`](../frontend/src/cv/keyTargets.json). The camera overlay
 projects the same borders and strokes with the key outlines' marker transform.

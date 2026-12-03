@@ -1,5 +1,5 @@
 {
-  "whiteDepthMm": 40,
-  "blackDepthMm": 28,
+  "whiteDepthMm": 32,
+  "blackDepthMm": 22.4,
   "hatchSpacingMm": 4
 }

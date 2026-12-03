@@ -3480,6 +3480,10 @@ Local execution on 2026-12-01, PR head 40a0061 plus both review fixes:
   database round trips remain unverified for these unpushed changes.
 ## Rectangular contact target verification (issue #322)
 
+The final target depths are 32 mm for white keys and 22.4 mm for black keys,
+20% shorter than the initial rectangles. PDF and Vision geometry checks use
+these dimensions.
+
 2026-12-02, Windows, production build based on `c444c7a`. Lint, TypeScript,
 963 Vitest cases, all 42 contrast pairs, the production build and 33 Python
 tests passed. Ruff and mypy passed. Poppler renders of both vector PDFs were

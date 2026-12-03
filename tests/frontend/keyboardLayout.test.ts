@@ -60,9 +60,9 @@ describe("actual-size octave layouts", () => {
     };
     expect(regions.white).toHaveLength(layout.whiteKeys);
     expect(regions.black).toHaveLength(octaves * 5);
-    regions.white.forEach((key, i) => verify(key, (i + 0.5) * 23.5, 150, 23.5, 40, i));
+    regions.white.forEach((key, i) => verify(key, (i + 0.5) * 23.5, 150, 23.5, 32, i));
     regions.black.forEach((key, i) => verify(key,
-      (Math.floor(i / 5) * 7 + [1, 2, 4, 5, 6][i % 5]) * 23.5, 90, 13.7, 28, layout.whiteKeys + i));
+      (Math.floor(i / 5) * 7 + [1, 2, 4, 5, 6][i % 5]) * 23.5, 90, 13.7, 22.4, layout.whiteKeys + i));
     const betweenCAndD = projectPoint(homography, sheetPoint(23.5, 130))!;
     expect(hit(betweenCAndD, 0, 2)).toEqual([0]);
     const blackTip = projectPoint(homography, sheetPoint(23.5, 89))!;

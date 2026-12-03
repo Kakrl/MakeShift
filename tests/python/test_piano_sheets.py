@@ -114,7 +114,7 @@ def assert_target(image, center, key_length, width, depth, *, black=False):
     left = round((center - width / 2) * 10)
     right = round((center + width / 2) * 10)
     bottom = round((sheets.KEY_TOP + key_length) * 10)
-    top = bottom - depth * 10
+    top = round((sheets.KEY_TOP + key_length - depth) * 10)
     patch = np.array(image.crop((left - 2, top - 2, right + 3, bottom + 3)))
     if black:
         patch = 255 - patch
@@ -133,10 +133,10 @@ def test_key_tip_targets_match_physical_sheet_geometry(rendered, extension):
     image = rendered[extension]
     offset = 0 if extension else sheets.KEY_LEFT
     for index in range(8):
-        assert_target(image, offset + (index + 0.5) * 23.5, 150, 23.5, 40)
+        assert_target(image, offset + (index + 0.5) * 23.5, 150, 23.5, 32)
     for boundary in (1, 2, 4, 5, 6):
         assert_target(
-            image, offset + boundary * 23.5, 90, 13.7, 28, black=True
+            image, offset + boundary * 23.5, 90, 13.7, 22.4, black=True
         )
 
 
@@ -158,7 +158,7 @@ def test_trimmed_assemblies_cover_interior_markers(rendered, octaves):
     assert span == pytest.approx(expected, abs=1)
     for number in range(1, octaves):
         # The extension's first C covers the preceding sheet's last C.
-        assert_target(assembly, 4 + (number * 7 + 0.5) * 23.5, 150, 23.5, 40)
+        assert_target(assembly, 4 + (number * 7 + 0.5) * 23.5, 150, 23.5, 32)
         # The old right marker AND its quiet zone lie under blank paper.
         x = sheets.MARKER_RIGHT - sheets.KEY_LEFT + 4 + (number - 1) * 164.5
         for y in (sheets.MARKER_TOP, sheets.MARKER_BOTTOM):
