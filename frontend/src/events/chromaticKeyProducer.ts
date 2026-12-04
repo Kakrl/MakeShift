@@ -6,15 +6,15 @@ const FALLBACK_VELOCITY = 0.45;
 export function createChromaticKeyProducer(session: LiveSession) {
   let owner: string | null = null;
   let press = 0;
-  const active = new Map<number, number>();
+  const active = new Map<number, { pressId: number; pitch: number }>();
   return (
     keys: readonly number[],
     timestampMs: number,
     capturedSessionId: string | null,
     velocities?: ReadonlyMap<number, number>,
   ) => {
-    const id = session.sessionId;
-    if (!id || capturedSessionId !== id) return;
+    const id = capturedSessionId;
+    if (!id || !session.acceptsFrame(id, timestampMs)) return;
     if (owner !== id) {
       owner = id;
       active.clear();
@@ -33,9 +33,9 @@ export function createChromaticKeyProducer(session: LiveSession) {
     }
     const current = new Set(keys);
     const start = session.layout.startingMidi;
-    for (const [key, pressId] of active) {
+    for (const [key, { pressId, pitch }] of active) {
       if (current.has(key)) continue;
-      const result = session.noteOff(id, pressId, start + key, timestampMs);
+      const result = session.noteOff(id, pressId, pitch, timestampMs);
       if (result !== "accepted" && result !== "suppressed") return;
       active.delete(key);
     }
@@ -45,15 +45,16 @@ export function createChromaticKeyProducer(session: LiveSession) {
       const velocity = measured !== undefined && measured > 0 && measured <= 1
         ? measured : FALLBACK_VELOCITY;
       const pressId = ++press;
+      const pitch = start + key;
       const result = session.noteOn(
         id,
         pressId,
-        start + key,
+        pitch,
         velocity,
         timestampMs,
       );
       if (result !== "accepted" && result !== "suppressed") return;
-      active.set(key, pressId);
+      active.set(key, { pressId, pitch });
     }
   };
 }

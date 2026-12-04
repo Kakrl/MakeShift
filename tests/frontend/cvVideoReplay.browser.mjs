@@ -29,7 +29,8 @@ try {
   await page.locator("#clip").setInputFiles(videoPath);
   await page.locator("#sidecar").setInputFiles(sidecarPath);
   const regionMode = process.env.CV_REGION_MODE ?? "targets";
-  assert(["targets", "full-keys"].includes(regionMode), "Set CV_REGION_MODE to targets or full-keys");
+  assert(["targets", "legacy-squares", "full-keys"].includes(regionMode),
+    "Set CV_REGION_MODE to targets, legacy-squares, or full-keys");
   await page.getByLabel("Contact regions").selectOption(regionMode);
   await page.getByRole("button", { name: "Run replay" }).click();
   const status = page.getByRole("status");

@@ -7,8 +7,9 @@ calibration are no longer part of the frontend.
 
 ## Guided flow
 
-1. Select 1–3 playable octaves, the starting C, and assembled paper coverage.
-   Named profiles can save, load, rename and delete these settings. Profile
+1. Select 1–3 playable octaves and assembled paper coverage. Home's **Lowest C**
+   control sets the starting pitch. Named profiles keep their stored pitch and
+   physical settings. Profile
    corners are reference information and never bypass a new capture.
 2. Check lighting against the existing mean-luminance guidance. This is image
    brightness, not a lux measurement or a guarantee of detector accuracy.
@@ -36,7 +37,8 @@ under `makeshift.calibration.v2`:
 - Sheet revision `aruco-0-3-white-keys-v1` and marker centers ordered 0/1/2/3
   (top-left, top-right, bottom-right, bottom-left).
 - Camera device ID, decoded frame dimensions and facing mode.
-- Keyboard layout, starting MIDI note and paper configuration.
+- Keyboard layout and paper configuration, including the starting MIDI note
+  at save time for compatibility with existing records.
 - Detector revision `vision-reference-v1`.
 
 The record contains no hand landmarks, depth models or reference-image bytes.
@@ -47,12 +49,12 @@ fields are retained. Storage and parse failures return an unavailable result.
 A reference image and press anchors belong to one Vision instance. Leaving
 calibration destroys that worker. **Home must capture its own reference:** clear
 the keyboard, select **Scan keyboard**, then **Turn on sound**. Reload, camera
-loss/change, reset and layout changes also require a new live reference.
+loss/change, reset and geometry changes also require a new live reference.
 Persisted setup alone never makes tracking or audio ready.
 
 ## Compatibility and recovery
 
-Home compares the saved camera/layout and marker geometry against the accepted
+Home compares the saved camera, physical layout and marker geometry against the accepted
 Vision geometry. The existing 1% frame-diagonal corner tolerance remains a
 provisional jitter allowance, not a physical accuracy claim. Vision retains
 its old reference/geometry on a blocked periodic refresh; returned geometry is
@@ -67,13 +69,14 @@ separate user action. MIDI and feedback consume the accepted events after audio.
 
 Returning to an earlier calibration step drops the captured setup. Camera and
 layout are revalidated before saving; backgrounding clears the pending result.
-Keyboard-setting notifications discard pending captures and restart setup.
+Physical layout changes discard pending captures and restart setup. Pitch
+changes preserve captures, saved calibration and the live reference.
 Storage failure keeps the review screen open with retry and restart actions.
 
 ## Older browser data
 
 Version 1 landmark records and `depthCalibrationLines` cannot seed Vision and
-are not migrated into a ready state. Users calibrate again. Layout changes
+are not migrated into a ready state. Users calibrate again. Geometry changes
 remove both old keys and the current setup record; no global storage clear is
 performed. Named profiles and recordings retain their existing formats.
 

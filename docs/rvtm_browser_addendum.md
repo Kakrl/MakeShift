@@ -38,6 +38,19 @@ Implementation PRs must extend appropriate rows and add newly numbered tests
 where coverage is missing, including session resets, worklet voices, event clocks
 and worker overload. Do not claim those tests already exist.
 
+## #306 completion scope
+
+Issue #306 uses representative acoustic note delivery and MIDI export,
+live volume, pedal recording, preview playback, initial count-in and
+tab-return recovery along with the mapped browser checks. Physical latency
+and dynamics campaigns, manual playback pause/seek, physical count-in pedal
+gating and the full physical layout and meter matrix are outside this
+assignment. It also uses the recorded microphone output, existing listening
+evidence and software diagnostics in place of separate calibrated loopback,
+device listening and real-time worklet deadline/dropout measurements.
+Requirements and coverage outside #306 retain their existing test IDs. See the
+[completion record](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope).
+
 ## Measurement rules
 
 ### Piano timbre extension (#175)
@@ -96,6 +109,11 @@ automated integration and physical verification remain pending (see
 emitted notes are MIDI 0–127. The selected range and declared paper coverage
 are distinct;
 override preserves physical key pitch and extends beyond the paper.
+
+#288 places **Lowest C** on Home. Pitch changes preserve calibration and the live
+Vision reference. Audio, feedback and new recordings follow the selected range.
+Count-in and recordings lock the control, and saved takes retain their pitches.
+Verification is mapped to 1.2.2, 1.2.4, 1.3.1 and 4.1.2.
 
 Inventory 1.2.1 and 1.3.1 now cover every supported white-key/start combination
 through production DSP offline rendering, audio dispatch, recorder and feedback.
@@ -225,7 +243,8 @@ one official HTTPS address, a named owner runs periodic lookalike checks, and a
 documented procedure covers evidence, provider/registrar reports and official
 warnings. HTTPS (5.2) protects the connection but does not prove site identity,
 and checks cannot prevent a separate-domain impersonator. Mapped tests SEC-01
-and SEC-02; hosting confirmation of the address is pending. See
+and SEC-02. Carl Xu confirmed the address and accepted monitoring ownership.
+Backup acceptance is pending. See
 [the procedure](deployment.md#official-address-and-impersonation-response-199).
 
 ## Piano output volume (#228)
@@ -293,10 +312,11 @@ reviewed/migrated. Coverage maps to existing 1.1.2, 1.1.4, 1.1.6, 6.2.1,
 6.2.2, CV-VIDEO-01 and VISION-REPLAY-01 rows. Historical legacy tests are retired
 in the inventory; physical accuracy and latency verification remain pending.
 
-## Key-tip contact targets (#278)
+## Key contact targets (#278, #322)
 
 | Requirements | Acceptance | Verification |
 | :--- | :--- | :--- |
-| 1.2 | Actual-size white and black key-tip squares match the calibrated overlay for one, two and three octaves, including seam Cs. | TIP-01, SHEET-01, TIP-03 |
-| 2.1, 2.3 | Each onset requires own-target containment and contact evidence. Vision retains confirmed anchors across nearby movement and releases when the match ends. Simultaneous contacts can play chords. | TIP-01, 2.1.7, TIP-03 |
-| 2.5 | Compare false triggers, misses, wrong notes and observed onset differences with full-key regions under matched conditions. | TIP-02, TIP-03 |
+| 1.2 | Full-width hatched white and black rectangles match the calibrated overlay for one, two and three octaves, including seam Cs. | TIP-01, SHEET-01, TIP-03 |
+| 2.1, 2.3 | An onset requires Vision contact and a matched fingertip and anchor in the same rectangle. Moving off releases the note. Simultaneous contacts can play chords. | TIP-01, VISION-TRANSPORT-01, TIP-03 |
+| 2.5 | Compare false triggers, misses, wrong notes and observed onset differences across rectangle, previous square and optional full-key regions under matched conditions. | TIP-02, TIP-03 |
+| 3.2 | Live feedback highlights the full visible key and draws its accepted fingertip in a contrasting color. Both clear on release or lost tracking. | TIP-01, VISION-BROWSER-01, TIP-03 |

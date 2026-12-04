@@ -103,7 +103,7 @@ it("orders background, calibration/camera/layout, tracking and audio reasons", a
     gate.observeCalibration(saved, { ...saved.camera, [field]: value }, saved.corners);
     expect(gate.status).toMatchObject({ reason, action: "calibrate", canStart: false });
   }
-  gate.setLayout({ ...CURRENT_LAYOUT, startingMidi: 60 });
+  gate.setLayout({ ...CURRENT_LAYOUT, octaves: 2, whiteKeys: 15 });
   gate.observeCalibration(saved, saved.camera, saved.corners);
   expect(gate.status.reason).toBe("layout-changed");
   gate.setHidden(true);
@@ -212,7 +212,6 @@ it("rejects camera mismatch and requires successful tracking", async () => {
 
 it.each([
   { octaves: 2, startingMidi: 48, whiteKeys: 15 },
-  { octaves: 1, startingMidi: 60, whiteKeys: 8 },
   { octaves: 1, startingMidi: 48, whiteKeys: 8, paperOctaves: 2 },
 ])("releases held notes and rejects stale configuration on change to %j", async (layout) => {
   const id = await play();
@@ -234,6 +233,27 @@ it.each([
   const producer = createChromaticKeyProducer(gate);
   producer([layout.octaves * 12], now, next);
   expect(audio.noteOn).toHaveBeenLastCalledWith(layout.startingMidi + layout.octaves * 12, 0.45);
+});
+
+it("retunes live without losing calibration, rejects old frames and waits for held keys to release", async () => {
+  const id = await play();
+  const producer = createChromaticKeyProducer(gate);
+  producer([0], now, id);
+  const oldFrame = now++;
+  gate.setLayout({ ...CURRENT_LAYOUT, startingMidi: 60 });
+  expect(audio.pauseInput).toHaveBeenCalledTimes(1);
+  expect(audio.releaseAll).not.toHaveBeenCalled();
+  expect(gate.sessionId).toBe(id);
+  expect(gate.status).toMatchObject({ state: "playing", canStart: true });
+  observe();
+  producer([], oldFrame, id);
+  producer([0], now, id);
+  expect(audio.noteOn).toHaveBeenCalledTimes(1);
+  producer([], ++now, id);
+  expect(audio.noteOff).not.toHaveBeenCalled();
+  producer([0, 1], ++now, id);
+  expect(audio.noteOn.mock.calls).toEqual([[48, 0.45], [60, 0.45], [61, 0.45]]);
+  expect(audio.initialize).toHaveBeenCalledTimes(1);
 });
 
 it("cancels pending audio startup when the layout changes", async () => {
