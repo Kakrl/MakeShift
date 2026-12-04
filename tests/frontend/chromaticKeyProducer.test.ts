@@ -4,6 +4,10 @@ import { createChromaticKeyProducer } from "../../frontend/src/events/chromaticK
 import { connectPianoConsumers } from "../../frontend/src/events/pianoConsumers";
 import { createRecorder } from "../../frontend/src/app/midi/midiUtils";
 import type { BrowserAudio } from "../../frontend/src/app/audio/audioEngine";
+import { STRONG_STRIKE_VELOCITY } from "../../frontend/public/audio/strike-velocity.js";
+import { VisionFingerSpeed } from "../../frontend/src/cv/visionFingerSpeed";
+import { MARKER_HEIGHT_MM } from "../../frontend/src/cv/keyboardGeometry";
+import type { Homography } from "../../frontend/src/cv/homography";
 let now: number;
 let session: LiveSession;
 let producer: ReturnType<typeof createChromaticKeyProducer>;
@@ -122,6 +126,24 @@ it("preserves count-in suppression until release and a fresh press", () => {
   producer([], now, id);
   producer([0], now, id);
   expect(audio.noteOn).toHaveBeenCalledTimes(1);
+});
+it("forwards a strong Vision A4 onset at the Audio check velocity", async () => {
+  session.stop();
+  const layout = { octaves: 1, whiteKeys: 8, startingMidi: 60 } as const;
+  session.setLayout(layout);
+  observe();
+  await session.prepare();
+  const id = session.play()!;
+  const tracker = new VisionFingerSpeed(layout);
+  const identity: Homography = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const approach = { point: { x: 0.7, y: 136 / MARKER_HEIGHT_MM }, pressed: false };
+  const contact = { point: { x: 0.7, y: 145 / MARKER_HEIGHT_MM }, pressed: true };
+  tracker.observe(now, 1, id, identity, [approach], new Map());
+  now += 40;
+  const velocities = tracker.observe(now, 1, id, identity, [contact],
+    new Map([[9, [contact.point]]]));
+  producer([9], now, id, velocities);
+  expect(audio.noteOn).toHaveBeenLastCalledWith(69, STRONG_STRIKE_VELOCITY);
 });
 it.each([2, 3])(
   "uses the configured starting pitch and final C for %i octaves",

@@ -30,7 +30,7 @@ export default function Tutorial() {
     {
       step: "4",
       title: "Play!",
-      body: "Choose Lowest C on Home to set the pitch of the leftmost key. Select Turn on sound, then tap the squares at the tips of the paper keys.",
+      body: "Choose Lowest C on Home to set the pitch of the leftmost key. Select Turn on sound, then tap the striped rectangles on the paper keys.",
     },
     {
       step: "5",

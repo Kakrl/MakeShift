@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LAYOUT, keyboardWidthMm, MARKER_INSET_MM, paperFits, startingNotes, usableLayout, validLayout } from "../../frontend/src/cv/keyboardLayout";
-import { createTargetPressMatcher, getKeyTargets, getPianoCorners, getWhiteKeyPolygons, projectKeyRegions } from "../../frontend/src/cv/keyboardGeometry";
-import { computeHomography, invertHomography, projectPoint } from "../../frontend/src/cv/homography";
+import { createTargetPressMatcher, getKeyTargets, getPianoCorners, getWhiteKeyPolygons, projectKeyRegions, projectTargetHatching } from "../../frontend/src/cv/keyboardGeometry";
+import { computeHomography, invertHomography, projectPoint, type Homography } from "../../frontend/src/cv/homography";
 import { PAGE_CORNERS } from "../../frontend/src/cv/calibration";
 import type { Point } from "../../frontend/src/cv/types";
 import { blackKeyIndexToMidi, keyIndexToMidi, pianoKeyIndexToMidi } from "../../frontend/src/cv/noteMap";
@@ -22,14 +22,15 @@ describe("actual-size octave layouts", () => {
     const projected = projectKeyRegions(homography, regions)!;
     const geometry = { frameToSheet: invertHomography(homography)! };
     const match = createTargetPressMatcher(layout);
-    const hit = (point: Point, key: number) => [...match({
-      geometry, pressedKeys: [key], pressRanges: [{ anchor: point }],
+    const hit = (point: Point, ...keys: number[]) => [...match({
+      geometry, pressedKeys: keys, pressRanges: [{ anchor: point }],
+      fingertips: [{ point, pressed: true }],
     }).keys()];
-    const verify = (polygon: Point[], center: number, length: number, size: number, index: number) => {
-      const left = center - size / 2;
-      const right = center + size / 2;
-      const bottom = length - 2;
-      const top = bottom - size;
+    const verify = (polygon: Point[], center: number, length: number, width: number, depth: number, index: number) => {
+      const left = center - width / 2;
+      const right = center + width / 2;
+      const bottom = length;
+      const top = bottom - depth;
       const expectedCorners = [
         sheetPoint(left, top), sheetPoint(right, top),
         sheetPoint(right, bottom), sheetPoint(left, bottom),
@@ -44,16 +45,68 @@ describe("actual-size octave layouts", () => {
         expect(actual[i].y).toBeCloseTo(expected.y, 8);
       });
       const offset = pianoKeyIndexToMidi(index, layout)! - layout.startingMidi;
-      const inside = projectPoint(homography, sheetPoint(center, bottom - size / 2))!;
-      expect(hit(inside, offset)).toEqual([offset]);
-      expect(hit(inside, offset === 0 ? 1 : 0)).toEqual([]);
+      for (const [x, y] of [[center, bottom - depth / 2], [left + 0.1, top + 1], [right - 0.1, top + 1]]) {
+        const inside = projectPoint(homography, sheetPoint(x, y))!;
+        expect(hit(inside, offset)).toEqual([offset]);
+        expect(hit(inside, offset === 0 ? 1 : 0)).toEqual([]);
+      }
       expect(hit(projectPoint(homography, sheetPoint(center, top - 1))!, offset)).toEqual([]);
+      const hatchStart = projectPoint(homography, sheetPoint(left, top + 4))!;
+      const hatchEnd = projectPoint(homography, sheetPoint(left + 4, top))!;
+      const hatch = projectTargetHatching(homography, polygon, layout);
+      const coordinates = hatch.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+      [hatchStart.x, hatchStart.y, hatchEnd.x, hatchEnd.y].forEach((value, i) =>
+        expect(coordinates[i]).toBeCloseTo(value, 8));
     };
     expect(regions.white).toHaveLength(layout.whiteKeys);
     expect(regions.black).toHaveLength(octaves * 5);
-    regions.white.forEach((key, i) => verify(key, (i + 0.5) * 23.5, 150, 16, i));
+    regions.white.forEach((key, i) => verify(key, (i + 0.5) * 23.5, 150, 23.5, 32, i));
     regions.black.forEach((key, i) => verify(key,
-      (Math.floor(i / 5) * 7 + [1, 2, 4, 5, 6][i % 5]) * 23.5, 90, 10, layout.whiteKeys + i));
+      (Math.floor(i / 5) * 7 + [1, 2, 4, 5, 6][i % 5]) * 23.5, 90, 13.7, 22.4, layout.whiteKeys + i));
+    const betweenCAndD = projectPoint(homography, sheetPoint(23.5, 130))!;
+    expect(hit(betweenCAndD, 0, 2)).toEqual([0]);
+    const blackTip = projectPoint(homography, sheetPoint(23.5, 89))!;
+    expect(hit(blackTip, 0, 1, 2)).toEqual([1]);
+  });
+
+  it("preserves the original replay square sizes and key-tip inset", () => {
+    const layout = DEFAULT_LAYOUT;
+    const markerSpan = keyboardWidthMm(layout.octaves) - 2 * MARKER_INSET_MM;
+    const { white, black } = getKeyTargets(layout, true);
+    const assertSquare = ([topLeft, , bottomRight]: Point[], sizeMm: number, keyLengthMm: number) => {
+      expect((bottomRight.x - topLeft.x) * markerSpan).toBeCloseTo(sizeMm);
+      expect((bottomRight.y - topLeft.y) * 187.5).toBeCloseTo(sizeMm);
+      expect(keyLengthMm - (bottomRight.y - 0.1) * 187.5).toBeCloseTo(2);
+    };
+
+    white.forEach((square) => assertSquare(square, 16, 150));
+    black.forEach((square) => assertSquare(square, 10, 90));
+  });
+
+  it("expands both target shapes without turning hover, movement off the target, or another tip into a press", () => {
+    const layout = DEFAULT_LAYOUT;
+    const rectangles = createTargetPressMatcher(layout);
+    const squares = createTargetPressMatcher(layout, true);
+    const { white, black } = getKeyTargets(layout);
+    const pick = ([left, , right]: Point[]) => ({ x: (left.x + right.x) / 2, y: left.y + 0.005 });
+    const c = pick(white[0]);
+    const cSharp = pick(black[0]);
+    const frameToSheet: Homography = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const snapshot = {
+      geometry: { frameToSheet },
+      pressedKeys: [0, 1],
+      pressRanges: [{ anchor: c }, { anchor: cSharp }],
+    };
+    const fingertips = [{ point: c, pressed: true }, { point: cSharp, pressed: true }];
+    expect([...rectangles({ ...snapshot, fingertips }).keys()]).toEqual([0, 1]);
+    expect(squares({ ...snapshot, fingertips }).size).toBe(0);
+    expect(rectangles({ ...snapshot, fingertips: [
+      { point: c, pressed: false }, { point: cSharp, pressed: false },
+    ] }).size).toBe(0);
+    expect(rectangles({ ...snapshot, fingertips: [
+      { point: { ...c, y: c.y - 0.01 }, pressed: true },
+      { point: { ...cSharp, y: cSharp.y + 0.05 }, pressed: true },
+    ] }).size).toBe(0);
   });
 
   it.each([1, 2, 3])("matches %i assembled octaves to millimeters and hit regions", (octaves) => {

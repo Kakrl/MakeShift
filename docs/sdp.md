@@ -207,12 +207,11 @@ tests SEC-01 and SEC-02.
 
 ## Piano output volume (#228)
 
-VOL-1 extends 2.2/2.4: a visible, keyboard-accessible 0–200% piano volume
-preference controls live and recording playback equally, with smooth changes,
-local persistence, exact mute and a substantially louder maximum. Preserve the
-register balance and MIDI event data. Above 100%, adjust velocity-to-amplitude
-math per voice so gentle strikes stay quiet while strong strikes get more boost;
-below 100%, scale toward mute. Post-render compression supplies
+VOL-1 extends 2.2/2.4 with a visible, keyboard-accessible 0–100% piano volume
+preference for live and recording playback. #315 sets the default 50% to unity
+and 100% to twice the signal before compression. The mix gain preserves the
+strike curve, register balance and MIDI event data. Changes ramp smoothly,
+persist locally and reach exact silence at 0%. Post-render compression supplies
 headroom; maximum usability requires listening to chords and pedal-held notes.
 VOL-01–VOL-04 map software and manual verification. Physical listening and
 latency with the added compressor remain pending; see [audio contract](browser_audio.md#piano-volume-228).
@@ -247,15 +246,14 @@ simple recommendation offsets and one submission per playback attempt keep
 the implementation bounded. No automatic retries or per-attempt database rows
 are in scope. See [database behavior and limitations](supabase.md#qualifying-replays-and-recommendations-290)
 and REPLAY-01 through REPLAY-05 in the verification inventory.
-### Key-tip contact targets (#278)
+### Key contact targets (#278, #322)
 
-Requirements 1.2 and 2.1 include physical key-tip targets on the one- to
-three-octave printed layouts. The browser projects the same white and black
-squares it uses to gate new notes. Onsets require a Vision-confirmed press
-anchor inside the corresponding square. Vision retains confirmed anchors
-using its distance-based tip matching across frames. Synthetic projection,
-worker delivery and PDF tests precede real-paper alignment and paired
-accuracy and onset measurements.
+Requirements 1.2, 2.1 and 3.2 cover the full-width hatched rectangles on the
+one- to three-octave printed layouts. The browser projects the rectangles
+and uses them to filter Vision-confirmed anchors and matching fingertips.
+The visible key fills on an accepted press and the fingertip has a separate
+marker. Synthetic projection, worker delivery and PDF tests precede real-paper
+alignment and paired accuracy and onset measurements.
 
 Requirement 2.4 includes a Vision onset velocity estimated from projected
 fingertip approach speed. Audio and MIDI capture use the estimate or a

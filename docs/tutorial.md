@@ -86,7 +86,7 @@ On Home, choose **Lowest C** to set the pitch of the leftmost printed key.
 You can change it during free play without scanning again. Release and press
 held keys again after switching.
 
-Press and release the printed squares at the key tips to play notes. You should
+Press and release inside the striped rectangles to play notes. You should
 hear sound and see visual feedback for detected presses.
 
 ### 3. Record your playing

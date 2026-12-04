@@ -1,3 +1,4 @@
+import { STRONG_STRIKE_VELOCITY } from "../../public/audio/strike-velocity.js";
 import { projectPoint, type Homography } from "./homography";
 import { MARKER_HEIGHT_MM } from "./keyboardGeometry";
 import { keyboardWidthMm, MARKER_INSET_MM, paperOctaves, type KeyboardLayout } from "./keyboardLayout";
@@ -10,7 +11,6 @@ const AMBIGUITY_MM = 2;
 const SOFT_SPEED = 25;
 const STRONG_SPEED = 220;
 const SOFT_VELOCITY = 0.3;
-const STRONG_VELOCITY = 0.95;
 
 type Tip = { point: Point; pressed: boolean };
 type Sample = Tip & { sheet: Point; motion?: { speed: number; durationMs: number } };
@@ -105,7 +105,7 @@ export class VisionFingerSpeed {
         const speed = tip && approachSpeeds.get(tip);
         if (speed === undefined) continue;
         const amount = Math.max(0, Math.min(1, (speed - SOFT_SPEED) / (STRONG_SPEED - SOFT_SPEED)));
-        const velocity = SOFT_VELOCITY + amount * (STRONG_VELOCITY - SOFT_VELOCITY);
+        const velocity = SOFT_VELOCITY + amount * (STRONG_STRIKE_VELOCITY - SOFT_VELOCITY);
         velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
       }
     }

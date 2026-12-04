@@ -238,9 +238,11 @@ and SEC-02; hosting confirmation of the address is pending. See
 VOL-1 refines 2.2/2.4 with a keyboard-accessible, persisted mute-to-louder
 volume control shared by live notes and recording playback. Smooth gain and
 post-render compression preserve note data, register balance and velocity
-data while controlling peaks. Per user feedback, above-unity volume expands
-strong strikes more than gentle strikes through per-voice velocity math;
-physical MIDI velocity is unchanged. VOL-01 covers UI/storage, VOL-02 owner routing
+data while controlling peaks. #315 maps 50% to unity and 100% to twice the
+signal before peak protection and compression. Loud A4 shares the strongest
+Vision strike velocity and uses the same sampled-piano gain curve. Master
+volume scales the mix and recorded velocities retain their original values.
+VOL-01 covers UI/storage, VOL-02 owner routing
 and lifecycle, VOL-03 decoded PCM/keyboard verification, and VOL-04 speaker and
 headphone listening. No physical latency or acoustic distortion pass is implied
 by digital output. See [implementation and limits](browser_audio.md#piano-volume-228).
@@ -296,10 +298,11 @@ reviewed/migrated. Coverage maps to existing 1.1.2, 1.1.4, 1.1.6, 6.2.1,
 6.2.2, CV-VIDEO-01 and VISION-REPLAY-01 rows. Historical legacy tests are retired
 in the inventory; physical accuracy and latency verification remain pending.
 
-## Key-tip contact targets (#278)
+## Key contact targets (#278, #322)
 
 | Requirements | Acceptance | Verification |
 | :--- | :--- | :--- |
-| 1.2 | Actual-size white and black key-tip squares match the calibrated overlay for one, two and three octaves, including seam Cs. | TIP-01, SHEET-01, TIP-03 |
-| 2.1, 2.3 | Each onset requires own-target containment and contact evidence. Vision retains confirmed anchors across nearby movement and releases when the match ends. Simultaneous contacts can play chords. | TIP-01, 2.1.7, TIP-03 |
-| 2.5 | Compare false triggers, misses, wrong notes and observed onset differences with full-key regions under matched conditions. | TIP-02, TIP-03 |
+| 1.2 | Full-width hatched white and black rectangles match the calibrated overlay for one, two and three octaves, including seam Cs. | TIP-01, SHEET-01, TIP-03 |
+| 2.1, 2.3 | An onset requires Vision contact and a matched fingertip and anchor in the same rectangle. Moving off releases the note. Simultaneous contacts can play chords. | TIP-01, VISION-TRANSPORT-01, TIP-03 |
+| 2.5 | Compare false triggers, misses, wrong notes and observed onset differences across rectangle, previous square and optional full-key regions under matched conditions. | TIP-02, TIP-03 |
+| 3.2 | Live feedback highlights the full visible key and draws its accepted fingertip in a contrasting color. Both clear on release or lost tracking. | TIP-01, VISION-BROWSER-01, TIP-03 |

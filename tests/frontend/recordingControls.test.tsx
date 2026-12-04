@@ -418,11 +418,17 @@ it("accepts a black-key offset from the Vision snapshot", async () => {
   await advance(0);
   expect(host.querySelector('[data-key-midi="49"][data-key-active="true"]')?.getAttribute("fill"))
     .toBe("var(--color-blue)");
+  expect(host.querySelector('[data-key-midi="49"]')?.getAttribute("points"))
+    .not.toBe(host.querySelector('[data-key-target="49"]')?.getAttribute("points"));
+  expect(host.querySelector('[data-key-hatch="49"]')?.getAttribute("d")).toMatch(/^M.+L/);
+  expect(host.querySelector('[data-key-contact="49"]')?.getAttribute("fill"))
+    .toBe("var(--color-yellow)");
   expect(host.querySelector('[data-key-kind="white"][data-key-active="true"]')).toBeNull();
 
   await keys(); await advance(0);
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
   expect(host.querySelector('[data-key-active="true"]')).toBeNull();
+  expect(host.querySelector('[data-key-contact]')).toBeNull();
 });
 
 it("switches the output when the Vision key snapshot changes", async () => {
@@ -729,12 +735,17 @@ it("shows accepted sounding notes and clears them on interruption", async () => 
   await start(); await keys(0); await advance(0);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("C3");
   expect(host.querySelector('[data-key-midi="48"][data-key-active="true"]')?.getAttribute("fill"))
-    .toBe("var(--color-red)");
+    .toBe("var(--color-blue)");
+  expect(host.querySelector('[data-key-midi="48"]')?.getAttribute("points"))
+    .not.toBe(host.querySelector('[data-key-target="48"]')?.getAttribute("points"));
+  expect(host.querySelector('[data-key-contact="48"]')).not.toBeNull();
   await click(button("Stop recording")); await keys(0, 2); await advance(100);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("D3");
+  expect(host.querySelectorAll('[data-key-contact]')).toHaveLength(2);
   await act(async () => window.dispatchEvent(new window.Event("pagehide"))); await advance(0);
   expect(host.querySelector('[aria-label="Sounding notes"]')).toBeNull();
   expect(host.querySelector('[data-key-active="true"]')).toBeNull();
+  expect(host.querySelector('[data-key-contact]')).toBeNull();
 });
 
 it("keeps recording through an accepted empty reference refresh", async () => {

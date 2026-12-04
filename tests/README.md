@@ -735,6 +735,44 @@ CV work stalls the route transition (D28).
   matched locally for 3.1.1 (D25) and 6.2.1 (PASS); 3.1.2 was KNOWN FAIL (D26)
   with a 15 px scrollbar on `/` and `/?dev=1`.
 
+## Piano volume and strike dynamics (issue #315)
+
+2026-12-02, Windows / Node 22.20.0, production build from `c444c7a`
+plus #315. Lint, TypeScript, 963 Vitest cases, all 40 contrast checks and
+the production build passed. Chromium passed the deployment, keyboard layout,
+browser audio and VOL-03 checks against localhost with no database configured.
+
+At 48 kHz, the decoded C2, C4 and C6 samples at velocities 0.3 and 0.6
+had twice the pre-compressor RMS at 100% as at 50%. The stronger strike
+remained louder at both levels after compression. The first 1.2 s of all
+129 maximum-volume pedal chord cases stayed below full scale (peak 0.920).
+The real worklet started at unity and reached 2× at maximum. A held note
+muted to zero and sounded again after unmuting. Home and Songs shared the
+same slider value after keyboard adjustment and reload. Camera-derived
+velocity and recording tests passed in the full suite.
+
+Speaker loudness and perceived strike dynamics on a Windows laptop remain
+pending in [VOL-04](manual/2026-11-02_VOL-04.md). The gain measurements are
+digital and the compressor can reduce the boost for loud passages.
+
+### Loud A4 and Vision strikes (issue #315)
+
+2026-12-02, Windows / Chromium 151.0.7922.34, 48 kHz. The decoded A4 sample
+at the new loud setting had 2.994× the pre-compressor RMS of the previous
+Loud A4 at the same master volume. The Audio check button sent velocity
+0.95. A synthetic fast Vision contact on A4 sent the same velocity through
+the live session to the audio sink. The sampler retained soft and medium
+strike gains and increased gain monotonically through the loud end.
+
+At maximum volume, the 129 decoded pedal chord cases peaked at 0.883 after
+the overload knee and browser compressor. Browser audio, deployment, and
+keyboard layout checks passed. All 965 Vitest cases, lint, TypeScript and
+all 40 contrast checks passed. The production Vision browser runner could not
+start because its native fixture exporter requires OpenCV 4.12 development
+files. The synthetic Vision-to-audio integration test ran in Vitest.
+A physical A4 comparison at the same volume
+remains pending in [VOL-04](manual/2026-11-02_VOL-04.md).
+
 ## Piano volume (issue #228)
 
 2026-11-16 merge verification against main at `1970f43`: lint, TypeScript,
@@ -1411,6 +1449,14 @@ Lint, TypeScript, 966 Vitest tests, all 40 contrast checks and the production
 build passed. Chromium passed the keyboard-layout, deployment and audio
 checks on the local production server.
 
+### PR #324 review verification
+
+2026-12-04, Windows / Node 22.20.0, after merging main at `f9ad034`:
+lint, TypeScript, 971 Vitest tests, all 42 contrast checks and the production
+build passed. Edge passed deployment, keyboard layout, audio and synthetic
+Vision replay. The production tutorial displayed both the Lowest C
+instruction and the striped-rectangle wording.
+
 ## Octave layout and calibration verification (issues #36 and #162)
 
 Local Windows 11 Home 10.0.26200, Node 22.20.0, Vitest 4.1.11 execution on
@@ -2082,6 +2128,7 @@ defect report is filed.
 | D25 | Medium | Calibration / UI | (Req 3.2, 6.2) A moved sheet can have all four markers and a visible debug keyboard while saved calibration is incompatible, leaving Enable audio/Record disabled without a clear recovery explanation. | `frontend/src/events/liveSession.ts`, `frontend/src/app/page.tsx`, `frontend/src/app/SheetAlignment.tsx` | [#226](https://github.com/Kakrl/MakeShift/issues/226) | Addressed with #220 in [PR #238](https://github.com/Kakrl/MakeShift/pull/238); 2.1.5/REC-03 automated recovery checks passed; physical recovery, including knuckles enabled, remains pending in REC-04; review/merge pending |
 
 | D29 | Medium | Audio / UI | Vision reset on tab hide interrupts live play before background recovery remembers it was playing; returning requires Enable audio instead of automatic live-audio recovery. | `frontend/src/app/CVOverlayCoordinator.tsx` | [#237](https://github.com/Kakrl/MakeShift/issues/237) | Merge regression fixed locally; both tab-switch/page-restoration cases pass; physical verification and review/merge pending. [Verification](#vision-merge-reconciliation-2026-11-19) |
+| D32 | Medium | Audio | (VOL-1) UAT reported weak piano output from Windows laptop speakers; model and volume settings were not recorded. | `frontend/src/app/audio/volume.ts`, `frontend/public/audio/sampled-piano.js` | [#315](https://github.com/Kakrl/MakeShift/issues/315) | [Local digital verification passed](#piano-volume-and-strike-dynamics-issue-315); Windows laptop listening and review/merge pending |
 
 ## Root Cause Analysis Log
 
@@ -3500,6 +3547,52 @@ Local execution on 2026-12-01, PR head 40a0061 plus both review fixes:
   during the first review fix; this follow-up changes no colors or styles.
 - New GitHub Actions execution, browser reruns, physical audio and hosted
   database round trips remain unverified for these unpushed changes.
+## Rectangular contact target verification (issue #322)
+
+The final target depths are 32 mm for white keys and 22.4 mm for black keys,
+20% shorter than the initial rectangles. PDF and Vision geometry checks use
+these dimensions.
+
+2026-12-02, Windows, production build based on `c444c7a`. Lint, TypeScript,
+963 Vitest cases, all 42 contrast pairs, the production build and 33 Python
+tests passed. Ruff and mypy passed. Poppler renders of both vector PDFs were
+inspected. PDF tests verified regenerated bytes, diagonal hatching, physical
+target dimensions, marker quiet zones, assembled two- and three-octave seams,
+and ZIP contents.
+
+Chromium 151.0.7922.34 passed live calibration, Vision and audio worklet
+delivery, whole-key blue fill, yellow contact point, release and camera loss.
+The deployment, keyboard-layout and browser-audio checks passed. The run
+used the native fixture's synthetic pixels generated with Python OpenCV and a
+seekable VP8 encode supplied with `VISION_FIXTURE_DIR` and
+`VISION_REPLAY_FILE`. The browser-recorded WebM did not seek reliably in the
+local Chromium build.
+
+The paired replay scored the same 17 frames in both modes. The rectangle
+caught the labeled F3 press and release, with zero extra events and zero
+frames of onset error. The previous square missed both transitions and
+produced no extra events. This fixture intentionally presses above the
+smaller square. It supports the geometry regression. Real-camera labeled
+clips, printed-sheet alignment, and physical latency remain pending in
+TIP-02 and TIP-03.
+
+### PR #323 review verification
+
+2026-12-04, Windows / Node 22.20.0: lint, TypeScript, 964 Vitest tests across
+52 files, all 42 contrast pairs and the production build passed. TIP-01 now
+checks both dimensions of the original 16 mm white and 10 mm black replay
+squares, as well as the 2 mm key-tip inset.
+
+Edge 158.0.4370.45 passed deployment, keyboard layout, audio and the production
+Vision check using the existing synthetic RGBA fixture and seekable replay.
+The paired replay still detected the labeled press and release in rectangle
+mode and missed both in legacy square mode. Real-camera comparison and
+physical latency remain pending.
+
+After merging main at `8ecaab3`, lint, TypeScript, 967 Vitest tests, all 42
+contrast checks and the production build passed. Edge passed deployment,
+keyboard layout, Vision replay, audio and VOL-03 volume checks.
+
 ## Key-tip contact verification (issue #278)
 
 Before merging Vision from main, local Windows checks on 2026-11-17 covered synthetic square dimensions and
@@ -3559,5 +3652,5 @@ still require measurement.
 
 Physical printing, camera alignment,
 paired false/missed/wrong-note counts and onset timing remain pending. The
-[paired verification procedure](../docs/cv_video_tests.md#compare-key-tip-squares-with-full-keys)
+[paired verification procedure](../docs/cv_video_tests.md#compare-contact-targets)
 records the required conditions and measurement limits.
