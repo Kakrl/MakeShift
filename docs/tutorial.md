@@ -59,7 +59,7 @@ Select **Allow** whenever your browser asks for camera access.
 Calibration validates your keyboard setup and camera view.
 With the calibration screen open:
 
-1. Choose your keyboard range and lowest note. Set the number of
+1. Choose how many octaves you want to play. Set the number of
    paper octaves to match your printed keyboard: one for the starter
    sheet, plus one for each extension sheet you added. To reuse a
    setup, pick it from **Profile**, or select **Save profile** to name
@@ -81,6 +81,10 @@ in view, and select **Scan keyboard**. Home needs its own empty-keyboard
 reference after navigation or reload; the saved setup does not restore it.
 
 Once **Turn on sound** becomes available, select it.
+
+On Home, choose **Lowest C** to set the pitch of the leftmost printed key.
+You can change it during free play without scanning again. Release and press
+held keys again after switching.
 
 Press and release inside the striped rectangles to play notes. You should
 hear sound and see visual feedback for detected presses.

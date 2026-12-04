@@ -97,6 +97,11 @@ emitted notes are MIDI 0–127. The selected range and declared paper coverage
 are distinct;
 override preserves physical key pitch and extends beyond the paper.
 
+#288 places **Lowest C** on Home. Pitch changes preserve calibration and the live
+Vision reference. Audio, feedback and new recordings follow the selected range.
+Count-in and recordings lock the control, and saved takes retain their pitches.
+Verification is mapped to 1.2.2, 1.2.4, 1.3.1 and 4.1.2.
+
 Inventory 1.2.1 and 1.3.1 now cover every supported white-key/start combination
 through production DSP offline rendering, audio dispatch, recorder and feedback.
 Geometry fixtures check actual-size assembly proportions and matching hit regions.

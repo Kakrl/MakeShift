@@ -113,9 +113,11 @@ TypeScript; a backend spatial hash is not required.
 
 Issue #36 implements a shared white-key layout for 1–3 octaves with C-root
 starting pitches, actual-size starter/extension PDFs, declared paper coverage
-and explicit override. Configuration changes invalidate calibration and release
+and explicit override. Physical layout changes invalidate calibration and release
 notes synchronously. Geometry reflects assembled marker spacing and preserves
-23.5 mm key pitch; the audio producer captures the session's immutable layout.
+23.5 mm key pitch. #288 moves pitch selection to Home and retains the calibrated
+geometry. The producer latches each onset's pitch until release and rejects
+frames captured before a pitch change.
 See [sheet/layout semantics](piano_sheet.md). Black-key geometry, collision
 priority, and chromatic pitch mapping use the existing browser event path;
 automated and physical verification remain pending (see

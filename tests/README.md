@@ -1427,6 +1427,36 @@ Review follow-up on 2026-10-24, targeted Vitest run:
   assigned key 1. This remains synthetic geometry; physical camera behavior
   is pending.
 
+## Home starting note verification (issue #288)
+
+2026-12-02, Windows, production build based on `c444c7a`. The Home test
+changes Lowest C on an existing calibrated session. It checks that the saved
+bytes stay identical, audio stays ready, held notes do not retrigger, the new
+black-key pitch reaches audio and feedback, and a new take records the selected
+pitch. The selector stays locked during count-in, recording and pause.
+A preference change arriving from another tab is applied when the take ends.
+Completed recordings retain their pitches. An active Play Along round ends
+when the range changes.
+
+The Chromium keyboard-layout check verifies the selector on Home at desktop
+and 320 px, reload persistence, MIDI bounds, saved calibration preservation,
+and invalidation on a physical paper-count change. The session and calibration
+tests also check stale-frame rejection, fresh presses, preserved reference
+capture and unchanged camera and paper geometry requirements. Live camera and
+speaker behavior remain outside the software fixture evidence.
+
+Lint, TypeScript, 966 Vitest tests, all 40 contrast checks and the production
+build passed. Chromium passed the keyboard-layout, deployment and audio
+checks on the local production server.
+
+### PR #324 review verification
+
+2026-12-04, Windows / Node 22.20.0, after merging main at `f9ad034`:
+lint, TypeScript, 971 Vitest tests, all 42 contrast checks and the production
+build passed. Edge passed deployment, keyboard layout, audio and synthetic
+Vision replay. The production tutorial displayed both the Lowest C
+instruction and the striped-rectangle wording.
+
 ## Octave layout and calibration verification (issues #36 and #162)
 
 Local Windows 11 Home 10.0.26200, Node 22.20.0, Vitest 4.1.11 execution on

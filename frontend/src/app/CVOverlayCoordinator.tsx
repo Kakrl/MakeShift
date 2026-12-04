@@ -16,7 +16,7 @@ import {
 } from "../cv/visionCameraPipeline";
 import type { Homography } from "../cv/homography";
 import { midiToPitch } from "../cv/noteMap";
-import { useKeyboardLayout } from "./useKeyboardLayout";
+import { useVisionLayout } from "./useKeyboardLayout";
 import { useCamera } from "./CameraContext";
 import FallingNotesLayer from "./cv/FallingNotesLayer";
 import VisionKeyHighlights from "./cv/VisionKeyHighlights";
@@ -35,7 +35,8 @@ export default function CVOverlayCoordinator({
   activePitches: ReadonlySet<number>;
   showControls?: boolean;
 }) {
-  const layout = useKeyboardLayout();
+  const layout = session.layout;
+  const visionLayout = useVisionLayout(layout);
   const { stream, cameraReady } = useCamera();
   const pipelineRef = useRef<VisionCameraPipeline | null>(null);
   const homographyRef = useRef<Homography | null>(null);
@@ -78,7 +79,7 @@ export default function CVOverlayCoordinator({
     const pipeline = new VisionCameraPipeline({
       video: () => videoRef.current,
       camera,
-      layout,
+      layout: visionLayout,
       sessionId: () => session.sessionId,
       onUnavailable: unavailable,
       onStatus: (text, error) => {
@@ -171,7 +172,7 @@ export default function CVOverlayCoordinator({
     session,
     stream,
     cameraReady,
-    layout,
+    visionLayout,
     producer,
     devMode,
     attempt,
