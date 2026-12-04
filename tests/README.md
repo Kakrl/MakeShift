@@ -3507,6 +3507,19 @@ smaller square. It supports the geometry regression. Real-camera labeled
 clips, printed-sheet alignment, and physical latency remain pending in
 TIP-02 and TIP-03.
 
+### PR #323 review verification
+
+2026-12-04, Windows / Node 22.20.0: lint, TypeScript, 964 Vitest tests across
+52 files, all 42 contrast pairs and the production build passed. TIP-01 now
+checks both dimensions of the original 16 mm white and 10 mm black replay
+squares, as well as the 2 mm key-tip inset.
+
+Edge 158.0.4370.45 passed deployment, keyboard layout, audio and the production
+Vision check using the existing synthetic RGBA fixture and seekable replay.
+The paired replay still detected the labeled press and release in rectangle
+mode and missed both in legacy square mode. Real-camera comparison and
+physical latency remain pending.
+
 ## Key-tip contact verification (issue #278)
 
 Before merging Vision from main, local Windows checks on 2026-11-17 covered synthetic square dimensions and

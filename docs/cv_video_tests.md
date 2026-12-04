@@ -94,7 +94,9 @@ See the [measurement plan](cv_automated_testing.md) and verification inventory.
 
 Run the same version 2 sidecar and clip with `CV_REGION_MODE=targets`
 and `CV_REGION_MODE=legacy-squares` to compare the new rectangles and previous
-square geometry with the same contact filter. Use `CV_REGION_MODE=full-keys`
+square geometry with the same contact filter. The legacy mode uses 16 mm white
+squares and 10 mm black squares, both inset 2 mm from the key tip.
+Use `CV_REGION_MODE=full-keys`
 to compare Vision's unfiltered key output as well. Use separate `CV_RESULT_FILE` paths.
 The replay page offers the same options under **Contact regions**, and each
 report includes its `regionMode`. All modes use Vision contact evidence.

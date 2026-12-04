@@ -11,6 +11,8 @@ const KEY_TOP = 0.1;
 const KEY_BOTTOM = 0.9;
 export const MARKER_HEIGHT_MM = WHITE_KEY_LENGTH_MM / (KEY_BOTTOM - KEY_TOP);
 const BLACK_KEY_BOUNDARIES = [1, 2, 4, 5, 6] as const;
+// Preserve the printed target dimensions used by legacy-squares replay.
+const LEGACY_SQUARES = { whiteSizeMm: 16, blackSizeMm: 10, tipInsetMm: 2 };
 const PRESS_MATCH_RADIUS_MM = WHITE_KEY_PITCH_MM / 4;
 const EDGE_EPSILON = 1e-10;
 
@@ -96,9 +98,10 @@ export function getKeyTargets(layout: KeyboardLayout = DEFAULT_LAYOUT, legacySqu
   const corners = getPianoCorners(layout);
   if (corners.length !== 4) return { white: [], black: [] };
 
+  const tipInsetMm = legacySquares ? LEGACY_SQUARES.tipInsetMm : 0;
+
   function target(center: number, keyLength: number, widthMm: number, depthMm: number) {
     const halfWidth = widthMm / (2 * keyboardWidthMm(layout.octaves));
-    const tipInsetMm = legacySquares ? 2 : 0;
     const bottom = (keyLength - tipInsetMm) / WHITE_KEY_LENGTH_MM;
     const top = bottom - depthMm / WHITE_KEY_LENGTH_MM;
     return [
@@ -112,12 +115,14 @@ export function getKeyTargets(layout: KeyboardLayout = DEFAULT_LAYOUT, legacySqu
   return {
     white: Array.from({ length: layout.whiteKeys }, (_, index) =>
       target((index + 0.5) / layout.whiteKeys, WHITE_KEY_LENGTH_MM,
-        legacySquares ? 16 : WHITE_KEY_PITCH_MM, legacySquares ? 16 : keyTargets.whiteDepthMm),
+        legacySquares ? LEGACY_SQUARES.whiteSizeMm : WHITE_KEY_PITCH_MM,
+        legacySquares ? LEGACY_SQUARES.whiteSizeMm : keyTargets.whiteDepthMm),
     ),
     black: Array.from({ length: layout.octaves }, (_, octave) =>
       BLACK_KEY_BOUNDARIES.map((boundary) =>
         target((octave * 7 + boundary) / layout.whiteKeys, BLACK_KEY_LENGTH_MM,
-          legacySquares ? 10 : BLACK_KEY_WIDTH_MM, legacySquares ? 10 : keyTargets.blackDepthMm),
+          legacySquares ? LEGACY_SQUARES.blackSizeMm : BLACK_KEY_WIDTH_MM,
+          legacySquares ? LEGACY_SQUARES.blackSizeMm : keyTargets.blackDepthMm),
       ),
     ).flat(),
   };

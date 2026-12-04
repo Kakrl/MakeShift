@@ -69,6 +69,20 @@ describe("actual-size octave layouts", () => {
     expect(hit(blackTip, 0, 1, 2)).toEqual([1]);
   });
 
+  it("preserves the original replay square sizes and key-tip inset", () => {
+    const layout = DEFAULT_LAYOUT;
+    const markerSpan = keyboardWidthMm(layout.octaves) - 2 * MARKER_INSET_MM;
+    const { white, black } = getKeyTargets(layout, true);
+    const assertSquare = ([topLeft, , bottomRight]: Point[], sizeMm: number, keyLengthMm: number) => {
+      expect((bottomRight.x - topLeft.x) * markerSpan).toBeCloseTo(sizeMm);
+      expect((bottomRight.y - topLeft.y) * 187.5).toBeCloseTo(sizeMm);
+      expect(keyLengthMm - (bottomRight.y - 0.1) * 187.5).toBeCloseTo(2);
+    };
+
+    white.forEach((square) => assertSquare(square, 16, 150));
+    black.forEach((square) => assertSquare(square, 10, 90));
+  });
+
   it("expands both target shapes without turning hover, movement off the target, or another tip into a press", () => {
     const layout = DEFAULT_LAYOUT;
     const rectangles = createTargetPressMatcher(layout);
