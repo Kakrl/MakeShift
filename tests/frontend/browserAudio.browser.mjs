@@ -267,6 +267,7 @@ async function profileChords() {
     const initializationMs = Date.now() - initializationStart;
     const actualSamples = await page.evaluate(async () => {
       const { SampledPiano } = await import("/audio/sampled-piano.js");
+      const { STRONG_STRIKE_VELOCITY } = await import("/audio/strike-velocity.js");
       const bank = window.testPianoSamples;
       if (bank.length !== 19)
         throw new Error("All 19 recordings must be ready");
@@ -292,6 +293,17 @@ async function profileChords() {
           peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
         }
       }
+      const rmsA4 = (velocity, previousGain) => {
+        const single = new SampledPiano(rate, bank);
+        single.handle({ type: "reset", session: 1 });
+        single.handle({ type: "note-on", session: 1, press: 1, note: 69, velocity });
+        if (previousGain) single.voices[0].gain = velocity ** 1.5;
+        single.render(left, right, new Float32Array([1]));
+        return Math.sqrt((left.reduce((sum, x) => sum + x * x, 0) +
+          right.reduce((sum, x) => sum + x * x, 0)) / (2 * left.length));
+      };
+      const previousA4 = rmsA4(0.75, true);
+      const strongA4 = rmsA4(STRONG_STRIKE_VELOCITY, false);
       return {
         count: bank.length,
         decodedBytes: bank.reduce(
@@ -300,12 +312,15 @@ async function profileChords() {
         ),
         rate,
         tenVoicePeak: peak,
+        loudA4Ratio: strongA4 / previousA4,
+        strongStrikeVelocity: STRONG_STRIKE_VELOCITY,
       };
     });
     assert(
-      actualSamples.tenVoicePeak <= 0.850001,
+      actualSamples.tenVoicePeak <= 0.950001,
       "real recordings must retain coherent chord headroom",
     );
+    assert(Math.abs(actualSamples.loudA4Ratio - 3) < 0.02, "loud A4 must be about three times the former amplitude");
     // All assets are loaded; even an offline page must still play live notes.
     await page.context().setOffline(true);
     const readRms = () =>
@@ -329,10 +344,11 @@ async function profileChords() {
     await page.getByRole("button", { name: "Loud A4" }).click();
     await page.waitForTimeout(150);
     const loud = await readRms();
-    assert(
-      loud / soft > 2 && loud / soft < 6,
-      "velocity increases recorded-note amplitude",
-    );
+    assert(loud / soft > 8, "velocity increases recorded-note amplitude");
+    const loudCommand = await page.evaluate(() =>
+      window.testCommands.filter((event) => event.type === "note-on").at(-1));
+    assert.equal(loudCommand.note, 69);
+    assert.equal(loudCommand.velocity, actualSamples.strongStrikeVelocity);
     await page.getByRole("button", { name: "Stop sound" }).click();
     await page.waitForTimeout(100);
     await page.getByRole("button", { name: "Ten-note chord" }).click();
