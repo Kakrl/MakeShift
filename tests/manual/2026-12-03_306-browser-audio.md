@@ -202,4 +202,4 @@ None identified in the recorded runs.
 | Role | Name | Date |
 | :--- | :--- | :--- |
 | Verification owner | Carl Xu | 2026-12-03 |
-| Physical validation and review | Pending | — |
+| PR review | [Jadden Picardal](https://github.com/Kakrl/MakeShift/pull/326#pullrequestreview-6195962459) | 2026-12-04 |

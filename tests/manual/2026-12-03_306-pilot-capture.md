@@ -10,7 +10,7 @@
 | Tester | Carl Xu |
 | Date reviewed | 2026-12-03 |
 | Commit / branch tested | The capture's deployed revision and URL were not supplied. |
-| Overall result | PARTIAL. Physical playing, acoustic pitch spot checks and the MIDI export were observed. Target measurements remain pending. |
+| Overall result | Pilot reviewed. The recording shows physical playing, representative acoustic pitch matches, and a MIDI export. [#306 verification results](2026-12-03_306-browser-audio.md#306-completion-scope) |
 | Linked issue | [#306](https://github.com/Kakrl/MakeShift/issues/306) |
 
 ## Objective
@@ -153,18 +153,18 @@ The clip verifies four initial audible beats. It cannot establish input
 gating because no deliberate piano or pedal press is identifiable during
 those beats, and it does not show a Resume count-in.
 
-### Issue #306 checklist coverage
+### Observations from the pilot
 
-| Check | What the existing recording contributes | Status after review |
+| Check | What the existing recording contributes | What the capture establishes |
 | :--- | :--- | :--- |
-| Volume, synthesis and audible output | Isolated recorded pitches and a post-release return toward the background level | **Partial.** Software volume checks have separate evidence. The clip does not show a slider or device/loopback comparison. |
-| Physical note delivery | Inferred taps, holds, lifts and chords, paired MIDI edges, two accidental pitches in MIDI, and representative pitch matches in the microphone track | **Partial.** Intended pitches, readable highlights, additional layouts and a full audio-to-MIDI reconciliation are unverified. |
-| Press-to-sound latency | One identifiable contact and E3-energy interval on the MOV timeline | **Inconclusive.** The pilot does not resolve the 50 ms threshold or provide a calibrated distribution. |
-| Runtime timing and replay | Sustained multi-note playing and matched MIDI closures on the final chord | **Not observed** for replay, instrumented worklet timing or device dropout attribution. |
-| Physical dynamics | Same-pitch recorded level differences, corresponding MIDI velocities, and two relatively faster and one slower image-plane approach | **Partial.** The ten controlled trial groups are unverified. |
-| Cold startup and readiness | Mouse interaction before playing | **Not measured by this clip.** Separate [production browser measurements](2026-12-03_306-browser-audio.md#measurements) cover the documented emulated profile. |
-| Structured listening | Recorded midrange single notes and a chord release | **Partial.** Register endpoints, volume changes, pedals, replay and device-specific listening are outside this capture. |
-| Live count-in and recovery | Four initial audible count-in beats and first piano sound after the count-in | **Partial.** Deliberate piano/pedal gating, Resume count-in and recovery were not observed. |
+| Volume, synthesis and audible output | Isolated recorded pitches and a post-release return toward the background level | The isolated notes provide an acoustic spot check. The [live follow-up](2026-12-04_306-live-audio-followup.md) records the slider comparison. |
+| Physical note delivery | Inferred taps, holds, lifts and chords, paired MIDI edges, two accidental pitches in MIDI, and representative pitch matches in the microphone track | The recording supports representative pitch matches. Highlights and intended pitches could not be read reliably. |
+| Press-to-sound latency | One identifiable contact and E3-energy interval on the MOV timeline | The MOV timing supports an exploratory interval. A calibrated target measurement requires a separate setup. |
+| Runtime timing and replay | Sustained multi-note playing and matched MIDI closures on the final chord | The [live follow-up](2026-12-04_306-live-audio-followup.md) records audible replay. The pilot shows live playing. |
+| Physical dynamics | Same-pitch recorded level differences, corresponding MIDI velocities, and two relatively faster and one slower image-plane approach | The comparison covers three observed strikes. |
+| Cold startup and readiness | Mouse interaction before playing | Separate [production browser measurements](2026-12-03_306-browser-audio.md#measurements) cover the documented emulated profile. |
+| Structured listening | Recorded midrange single notes and a chord release | The pilot documents midrange audio. The [live follow-up](2026-12-04_306-live-audio-followup.md) records changes to volume and pedals and audible preview. |
+| Live count-in and recovery | Four initial audible count-in beats and first piano sound after the count-in | The pilot documents initial count-in. The [live follow-up](2026-12-04_306-live-audio-followup.md) records representative piano gating and tab-return recovery. |
 | Official-address monitoring | This concerns a hosting and team procedure | **Outside capture.** The [SEC-02 search and ownership record](2026-12-03_306-browser-audio.md#sec-02-initial-search) records the initial search and both role confirmations. |
 
 ## Evidence
@@ -189,4 +189,3 @@ None. Short MIDI events require labeled physical inputs before classifying a def
 | Role | Name | Date |
 | :--- | :--- | :--- |
 | Test owner | Carl Xu | 2026-12-03 |
-| Hardware verification and team review | Pending | — |

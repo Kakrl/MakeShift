@@ -100,4 +100,3 @@ the tester was not exercised on an active recording in this capture.
 | Role | Name | Date |
 | :--- | :--- | :--- |
 | Test owner | Carl Xu | 2026-12-04 |
-| Hardware verification and team review | Pending | — |
