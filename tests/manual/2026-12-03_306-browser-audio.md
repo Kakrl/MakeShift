@@ -137,6 +137,9 @@ trials qualified, along with any aborted or invalid trials and their causes.
 
 ## Evidence
 
+- The [live follow-up](2026-12-04_306-live-audio-followup.md) adds initial
+  count-in gating, acoustic volume, pedal export, audible preview playback
+  and fresh-note recovery evidence.
 - The [physical pilot](2026-12-03_306-pilot-capture.md) adds same-take
   MIDI and representative acoustic pitch observations. Its timing and
   device verification remain partial. The [labeled timeline and coverage](2026-12-03_306-pilot-capture.md#inferred-timeline)
