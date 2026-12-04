@@ -1,5 +1,43 @@
 # MakeShift Testing
 
+## Browser audio and readiness verification (#306)
+
+Build with `npm run build`, then run `npm start` from `frontend/`. In a
+second shell in `frontend/`, install Playwright Chromium once and run the
+smoke checks and the focused browser runners:
+
+```sh
+npx playwright install chromium
+npm run test:deployment
+npm run test:keyboard-layout-browser
+AUDIO_BROWSER_CHANNEL=chromium npm run test:audio-browser
+node ../tests/frontend/volume.browser.mjs
+node ../tests/frontend/coldReadiness.browser.mjs
+node ../tests/frontend/countInGate.browser.mjs
+node ../tests/frontend/countIn.browser.mjs
+node ../tests/frontend/metronome.browser.mjs
+```
+
+These commands target `http://127.0.0.1:3000` by default. Set
+`MAKE_SHIFT_URL` if the local server uses another port. The readiness runner
+uses five fresh contexts per route, cache disabled, and CDP throttling
+at 10 Mbps down, 2 Mbps up and 40 ms request latency. Home must reach
+`loadEventEnd` in strictly under 3000 ms on each run. It also records FCP
+and browser-observed worker/model readiness. The separate cold
+`/audio?dev=1` run records enable-to-ready and the first post-compressor
+A4 sample window crossing the digital threshold. Run on a local production
+build that allows the Audio check developer controls.
+
+For the optional profile, build with `NEXT_PUBLIC_PIPELINE_DIAGNOSTICS=1`.
+Run `npm run test:performance-browser` with the matching
+`MAKE_SHIFT_URL` and set `PERFORMANCE_BROWSER_CHANNEL=chromium` to use
+Playwright Chromium. Local log files can go in `frontend/test-results/`.
+
+The [#306 completion record](manual/2026-12-03_306-browser-audio.md#306-completion-scope)
+links the cold-readiness measurements, digital audio results, physical audio
+and MIDI captures, and initial SEC-02 search. The older SP-03 reports document
+sampled-bank selection and full-range listening.
+
 ## Frontend CV cleanup (#297)
 
 Home, calibration and labeled replay now use the production Vision WASM module
