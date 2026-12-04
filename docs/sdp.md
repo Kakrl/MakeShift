@@ -47,10 +47,9 @@ detection-accuracy requirement retain their own evidence criteria.
 
 ## Browser audio verification scope (#306)
 
-The Carl Xu assignment in #306 uses representative browser and physical
-audio evidence. The [verification record](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope)
-defines the delivery scope and links the executed cases. The broader product
-requirements and related issues retain their own test mappings.
+The [#306 verification results](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope)
+link the browser and physical audio checks for sampled output, volume,
+initial count-in, recorded preview, tab-return recovery, and readiness.
 
 ## Recording playback extension (issue #130)
 

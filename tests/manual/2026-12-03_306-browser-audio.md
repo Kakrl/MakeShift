@@ -10,7 +10,7 @@
 | Tester | Carl Xu (verification owner) |
 | Date run | 2026-12-03 |
 | Commit / branch tested | `c444c7a170240866d125a5ef3cee5cc34d936288`, `test/306-browser-audio-verification`, with the test-only changes in this branch |
-| Overall result | Carl Xu's verification assignment is complete within the [approved #306 scope](#306-completion-scope). SEC-02 backup acceptance belongs to Jadden Picardal. |
+| Overall result | Carl Xu's [#306 verification checks](#306-completion-scope) are complete. SEC-02 backup acceptance belongs to Jadden Picardal. |
 | Linked issues | [#306](https://github.com/Kakrl/MakeShift/issues/306), [demo rerun #317](https://github.com/Kakrl/MakeShift/issues/317), [MIDI #319](https://github.com/Kakrl/MakeShift/issues/319), [Vision #320](https://github.com/Kakrl/MakeShift/issues/320) |
 
 ## Objective
@@ -72,13 +72,8 @@ with the native fixture exporter and the current rectangular contact targets.
 
 ## #306 completion scope
 
-This record reflects the revised scope for Carl Xu's #306 assignment.
-Product requirements and other owners' work are tracked by their existing
-test IDs and issues. See the [RVTM scope](../../docs/rvtm_browser_addendum.md#306-completion-scope).
-
-Carl Xu approved the revised scope and confirmed the SEC-02 address and
-monitoring role on 2026-12-04. All Carl-owned checks in this scope have
-execution evidence below.
+Carl Xu confirmed the official address and accepted the SEC-02 monitoring
+role on 2026-12-04. The table links the evidence for his completed #306 checks.
 
 | Assigned area | Result and evidence |
 | :--- | :--- |
