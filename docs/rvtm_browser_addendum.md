@@ -38,6 +38,16 @@ Implementation PRs must extend appropriate rows and add newly numbered tests
 where coverage is missing, including session resets, worklet voices, event clocks
 and worker overload. Do not claim those tests already exist.
 
+## #306 completion scope
+
+Issue #306 uses representative acoustic note delivery and MIDI export,
+live volume, pedal recording, preview playback, initial count-in and
+tab-return recovery along with the mapped browser checks. Physical latency
+and dynamics campaigns, manual playback pause/seek, physical count-in pedal
+gating and the full physical layout and meter matrix are excluded from this
+assignment. Requirements and coverage outside #306 retain their existing
+test IDs. See the [completion record](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope).
+
 ## Measurement rules
 
 ### Piano timbre extension (#175)

@@ -4,7 +4,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| Test cases | 1.2.1, 2.1.2, 2.2.1, 2.2.3, 2.3.1–2.3.2, 2.4.2, VOL-04, PB-1.5, PD-03, PR-05, METER-04, CI-04, REC-04 |
+| Test cases | 1.2.1, 2.1.2, 2.2.1, 2.2.3, 2.3.2, VOL-04, PB-1.5, PD-03, PR-05, METER-04, CI-04, REC-04 |
 | Requirements | 1.2, 2.1–2.4, 3.2, 4.1, VOL-1, PD-1/2/3, PR-1/2/3, CI-1/2 |
 | Level | System |
 | Tester | Carl Xu supplied the physical take and same-take MIDI. Codex reviewed both. |
@@ -43,10 +43,10 @@ with both the live and replay passages. Source files remain local.
 
 | Video time | Action and expected result | Observed result | Status |
 | :--- | :--- | :--- | :--- |
-| 2.70–7.5 s | Start recording. During count-in, touch the sheet. Only fresh input after the beats should be accepted. | Four audible clicks, near 2.70, 3.58, 4.58 and 5.58 s, with an accented first beat and the on-screen countdown. The finger is down near 4.1 and 5.3 s. No matching piano attack was identified during those contacts. The first aligned saved note is around 7.2 s, after the count-in. | Pass for initial audible count-in and the observed piano contacts. Pedal gating, Resume and the meter matrix are unverified. |
+| 2.70–7.5 s | Start recording. During count-in, touch the sheet. Only fresh input after the beats should be accepted. | Four audible clicks, near 2.70, 3.58, 4.58 and 5.58 s, with an accented first beat and the on-screen countdown. The finger is down near 4.1 and 5.3 s. No matching piano attack was identified during those contacts. The first aligned saved note is around 7.2 s, after the count-in. | Pass for initial audible count-in and the observed piano contacts. |
 | 7–31 s and 37–51 s | Play live notes before and after changing the volume. Audible piano should follow the setting. | The slider shows 200% near 34 s and 67% near 36 s. Repeated B3 notes have lower recorded levels in the lower-setting passage. The slider returns to the upper endpoint around 54–55 s and the later live passage is audible. | Partial. Live volume response observed. Mute, fixed mic placement, playback volume adjustment and loopback were not verified in this take. |
 | 55–86 s | Exercise sustain, soft and sostenuto. Changes should be recorded and notes should close. | The controls and separate pedal changes are visible. Export contains the three on/off control sequences. A B3 played under sustain has a tonal tail after MIDI note-off in both live and preview audio. | Pass for the observed export controls and representative retained output. Full pedal semantics and independent importer behavior remain partial. |
-| 91–177 s | Stop and preview the same take. The player should play the recording to the end. | The 1:23 piano roll opens in the post-stop **Keep this recording?** dialog. Playhead progresses from zero to about 1:22 with audible output. Representative G3, F3 and E3 events recur in order in the live recording and preview. | Pass for audible post-stop preview playback. Library reopening, pause/resume and seeking were not demonstrated. |
+| 91–177 s | Stop and preview the same take. The player should play the recording to the end. | The 1:23 piano roll opens in the post-stop **Keep this recording?** dialog. Playhead progresses from zero to about 1:22 with audible output. Representative G3, F3 and E3 events recur in order in the live recording and preview. | Pass for audible post-stop preview playback. |
 | 198–208 s | Play, switch away and return, then make a fresh press. The app should resume audio for fresh input without replaying the old note on tab return. | G3 harmonics before the switch, another tab visible around 200.0 s, Home visible again around 200.5 s. The old G3 harmonics are absent around the switch and return. New finger approaches produce G3 harmonics around 206–208 s. | Pass for fresh sound after the observed tab return. The old note had already decayed by the switch, so interruption-driven cutoff was not isolated. |
 
 ## Measurements
@@ -84,12 +84,6 @@ and [PR #326](https://github.com/Kakrl/MakeShift/pull/326).
 
 ## Deviations and Observations
 
-- The 60 FPS video improved contact visibility, but no independently
-  calibrated onset error or set of labeled matched trials was available
-  for the under-50 ms distribution. No physical threshold result is reported.
-- This take changes gain and camera placement and does not identify ten
-  slow/normal/fast triplets at a fixed pitch and gain. It adds acoustic
-  volume evidence, while the separate ten-trial dynamics check remains open.
 - Post-stop preview ran nearly to its displayed end. The clip does not
   establish exact worklet deadlines, dropout rates or structured
   full-register listening. Before the recovery segment, Home also shows

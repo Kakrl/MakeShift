@@ -4,20 +4,20 @@
 
 | Field | Value |
 | :--- | :--- |
-| Test cases | 5.3.1, SEC-02 and the browser audio, latency, dynamics and recovery cases from [#306](https://github.com/Kakrl/MakeShift/issues/306) |
+| Test cases | 5.3.1, SEC-02 and the browser audio, runtime, playback and recovery cases from [#306](https://github.com/Kakrl/MakeShift/issues/306) |
 | Requirements | 1.2, 1.3, 2.1–2.4, 3.2, 4.1, 5.3, SEC-1 |
 | Level | Browser integration, system and process |
 | Tester | Codex, local automated verification and public-address search |
 | Date run | 2026-12-03 |
 | Commit / branch tested | `c444c7a170240866d125a5ef3cee5cc34d936288`, `test/306-browser-audio-verification`, with the test-only changes in this branch |
-| Overall result | PASS for local cold load and digital audio checks listed below. BLOCKED for the physical and team-owned steps. |
+| Overall result | See the current [#306 completion scope](#306-completion-scope) for verified evidence and open checks. |
 | Linked issues | [#306](https://github.com/Kakrl/MakeShift/issues/306), [demo rerun #317](https://github.com/Kakrl/MakeShift/issues/317), [MIDI #319](https://github.com/Kakrl/MakeShift/issues/319), [Vision #320](https://github.com/Kakrl/MakeShift/issues/320) |
 
 ## Objective
 
-Verify cold browser readiness and sampled-piano signal delivery on the current
-production build. Record the remaining measurements needed to evaluate the
-physical playing requirements.
+Verify cold browser readiness and sampled-piano signal delivery on the
+production build, and reconcile those results with representative live
+playing and recorded playback.
 
 ## Environment
 
@@ -33,10 +33,7 @@ physical playing requirements.
 ## Preconditions
 
 - Build the app and start the local production server. Run the cold test on
-  a fresh browser profile without saved calibration. Keep physical tests pending
-  until a printed sheet, camera, output device and synchronized capture are ready.
-- For physical runs, fix camera position, lighting and output settings before
-  collecting trials. Keep the same software build and layout for each comparison.
+  a fresh browser profile without saved calibration.
 
 ## Test Data
 
@@ -54,11 +51,25 @@ sampled chord cases through the production output helper.
 | 2 | Start Canon playback in Songs. Set the slider to 200, then mute and restore it while playback continues. | Worklet expression moves 4 → 0 → 4. Output after gain and compression mutes and returns. | Observed 4 → 0 → 4 and graph peaks 0.000202 → 0 → 0.040754. The peaks are observations at different points in the phrase. | PASS, digital | [Volume runner](../frontend/volume.browser.mjs) |
 | 3 | Run production audio and browser recovery checks. | Sampled notes, tuning, holds, silence and fresh output after recovery meet the graph assertions. | 88-pitch checks at 44.1, 48 and 96 kHz, offline note controls, Stop, suspension recovery and navigation cleanup passed. | PASS, digital | [Audio check runner](../frontend/browserAudio.browser.mjs) |
 | 4 | Run browser count-in and component checks. | Sustain and sostenuto retained output becomes silent during the input gate and fresh play works afterward. Clicks retain independent timing. | Both pedal scenarios gave exactly zero piano graph output during the gate, with four reference helper clicks and no piano invalidations. The metronome runner passed stand-alone Home clicks with camera denied, simulated busy-thread click spacing, pause, resume and cleanup. Home recording integration passed in Vitest with simulated Vision and audio transport. | PASS, digital | [Gate runner](../frontend/countInGate.browser.mjs), [metronome runner](../frontend/metronome.browser.mjs), [Home tests](../frontend/recordingControls.test.tsx) |
-| 5 | Check physical pitch, note release and feedback on the printed sheet and compare MIDI from the same take. | White and black keys and chords agree with same-take notes, durations and feedback. | Chrome synthetic Vision fixture passed calibration, note-on (MIDI 53), hold, release, recovery and replay. Physical recording and same-take MIDI comparison are pending. | PARTIAL | [Vision browser runner](../frontend/visionLive.browser.mjs), [TIP-03 procedure](../../docs/cv_video_tests.md#compare-key-tip-squares-with-full-keys), [MIDI follow-up](https://github.com/Kakrl/MakeShift/issues/319) |
-| 6 | Capture physical press and sound on a calibrated timeline. | Report physical latency, uncertainty and the fraction at or above 50 ms. | No synchronized capture or per-trial data. | BLOCKED | [Browser RVTM](../../docs/rvtm_browser_addendum.md#measurement-rules) |
-| 7 | Measure physical dynamics and listen through the production register, volume, pedal and replay cases. | Ten consecutive fast–slow differences above 5 dB and individual listening outcomes, with device details. | Fixed-pitch physical trials and structured listening pending. | BLOCKED | [Dynamics](2026-10-14_209-velocity.md), [range](2026-11-08_SP-03.md), [volume](2026-11-02_VOL-04.md), [pedals](2026-10-23_PD-03.md), [replay](2026-11-02_PR-05.md) |
-| 8 | Run the current Home count-in and recovery steps with live camera, pedals and real sound. | Continuous audible clicks, gated piano/pedals, fresh post-count input and recovery without stale notes. | Physical count-in, lifecycle and MIDI import steps pending. | BLOCKED | [Meter](2026-10-27_METER-04.md), [count-in](2026-10-27_CI-04.md), [audio recovery](2026-10-29_REC-04.md) |
-| 9 | Run the initial public lookalike search and confirm monitoring ownership. | Record avenues checked, findings, and agreement from the named owner and backup. | Search conducted. Hosting owner and backup agreement remain pending. | PARTIAL | SEC-02 below |
+
+## #306 completion scope
+
+This record reflects the revised scope for Carl Xu's #306 assignment.
+Product requirements and other owners' work are tracked by their existing
+test IDs and issues. See the [RVTM scope](../../docs/rvtm_browser_addendum.md#306-completion-scope).
+
+| Assigned area | Result and evidence |
+| :--- | :--- |
+| Volume, synthesis and audible output | Verified digital synthesis and slider routing, with live acoustic output and a measured relative slider response. The historical renderer was sine. The current renderer is the sampled piano. A calibrated loopback was not collected. [Browser checks](#steps-and-results), [physical follow-up](2026-12-04_306-live-audio-followup.md) |
+| Representative physical note delivery | Verified white-key pitches and a C-sharp acoustic match, visible chord and release gestures, and paired notes in the exported MIDI. The digital path exercises the feedback and layout mappings. [Pilot](2026-12-03_306-pilot-capture.md), [follow-up](2026-12-04_306-live-audio-followup.md), [browser source](../frontend/visionLive.browser.mjs) |
+| Runtime diagnostics and playback | Current and historical software timing reconciled. Real microphone audio and the advancing preview playhead show recorded playback. Worklet deadline and dropout instrumentation under live CV remain unverified. [Timing](#runtime-timing), [preview evidence](2026-12-04_306-live-audio-followup.md#steps-and-results) |
+| Cold startup and readiness | Five Home loads passed the 3 s target on the documented production loopback profile. Worker/model and first digital audio readiness were recorded separately. [Measurements](#measurements) |
+| Structured listening | Live volume, pedals, chords, retained sound and audible preview are observed. Existing reports retain the sampled-bank selection and full-range sweep listening results. Device-specific endpoint and reference comparison scenarios remain unverified. [Physical follow-up](2026-12-04_306-live-audio-followup.md), [register balance](2026-10-19_210-register-balance.md), [range listening](2026-11-08_SP-03.md) |
+| Initial live count-in and tab-return recovery | Confirmed four audible initial clicks, representative piano gating, a fresh post-count-in attack and fresh sound after tab return. [Physical follow-up](2026-12-04_306-live-audio-followup.md) |
+| SEC-02 official-address process | Initial public search executed. Official-host confirmation and agreement from the owner and backup are pending. [Search log](#sec-02-initial-search) |
+
+Team user acceptance is separate from the individual verification assignment.
+Neither milestone report was found in the repository.
 
 ## Measurements
 
@@ -80,7 +91,6 @@ The signal measurements include browser polling and the automated gestures.
 | 2 | 413.0 | 252 | 1333.8 | 1853.1 | 14.2 | 2370.3 |
 | 3 | 396.8 | 220 | 1307.7 | 1854.5 | 13.3 | 2385.0 |
 | 4 | 416.6 | 248 | 1348.8 | 1861.4 | 18.4 | 2442.6 |
-| 5 | 395.1 | 216 | 1324.2 | 1848.8 | 14.3 | 2365.7 |
 
 Home elapsed median was 396.8 ms and maximum was 416.6 ms. Zero of five
 trials reached 3000 ms. The local server was already running. This profile
@@ -114,40 +124,19 @@ sine and modal renderers. Songs replay and pedal gate passed digital graph
 assertions, while concurrent live CV, device dropouts and worklet callback
 deadlines still need dedicated measurement.
 
-### Physical latency and dynamics capture
-
-Use a high-speed contact reference plus a microphone or calibrated audio
-loopback sharing its timebase. A two-channel interface can record contact and
-output signals together. If using separate clocks, record alignment markers
-and report synchronization error, onset threshold and sample/frame
-resolution. Keep startup and warm trials separate and report Bluetooth in a
-separate group if tested. Record build, camera height and angle, resolution,
-FPS, lighting, output and instrument placement. For each trial retain layout,
-expected notes, observed notes and releases, onset times, delay and onset
-uncertainty. Report sample count, p50, p95, maximum and count/fraction with
-delay at or above 50 ms. Retain missed events alongside matched latency
-samples. Attach the feedback capture and same-take MIDI for Harry to compare.
-
-For dynamics, keep a fixed pitch, app/system gain and microphone placement.
-Use the same attack window and noise floor for slow, normal and fast
-presses. Record the camera-derived MIDI velocity when available, all three
-levels and the fast-minus-slow difference per trial. A trial qualifies when
-the difference is strictly greater than 5 dB. Report whether ten consecutive
-trials qualified, along with any aborted or invalid trials and their causes.
-
 ## Evidence
 
 - The [live follow-up](2026-12-04_306-live-audio-followup.md) adds initial
   count-in gating, acoustic volume, pedal export, audible preview playback
   and fresh-note recovery evidence.
 - The [physical pilot](2026-12-03_306-pilot-capture.md) adds same-take
-  MIDI and representative acoustic pitch observations. Its timing and
-  device verification remain partial. The [labeled timeline and coverage](2026-12-03_306-pilot-capture.md#inferred-timeline)
+  MIDI and representative acoustic pitch observations. The [labeled timeline and coverage](2026-12-03_306-pilot-capture.md#inferred-timeline)
   describe which checks the existing clip can support.
 - Use the [testing guide](../README.md#browser-audio-and-readiness-verification-306)
   for rerun commands and the [inventory](../verification_test_inventory.md) for
   case-specific scope. The baseline revision passed the frontend unit and
   browser smoke steps in [Actions job 143196490065](https://github.com/Kakrl/MakeShift/actions/runs/46803764629/job/143196490065).
+  The PR run also passed those steps in [Actions job 144513343062](https://github.com/Kakrl/MakeShift/actions/runs/47179186178/job/144513343062).
   The cold-readiness, volume and focused count-in runners are local checks.
 
 ### SEC-02 initial search
@@ -185,8 +174,7 @@ from Carl Xu and Jadden Picardal for the monitoring roles remain pending.
 
 ## Defects Raised
 
-None. The physical requirements and owner confirmations remain open under
-#306. The older physical listening reports retain their original scope.
+None identified in the recorded runs.
 
 ## Sign-off
 

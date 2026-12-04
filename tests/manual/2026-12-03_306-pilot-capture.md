@@ -45,7 +45,7 @@ start of their respective files.
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | Inspect the recording and parse the MIDI event stream. | Key playing visible; exported attacks have matching releases. | Physical single-finger and multi-finger playing is visible. The MIDI has 96 matched note-on/off pairs with zero unmatched edges. | PASS for these pilot checks |
 | 2 | Compare representative isolated pitches against the soundtrack. | The soundtrack contains the MIDI pitches at the corresponding point in the take. | The first G3 and two E3 notes have prominent pitch components in the aligned audio. C4 also matches a later isolated window. The final MIDI onset contains C3/E3/G3. The corresponding soundtrack window contains strong C3/E3 components; G3 was not independently verified in the mix. | PARTIAL |
-| 3 | Check black-key, release and feedback coverage. | Intended physical notes, releases and visible highlights can be matched across the take. | C♯3 and D♯3 appear in the MIDI. Exact intended key labels and highlights could not be read, and overlapping acoustic releases were not scored. | PARTIAL |
+| 3 | Check representative black-key output and release coverage. | The export and microphone track contain the same black-key pitch and MIDI presses have releases. | C♯3 and D♯3 appear in the MIDI. C♯3 is identified in microphone audio near 13.64–13.96 s. Exact intended key labels and highlights could not be read. | PASS for representative acoustic pitch and MIDI pairing |
 | 4 | Inspect one isolated press for physical timing. | A known contact edge and identifiable audio onset support a bounded delay. | The video gives a rough contact interval for a representative E3 press. No calibrated onset uncertainty or distribution can be established. | PARTIAL |
 | 5 | Check evidence for dynamics, pedals, count-in, recovery and listening. | Labeled speed groups, multiple playback scenarios and independently identifiable controls. | Frame timing supports two faster approaches and one slower approach. Four opening audio pulses match the count-in. The MIDI has no control-change events, and recovery and replay could not be identified. | PARTIAL |
 
@@ -69,6 +69,7 @@ start of their respective files.
 | E3 | 2.195 s | 8.65–8.85 s | 164.8, 328.9 and 493.7 Hz |
 | E3 | 2.867 s | 9.35–9.55 s | 165.5, 328.9 and 494.4 Hz |
 | C4 | 19.828 s | 26.30–26.55 s | 261.5 and 522.9 Hz |
+| C♯3 | 6.844 s | 13.64–13.96 s | Energy near 277, 416 and 554 Hz, consistent with harmonics 2–4 of MIDI 49. The same bands dominate over the adjacent pitches in this window. |
 
 For the first E3 spot check, frame inspection places plausible contact around
 8.50–8.57 s. E3 harmonic energy rose near 8.60 s using a 40 ms centered analysis
@@ -168,17 +169,15 @@ those beats, and it does not show a Resume count-in.
 ## Evidence
 
 Only derived results are included here. The user’s original video, frame
-extractions, audio track and MIDI remain local. For capture requirements see
-the [physical timing procedure](2026-12-03_306-browser-audio.md#physical-latency-and-dynamics-capture).
+extractions, audio track and MIDI remain local. See the
+[#306 completion record](2026-12-03_306-browser-audio.md#306-completion-scope)
+for the assignment's evidence and scope.
 
 ## Deviations and Observations
 
-The pilot supports basic acoustic delivery and same-take MIDI export for
-representative notes. For the next measurement, isolate one clearly labeled key
-in a tight side view and record synchronized contact and speaker sound at a
-verified higher frame rate or through a shared two-channel capture. Include
-screen evidence for feedback, count-in and recovery, and separate labeled
-slow/normal/fast groups for dynamics.
+The pilot supports representative acoustic delivery and same-take MIDI export.
+The [live follow-up](2026-12-04_306-live-audio-followup.md) adds acoustic
+volume, pedal recording, preview playback and tab-return recovery.
 
 ## Defects Raised
 

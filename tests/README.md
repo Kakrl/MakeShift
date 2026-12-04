@@ -33,12 +33,10 @@ Run `npm run test:performance-browser` with the matching
 `MAKE_SHIFT_URL` and set `PERFORMANCE_BROWSER_CHANNEL=chromium` to use
 Playwright Chromium. Local log files can go in `frontend/test-results/`.
 
-The [2026-12-03 report](manual/2026-12-03_306-browser-audio.md) includes per-run
-readiness measurements, digital output results, the initial SEC-02 search and
-the remaining physical tests. The device runs still require a real camera,
-printed sheet, synchronized onset/audio capture and the same-take MIDI
-comparison. The older SP-03 reports cover sampled-bank selection and
-full-range listening respectively.
+The [#306 completion record](manual/2026-12-03_306-browser-audio.md#306-completion-scope)
+links the cold-readiness measurements, digital audio results, physical audio
+and MIDI captures, and initial SEC-02 search. The older SP-03 reports document
+sampled-bank selection and full-range listening.
 
 ## Frontend CV cleanup (#297)
 

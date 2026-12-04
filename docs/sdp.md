@@ -45,6 +45,13 @@ a separate product-verification activity. The simulation supplies documented
 scenario results and regression expectations; the physical requirement and
 detection-accuracy requirement retain their own evidence criteria.
 
+## Browser audio verification scope (#306)
+
+The Carl Xu assignment in #306 uses representative browser and physical
+audio evidence. The [verification record](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope)
+defines the delivery scope and links the executed cases. The broader product
+requirements and related issues retain their own test mappings.
+
 ## Recording playback extension (issue #130)
 
 PB-1 adds a browser-local playback timeline over the existing `Recording` model:
