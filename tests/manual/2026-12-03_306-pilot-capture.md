@@ -165,7 +165,7 @@ those beats, and it does not show a Resume count-in.
 | Cold startup and readiness | Mouse interaction before playing | **Not measured by this clip.** Separate [production browser measurements](2026-12-03_306-browser-audio.md#measurements) cover the documented emulated profile. |
 | Structured listening | Recorded midrange single notes and a chord release | **Partial.** Register endpoints, volume changes, pedals, replay and device-specific listening are outside this capture. |
 | Live count-in and recovery | Four initial audible count-in beats and first piano sound after the count-in | **Partial.** Deliberate piano/pedal gating, Resume count-in and recovery were not observed. |
-| Official-address monitoring | This concerns a hosting and team procedure | **Outside capture.** The [initial search](2026-12-03_306-browser-audio.md#sec-02-initial-search) is recorded and ownership confirmation remains pending. |
+| Official-address monitoring | This concerns a hosting and team procedure | **Outside capture.** The [SEC-02 search and ownership record](2026-12-03_306-browser-audio.md#sec-02-initial-search) records the initial search and both role confirmations. |
 
 ## Evidence
 

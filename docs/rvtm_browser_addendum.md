@@ -239,8 +239,8 @@ one official HTTPS address, a named owner runs periodic lookalike checks, and a
 documented procedure covers evidence, provider/registrar reports and official
 warnings. HTTPS (5.2) protects the connection but does not prove site identity,
 and checks cannot prevent a separate-domain impersonator. Mapped tests SEC-01
-and SEC-02. Carl Xu confirmed the address and accepted monitoring ownership.
-Backup acceptance is pending. See
+and SEC-02. Carl Xu confirmed the address and accepted the primary monitoring
+role. Jadden Picardal accepted the backup role. See
 [the procedure](deployment.md#official-address-and-impersonation-response-199).
 
 ## Piano output volume (#228)

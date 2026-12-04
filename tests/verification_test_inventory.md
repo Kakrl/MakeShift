@@ -400,13 +400,12 @@ First CI execution: [frontend job](https://github.com/Kakrl/MakeShift/actions/ru
 
 Documentation and process checks for Threat 2 (lookalike sites). Procedure,
 owners and cadence: [deployment](../docs/deployment.md#official-address-and-impersonation-response-199).
-Hosting confirmation of the official address by Carl Xu is pending; finding an
-actual impersonator is not required.
+Carl Xu confirmed the official address on 2026-12-04.
 
 | Test ID | Level | Requirement | Description / source | Owner | Tool | Automated? | Implementation Status | CI Integrated? | Execution evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | SEC-01 | Documentation | SEC-1, 5.2 | **Added.** Every user-facing production link (README, tutorial, how-to, deployment, app pages) and test runner example uses exactly `https://make-shift-chi.vercel.app`; previews and unconfirmed domains are not linked; every other link origin in those surfaces is reviewed as a known third party ([check command](../docs/deployment.md#official-address)) | Jadden Picardal | `git grep` origin listing + exact-origin check + review | Partial (command, manual review of other origins) | Implemented; official address confirmed 2026-12-04 | No | Local run on the #199 branch, 2026-11-12: exact-origin check printed nothing; listed origins were the official address, localhost examples, w3.org, cdn.jsdelivr.net, github.com, nextjs.org, nodejs.org, safebrowsing.google.com and vercel.com; reviewer rerun pending; Carl Xu confirmed the address 2026-12-04 |
-| SEC-02 | Process | SEC-1 | **Added.** Recurring lookalike search (monthly, before public promotion, within 2 days of a report) and impersonation response: evidence, provider/registrar reports, official warnings ([procedure](../docs/deployment.md#responding-to-an-impersonator)) | Carl Xu (Jadden Picardal backup) | Web search, `dig`/WHOIS, GitHub | No | Carl Xu verification complete; initial search, official address and owner agreement documented. Backup agreement pending | N/A (manual) | [#306 local report](manual/2026-12-03_306-browser-audio.md) (searches, variants and fork homepage checked on 2026-12-03; owner and address confirmed on 2026-12-04) |
+| SEC-02 | Process | SEC-1 | **Added.** Recurring lookalike search (monthly, before public promotion, within 2 days of a report) and impersonation response: evidence, provider/registrar reports, official warnings ([procedure](../docs/deployment.md#responding-to-an-impersonator)) | Carl Xu (Jadden Picardal backup) | Web search, `dig`/WHOIS, GitHub | No | Complete for initial verification. Carl Xu accepted primary monitoring and Jadden Picardal accepted backup. | N/A (manual) | [Initial search and ownership confirmations](manual/2026-12-03_306-browser-audio.md#sec-02-initial-search). Search completed 2026-12-03. Carl confirmed the address, primary role, and Jadden's acceptance on 2026-12-04. |
 
 ## Browser storage module (#114)
 
