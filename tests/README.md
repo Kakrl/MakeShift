@@ -811,6 +811,18 @@ files. The synthetic Vision-to-audio integration test ran in Vitest.
 A physical A4 comparison at the same volume
 remains pending in [VOL-04](manual/2026-11-02_VOL-04.md).
 
+### PR #321 review verification
+
+2026-12-04, Windows / Node 22.20.0: lint, TypeScript, 967 Vitest tests across
+52 files, all 40 contrast pairs and the production build passed. Edge
+158.0.4370.45 passed deployment, keyboard layout, audio and VOL-03 against
+the local production build with no database configured.
+VOL-01 verifies that v1 mute stays at 0%, low nonzero settings stay audible,
+and valid v2 values take precedence over conflicting v1 values. An invalid v2
+value falls back to v1 when present and the 50% default otherwise. Actions
+evidence is pending. The original UAT slider setting and Windows listening
+comparison are still pending in [VOL-04](manual/2026-11-02_VOL-04.md).
+
 ## Piano volume (issue #228)
 
 2026-11-16 merge verification against main at `1970f43`: lint, TypeScript,
