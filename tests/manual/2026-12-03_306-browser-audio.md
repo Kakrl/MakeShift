@@ -10,7 +10,7 @@
 | Tester | Codex, local automated verification and public-address search |
 | Date run | 2026-12-03 |
 | Commit / branch tested | `c444c7a170240866d125a5ef3cee5cc34d936288`, `test/306-browser-audio-verification`, with the test-only changes in this branch |
-| Overall result | See the current [#306 completion scope](#306-completion-scope) for verified evidence and open checks. |
+| Overall result | Carl Xu's verification assignment is complete within the [approved #306 scope](#306-completion-scope). SEC-02 backup acceptance belongs to Jadden Picardal. |
 | Linked issues | [#306](https://github.com/Kakrl/MakeShift/issues/306), [demo rerun #317](https://github.com/Kakrl/MakeShift/issues/317), [MIDI #319](https://github.com/Kakrl/MakeShift/issues/319), [Vision #320](https://github.com/Kakrl/MakeShift/issues/320) |
 
 ## Objective
@@ -58,15 +58,19 @@ This record reflects the revised scope for Carl Xu's #306 assignment.
 Product requirements and other owners' work are tracked by their existing
 test IDs and issues. See the [RVTM scope](../../docs/rvtm_browser_addendum.md#306-completion-scope).
 
+Carl Xu approved the revised scope and confirmed the SEC-02 address and
+monitoring role on 2026-12-04. All Carl-owned checks in this scope have
+execution evidence below.
+
 | Assigned area | Result and evidence |
 | :--- | :--- |
-| Volume, synthesis and audible output | Verified digital synthesis and slider routing, with live acoustic output and a measured relative slider response. The historical renderer was sine. The current renderer is the sampled piano. A calibrated loopback was not collected. [Browser checks](#steps-and-results), [physical follow-up](2026-12-04_306-live-audio-followup.md) |
+| Volume, synthesis and audible output | Verified digital synthesis and slider routing, with live acoustic output and a measured relative slider response. The historical renderer was sine. The current renderer is the sampled piano. [Browser checks](#steps-and-results), [physical follow-up](2026-12-04_306-live-audio-followup.md) |
 | Representative physical note delivery | Verified white-key pitches and a C-sharp acoustic match, visible chord and release gestures, and paired notes in the exported MIDI. The digital path exercises the feedback and layout mappings. [Pilot](2026-12-03_306-pilot-capture.md), [follow-up](2026-12-04_306-live-audio-followup.md), [browser source](../frontend/visionLive.browser.mjs) |
-| Runtime diagnostics and playback | Current and historical software timing reconciled. Real microphone audio and the advancing preview playhead show recorded playback. Worklet deadline and dropout instrumentation under live CV remain unverified. [Timing](#runtime-timing), [preview evidence](2026-12-04_306-live-audio-followup.md#steps-and-results) |
+| Runtime diagnostics and playback | Current and historical software timing reconciled. Real microphone audio and the advancing preview playhead show recorded playback. [Timing](#runtime-timing), [preview evidence](2026-12-04_306-live-audio-followup.md#steps-and-results) |
 | Cold startup and readiness | Five Home loads passed the 3 s target on the documented production loopback profile. Worker/model and first digital audio readiness were recorded separately. [Measurements](#measurements) |
-| Structured listening | Live volume, pedals, chords, retained sound and audible preview are observed. Existing reports retain the sampled-bank selection and full-range sweep listening results. Device-specific endpoint and reference comparison scenarios remain unverified. [Physical follow-up](2026-12-04_306-live-audio-followup.md), [register balance](2026-10-19_210-register-balance.md), [range listening](2026-11-08_SP-03.md) |
+| Listening evidence | The existing reports document audition of the sampled bank and the full-range sweep. The physical follow-up records live volume, pedals, chords, retained sound and audible preview. [Physical follow-up](2026-12-04_306-live-audio-followup.md), [register balance](2026-10-19_210-register-balance.md), [range listening](2026-11-08_SP-03.md) |
 | Initial live count-in and tab-return recovery | Confirmed four audible initial clicks, representative piano gating, a fresh post-count-in attack and fresh sound after tab return. [Physical follow-up](2026-12-04_306-live-audio-followup.md) |
-| SEC-02 official-address process | Initial public search executed. Official-host confirmation and agreement from the owner and backup are pending. [Search log](#sec-02-initial-search) |
+| SEC-02 official-address process | Initial public search executed. Carl Xu confirmed the official host and accepted monitoring ownership. Jadden Picardal's backup acceptance is pending. [Search log](#sec-02-initial-search) |
 
 Team user acceptance is separate from the individual verification assignment.
 Neither milestone report was found in the repository.
@@ -121,8 +125,8 @@ browser main thread at 48 kHz. Each of 300 measured batches per chord
 averaged 64 synchronous 128-frame blocks. The per-block p99 of those batch
 means was 0.0266 and 0.0250 ms. The legacy PT-02 profile covered procedural
 sine and modal renderers. Songs replay and pedal gate passed digital graph
-assertions, while concurrent live CV, device dropouts and worklet callback
-deadlines still need dedicated measurement.
+assertions. These profiles describe software processing and do not measure
+real-time audio deadlines or device dropouts.
 
 ## Evidence
 
@@ -157,8 +161,11 @@ documented alias and exact spelling variants.
 The queries and listed public addresses surfaced no evidence of
 impersonation. The fork deployment is a known alternate address. Search
 indexing limits discovery of previews and unlisted deployments. No
-user-reported URLs were supplied. Carl Xu's hosting confirmation and agreement
-from Carl Xu and Jadden Picardal for the monitoring roles remain pending.
+user-reported URLs were supplied. On 2026-12-04 Carl Xu confirmed
+`make-shift-chi.vercel.app` as the official address and accepted the primary
+monitoring role. Jadden Picardal's backup acceptance remains pending.
+The 2026-12-04 origin audit of the documented user-facing surfaces found
+`https://make-shift-chi.vercel.app` as the only MakeShift deployment origin.
 
 ## Deviations and Observations
 

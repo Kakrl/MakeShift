@@ -44,9 +44,12 @@ Issue #306 uses representative acoustic note delivery and MIDI export,
 live volume, pedal recording, preview playback, initial count-in and
 tab-return recovery along with the mapped browser checks. Physical latency
 and dynamics campaigns, manual playback pause/seek, physical count-in pedal
-gating and the full physical layout and meter matrix are excluded from this
-assignment. Requirements and coverage outside #306 retain their existing
-test IDs. See the [completion record](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope).
+gating and the full physical layout and meter matrix are outside this
+assignment. It also uses the recorded microphone output, existing listening
+evidence and software diagnostics in place of separate calibrated loopback,
+device listening and real-time worklet deadline/dropout measurements.
+Requirements and coverage outside #306 retain their existing test IDs. See the
+[completion record](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope).
 
 ## Measurement rules
 
@@ -235,7 +238,8 @@ one official HTTPS address, a named owner runs periodic lookalike checks, and a
 documented procedure covers evidence, provider/registrar reports and official
 warnings. HTTPS (5.2) protects the connection but does not prove site identity,
 and checks cannot prevent a separate-domain impersonator. Mapped tests SEC-01
-and SEC-02; hosting confirmation of the address is pending. See
+and SEC-02. Carl Xu confirmed the address and accepted monitoring ownership.
+Backup acceptance is pending. See
 [the procedure](deployment.md#official-address-and-impersonation-response-199).
 
 ## Piano output volume (#228)
