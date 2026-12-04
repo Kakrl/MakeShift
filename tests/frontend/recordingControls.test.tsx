@@ -201,7 +201,7 @@ afterEach(async () => {
 });
 
 function soundAvailable(): boolean {
-  const sound = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound");
+  const sound = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound");
   return sound !== undefined && !sound.disabled;
 }
 
@@ -257,7 +257,7 @@ async function start() {
 }
 
 it("uses one recovery announcement and preserves calibrated/current alignment through displacement, misses and restoration", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   await click(enable);
   await keys(0);
   const saved = localStorage.getItem("makeshift.calibration.v2");
@@ -284,7 +284,7 @@ it("uses one recovery announcement and preserves calibrated/current alignment th
 });
 
 it("offers audio recovery without recalibration and names camera changes without alleging sheet movement", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   await click(enable);
   await act(async () => fixtures.invalidate?.());
   expect(host.querySelector('[role="status"]')?.textContent).toContain("Audio interrupted");
@@ -299,7 +299,7 @@ it("offers audio recovery without recalibration and names camera changes without
 });
 
 it("announces temporary tracking pause and explicit audio recovery without calibration advice", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   await click(enable);
   await keys(0);
   await act(async () => { now += 600; await vi.advanceTimersByTimeAsync(600); });
@@ -422,7 +422,7 @@ it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after 
     expect(browserAudio.releaseAll).toHaveBeenCalled();
   });
   expect(fixtures.takes.at(-1)?.notes[0]).toMatchObject({ pitch: "C3", durationMs: 100 });
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   expect(soundAvailable()).toBe(false);
   localStorage.setItem("makeshift.calibration.v2", JSON.stringify({ ...oldCalibration, layout }));
   await advance(10_000);
@@ -730,7 +730,7 @@ it.each([0, 500, 1000, 1500, 1999])("cancels start/resume at %i ms without repla
 });
 
 it("discards count-in notes and preserves free play before, during pause and after Stop", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   await click(enable);
   expect(fixtures.initializeAudio).toHaveBeenCalled();
   vi.mocked(browserAudio.noteOn).mockClear();
@@ -758,7 +758,7 @@ it("discards count-in notes and preserves free play before, during pause and aft
 });
 
 it("releases free-play notes when calibration becomes invalid", async () => {
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
+  await click([...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!);
   await keys(0);
   vi.mocked(browserAudio.releaseAll).mockClear();
   localStorage.removeItem("makeshift.calibration.v2");
@@ -772,7 +772,7 @@ it("releases free-play notes when calibration becomes invalid", async () => {
 
 
 it("invalidates free play on frame loss without waiting for the marker interval", async () => {
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
+  await click([...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!);
   await keys(0);
   vi.mocked(browserAudio.releaseAll).mockClear();
   vi.spyOn(HTMLVideoElement.prototype, "readyState", "get").mockReturnValue(0);
@@ -788,7 +788,7 @@ it("invalidates free play on frame loss without waiting for the marker interval"
 it("ignores pending free-play audio initialization after calibration loss", async () => {
   let resolveAudio!: () => void;
   fixtures.initializeAudio.mockImplementation(() => new Promise<void>(resolve => { resolveAudio = resolve; }));
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
+  await click([...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!);
   localStorage.removeItem("makeshift.calibration.v2");
   await advance(10_000);
   await frame();
@@ -1174,7 +1174,7 @@ it("prepares piano audio from the Play along click and starts the song only once
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(soundAvailable()).toBe(false);
 
-  // Leaving the page (e.g. for Tutorial) ends the song.
+  // Leaving the page (e.g. for About) ends the song.
   const song = getPlayAlong()!;
   await act(async () => root.unmount());
   root = createRoot(host);

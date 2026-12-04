@@ -46,9 +46,14 @@ Open the [MakeShift website](https://make-shift-chi.vercel.app).
 Check that the address bar shows exactly `make-shift-chi.vercel.app`; other
 addresses are not run by the MakeShift team.
 
-1. Select **Start calibration** in the welcome window. If you have
-   visited before and it does not appear, select **Calibration** instead.
-2. Read the preparation instructions and select **Begin calibration**.
+1. On your first visit, select **Go to Tutorial** for a short tour, or **Skip**.
+   Choose **Set up**, **Record** or **Use pedals**, or press **1**, **2** or **3**.
+   Open the tour again at any time with the **Tutorial** tab. Set up waits at
+   **Calibrate** until you have calibrated. Steps where you look down at the paper
+   are read aloud; press **T** there to turn the voice off or on. Press **Enter** or the right arrow for the next step, the left
+   arrow to go back, **D** to download the piano sheet, and **Escape** to close.
+2. Select **Calibration**.
+3. Read the preparation instructions and select **Begin calibration**.
 
 Select **Allow** whenever your browser asks for camera access.
 
@@ -80,7 +85,7 @@ On Home, remove your hands and other objects, keep all four markers
 in view, and select **Scan keyboard**. Home needs its own empty-keyboard
 reference after navigation or reload; the saved setup does not restore it.
 
-Once **Turn on sound** becomes available, select it.
+Once **Turn on sound** becomes available, select it or press **A**.
 
 Press and release the printed squares at the key tips to play notes. You should
 hear sound and see visual feedback for detected presses.
@@ -109,6 +114,16 @@ you recorded.
 MIDI stores note instructions rather than recorded sound.
 To hear the file in another music application, open it there
 and assign an instrument.
+
+### 5. Use pedals
+
+While sound is on, select **Sustain**, **Sostenuto** or **Soft** under the
+camera, or press its key. The up-arrow button releases every pedal.
+Sostenuto holds only notes that are already pressed. Soft affects new notes.
+
+Select the gear to change pedal keys and choose **Hold** or **Toggle**.
+Foot pedals that type a key work too. New recordings and MIDI downloads
+include pedal changes.
 
 ## Expected Results
 

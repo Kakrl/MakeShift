@@ -5,7 +5,7 @@ type NavPage = "calibration" | "tutorial" | "about";
 // Each page has its own color; the held-down tab shows it.
 const TABS: { page: NavPage; href: string; label: string; active: string }[] = [
   { page: "calibration", href: "/calibration", label: "Calibration", active: "bg-green-soft" },
-  { page: "tutorial", href: "/tutorial", label: "Tutorial", active: "bg-yellow-soft" },
+  { page: "tutorial", href: "/?tutorial=1", label: "Tutorial", active: "bg-yellow-soft" },
   { page: "about", href: "/about", label: "About", active: "bg-blue-soft" },
 ];
 
@@ -22,6 +22,7 @@ const TAB_LABEL_CLASS = "text-[17px] lg:text-[20px] text-black font-sans whitesp
 export default function SideNav({
   active,
   onCalibrationClick,
+  onTutorialClick,
   calibrationDisabled = false,
   showPianoSheetDownload = false,
   children,
@@ -29,11 +30,14 @@ export default function SideNav({
   active?: NavPage;
   /** Replaces the Calibration link with a button (home page). */
   onCalibrationClick?: () => void;
+  /** Replaces the Tutorial link with a button (home page). */
+  onTutorialClick?: () => void;
   /** Dev mode (`?dev=1`) skips calibration, so the tab is inert. */
   calibrationDisabled?: boolean;
   showPianoSheetDownload?: boolean;
   children?: React.ReactNode;
 }) {
+  const onClicks: Partial<Record<NavPage, () => void>> = { calibration: onCalibrationClick, tutorial: onTutorialClick };
   return (
     <div className="w-full lg:w-[267px] relative flex flex-col shrink-0">
       {/* Piano key bars */}
@@ -57,14 +61,14 @@ export default function SideNav({
           }
           if (page === "calibration" && calibrationDisabled) {
             return (
-              <button key={page} disabled title="Calibration is off in dev mode" className={`${TAB_CLASS} bg-surface opacity-50 cursor-not-allowed`}>
+              <button key={page} data-tour={page} disabled title="Calibration is off in dev mode" className={`${TAB_CLASS} bg-surface opacity-50 cursor-not-allowed`}>
                 {text}
               </button>
             );
           }
-          if (page === "calibration" && onCalibrationClick) {
+          if (onClicks[page]) {
             return (
-              <button key={page} onClick={onCalibrationClick} className={TAB_LINK_CLASS}>
+              <button key={page} data-tour={page} onClick={onClicks[page]} className={TAB_LINK_CLASS}>
                 {text}
               </button>
             );
@@ -76,7 +80,7 @@ export default function SideNav({
           );
         })}
         {showPianoSheetDownload && (
-          <a href="/piano-sheets.zip" download className={TAB_LINK_CLASS}>
+          <a href="/piano-sheets.zip" download data-tour="print" className={TAB_LINK_CLASS}>
             <span className={`${TAB_LABEL_CLASS} max-sm:text-sm max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight`}>
               Print piano sheets
             </span>

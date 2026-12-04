@@ -88,7 +88,7 @@ MakeShift/
 │   │   │   ├── midi/                # MIDI recorder, export and playback timeline
 │   │   │   ├── play/[id]/           # share link; opens the song, or "Song not found", in the shared songs dialog
 │   │   │   ├── share/               # share API client and store, mock fixtures, save and songs dialogs, piano roll
-│   │   │   ├── tutorial/
+│   │   │   ├── tutorial/            # tutorial walkthrough over Home: flows, speech, card placement; /tutorial redirect
 │   │   │   ├── PipelineDiagnostics.tsx # opt-in metrics and report export
 │   │   │   ├── CameraContext.tsx
 │   │   │   ├── CameraStatusOverlay.tsx
@@ -150,6 +150,7 @@ MakeShift/
 │   │   ├── deployment.browser.mjs    # production assets, camera recovery, offline playing
 │   │   ├── runCvVideo.mjs             # builds app and runs a labeled CV replay
 │   │   ├── homePage.test.ts
+│   │   ├── walkthrough.test.tsx      # tutorial flows, navigation and card placement
 │   │   ├── supabaseHealth.test.ts    # /api/health database check
 │   │   ├── recordingsApi.test.ts     # recordings routes and client, mocked database
 │   │   ├── nameFilter.test.ts        # blocked-name matching, schema and upload route
@@ -170,7 +171,7 @@ MakeShift/
 │   │   ├── visionFingerSpeed.test.ts # onset motion, matching and fallback
 │   │   ├── keyBoundary.test.ts      # projected key interior and gray-band geometry
 │   │   ├── keyboardLayout.browser.mjs # production layout/override/persistence controls
-│   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, calibration nav
+│   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, tutorial highlights, calibration nav
 │   │   ├── midiUtils.test.ts
 │   │   ├── storage.test.ts           # versioned localStorage module
 │   │   ├── calibrationProfiles.test.ts # profile storage and legacy flag absence

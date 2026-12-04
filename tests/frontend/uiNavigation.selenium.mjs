@@ -1,4 +1,4 @@
-/* Selenium UI navigation checks (3.1.1, 3.1.2, 6.2.1). Run against
+/* Selenium UI navigation checks (3.1.1, 3.1.2, 6.2.1, TOUR-03). Run against
  * `npm run build && npm start` or a Vercel URL:
  *   MAKE_SHIFT_URL=https://make-shift-chi.vercel.app npm run test:ui-selenium
  * MAKE_SHIFT_URL defaults to http://127.0.0.1:3000. Uses headless Chrome with
@@ -24,7 +24,7 @@ const VIEWPORTS = [
   [1920, 1080],
 ];
 const TABS = ["Calibration", "Tutorial", "About"];
-// Pages that render the shared side nav; /tutorial is a full-page dialog.
+// Pages that render the shared side nav; /tutorial opens over Home.
 const NAV_PAGES = ["/", "/?dev=1", "/calibration", "/about"];
 const TIMEOUT = 30_000;
 const TOLERANCE_PX = 1;
@@ -117,7 +117,7 @@ async function checkFirstLoadControls(viewport) {
       until.elementLocated(By.css('[role="dialog"][aria-labelledby="welcome-title"]')),
       TIMEOUT,
     );
-    await driver.findElement(By.xpath('//button[normalize-space(.)="Skip for now"]')).click();
+    await driver.findElement(By.xpath('//button[normalize-space(.)="Skip"]')).click();
     await driver.wait(until.stalenessOf(welcome), TIMEOUT);
 
     for (const label of TABS) {
@@ -213,6 +213,97 @@ async function checkCalibrationNav(viewport) {
   }
 }
 
+const TOUR = [
+  ["setup", ["print", "camera", "calibration", "sound"]],
+  ["record", ["record", "stop", "recordings"]],
+  ["pedals", ["pedals", "pedal-keys", "camera"]],
+];
+
+async function checkTutorial(viewport) {
+  const driver = await newDriver(viewport);
+  try {
+    let tour;
+    const openTour = async (path) => {
+      await driver.get(base + path);
+      tour = await driver.wait(
+        until.elementLocated(By.css('[role="dialog"][aria-label="Tutorial"]')),
+        TIMEOUT,
+      );
+    };
+    const press = async (label) => {
+      await cardStill();
+      await tour.findElement(By.xpath(`.//button[normalize-space(.)="${label}"]`)).click();
+    };
+    // The card glides between steps; click only once it stops.
+    const cardStill = async () => {
+      let cardAt;
+      await driver.wait(async () => {
+        const previous = cardAt;
+        cardAt = JSON.stringify(await tour.findElement(By.css(".ms-tour-card")).getRect());
+        await driver.sleep(50);
+        return cardAt === previous;
+      }, TIMEOUT);
+    };
+    await openTour("/tutorial");
+    await cardStill();
+    await tour.findElement(By.css('[data-flow="setup"]')).click();
+    await press("Next");
+    await press("Next");
+    await cardStill();
+    const next = tour.findElement(By.xpath('.//button[normalize-space(.)="Next"]'));
+    assert.equal(await next.isEnabled(), false, "Next must wait for calibration");
+
+    // Dev mode counts as calibrated, so every step is reachable.
+    await openTour("/?dev=1&tutorial=1");
+    for (const [flow, targets] of TOUR) {
+      await cardStill();
+      await tour.findElement(By.css(`[data-flow="${flow}"]`)).click();
+      for (const [i, target] of targets.entries()) {
+        const layout = () =>
+          driver.executeScript((name) => {
+            const box = (selector) => {
+              const r = document.querySelector(selector).getBoundingClientRect();
+              return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+            };
+            return {
+              target: box(`[data-tour="${name}"]`),
+              spot: box(".ms-tour-spot"),
+              card: box(".ms-tour-card"),
+              width: document.documentElement.clientWidth,
+              height: window.innerHeight,
+            };
+          }, target);
+        // The highlight glides for 320 ms, so wait for it to settle.
+        const matches = ({ target: a, spot: s }) =>
+          [a.l - s.l, a.t - s.t, s.r - a.r, s.b - a.b].every((gap) => Math.abs(gap - 6) <= TOLERANCE_PX);
+        let seen;
+        const settled = async () => {
+          const next = await layout();
+          const still = JSON.stringify(next) === JSON.stringify(seen);
+          seen = next;
+          return still && matches(next);
+        };
+        await driver.wait(settled, TIMEOUT).catch(() => {
+          throw new Error(`${flow}/${target} highlight misses its control: ${JSON.stringify(seen)}`);
+        });
+        const { target: a, card: c, width, height } = seen;
+        const detail = `${flow}/${target}: ${JSON.stringify(seen)}`;
+        assert(c.l >= 0 && c.t >= 0 && c.r <= width && c.b <= height, `card off screen, ${detail}`);
+        if (target !== "camera") {
+          assert(a.l >= 0 && a.t >= 0 && a.r <= width && a.b <= height, `control off screen, ${detail}`);
+          assert(c.r <= a.l || c.l >= a.r || c.b <= a.t || c.t >= a.b, `card covers control, ${detail}`);
+        }
+        if (i < targets.length - 1) await press("Next");
+      }
+      if (flow !== TOUR.at(-1)[0]) for (let i = 0; i < targets.length; i++) await press("Back");
+    }
+    await press("Done");
+    await driver.wait(until.stalenessOf(tour), TIMEOUT);
+  } finally {
+    await driver.quit();
+  }
+}
+
 const viewportName = ([w, h]) => `${w}x${h}`;
 let failed = false;
 
@@ -237,6 +328,10 @@ for (const viewport of VIEWPORTS) {
   await record("3.1.2", name, () => checkStableTabs(viewport), (tabs) =>
     `tabs fixed across ${NAV_PAGES.join(", ")}: ` +
     TABS.map((label) => `${label} ${tabs[label].join(",")}`).join("; "));
+}
+for (const viewport of [[320, 700], ...VIEWPORTS]) {
+  await record("TOUR-03", viewportName(viewport), () => checkTutorial(viewport), () =>
+    "all three flows highlight their controls with the card on screen");
 }
 await record("6.2.1", viewportName(VIEWPORTS[1]), () => checkCalibrationNav(VIEWPORTS[1]), () =>
   "home tab → intro → Begin calibration and About tab both reach /calibration");
