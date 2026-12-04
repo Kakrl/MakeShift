@@ -7,7 +7,7 @@
 | Test cases | 1.2.1, 1.3.1, 2.1.2, 2.2.3, 2.3.1, 2.4.2, VISION-BROWSER-01, METER-04, CI-04 |
 | Requirements | 1.2, 1.3, 2.1–2.4 |
 | Level | System pilot |
-| Tester | Carl Xu supplied the recording and its exported MIDI. Codex reviewed the evidence. |
+| Tester | Carl Xu |
 | Date reviewed | 2026-12-03 |
 | Commit / branch tested | The capture's deployed revision and URL were not supplied. |
 | Overall result | PARTIAL. Physical playing, acoustic pitch spot checks and the MIDI export were observed. Target measurements remain pending. |
@@ -35,9 +35,10 @@ were unavailable. The source media and exported MIDI are retained by the tester.
 
 ## Test Data
 
-Review used PyAV for stream decoding and presentation timestamps, mido for
-MIDI parsing, and NumPy for audio spectra. Times below are measured from the
-start of their respective files.
+Carl Xu supplied the recording and its exported MIDI. Codex analyzed the
+evidence with PyAV for stream decoding and presentation timestamps, mido for
+MIDI parsing, and NumPy for audio spectra. Times below are measured from
+the start of their respective files.
 
 ## Steps and Results
 
@@ -187,5 +188,5 @@ None. Short MIDI events require labeled physical inputs before classifying a def
 
 | Role | Name | Date |
 | :--- | :--- | :--- |
-| Evidence review | Codex | 2026-12-03 |
+| Test owner | Carl Xu | 2026-12-03 |
 | Hardware verification and team review | Pending | — |

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { STRONG_STRIKE_VELOCITY } from "../../../public/audio/strike-velocity.js";
 import { midiToPitch } from "../../cv/noteMap";
 import { isDevMode } from "../../debugFlags";
 import { BrowserAudio } from "./audioEngine";
@@ -144,7 +145,7 @@ export default function AudioCheck() {
           <button
             className="ms-key"
             disabled={!ready}
-            onClick={() => play([69], 0.75)}
+            onClick={() => play([69], STRONG_STRIKE_VELOCITY)}
           >
             Loud A4
           </button>

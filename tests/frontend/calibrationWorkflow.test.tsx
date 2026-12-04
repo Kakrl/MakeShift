@@ -3,7 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { loadCalibration } from "../../frontend/src/cv/calibration";
-import { loadKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
+import { paperOctaves } from "../../frontend/src/cv/keyboardLayout";
+import { loadKeyboardLayout, saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
 import { listProfiles } from "../../frontend/src/lib/calibrationProfiles";
 import type { VisionCameraOptions, VisionResult } from "../../frontend/src/cv/visionCameraPipeline";
 
@@ -31,7 +32,7 @@ vi.mock("../../frontend/src/cv/visionCameraPipeline", () => ({
     dispose() { fixture.disposed(); this.options.onUnavailable(); }
     setReference() {
       const camera = this.options.camera()!;
-      const send = () => this.options.onFrame({ camera, timestampMs: 0, sessionId: null, velocities: new Map(),
+      const send = () => this.options.onFrame({ camera, timestampMs: 0, sessionId: null, velocities: new Map(), contacts: new Map(),
         result: { width: 1000, height: 1000, pressedKeys: [], fingertips: [], pressRanges: [],
           referenceRevision: 1, referenceReady: fixture.markers, homographyReady: fixture.markers,
           referenceScan: fixture.markers ? { status: "captured", reason: null } :
@@ -125,9 +126,13 @@ it("shows storage recovery without navigating or overwriting the old record", as
   expect(localStorage.getItem("makeshift.calibration.v1")).toBe("previous record");
 });
 it.each([1, 2, 3])("saves a matching %i-octave setup", async octaves => {
-  await select("paper-octaves", octaves); await select("octave-count", octaves); await select("starting-note", 60);
+  await act(async () => { saveKeyboardLayout({ ...loadKeyboardLayout(), startingMidi: 60 }); });
+  await select("paper-octaves", octaves); await select("octave-count", octaves);
+  expect(host.querySelector("#starting-note")).toBeNull();
   await complete(); await click("Start Playing");
-  expect(loadCalibration()?.layout).toMatchObject({ octaves, startingMidi: 60, paperOctaves: octaves });
+  const saved = loadCalibration()!.layout;
+  expect(saved).toMatchObject({ octaves, startingMidi: 60 });
+  expect(paperOctaves(saved)).toBe(octaves);
 });
 it("explains unsupported mismatched paper instead of accepting its reference", async () => {
   await select("octave-count", 3); expect(find("Next step")).toBeUndefined();
@@ -145,10 +150,21 @@ it("rejects a changed camera at save and keeps a restart action", async () => {
 it("drops pending capture results when configuration changes", async () => {
   await paper(); fixture.deferred = true; await click("Capture reference");
   await act(async () => {
+    localStorage.setItem("makeshift:keyboard-layout:v1", JSON.stringify({
+      octaves: 2, whiteKeys: 15, startingMidi: 48,
+    }));
     window.dispatchEvent(new dom.window.StorageEvent("storage", { key: "makeshift:keyboard-layout:v1" }));
     fixture.pending?.();
   });
   expect(host.textContent).toContain("Step 1:"); expect(loadCalibration()).toBeNull();
+});
+it("keeps a completed capture when the starting pitch changes", async () => {
+  await complete();
+  const owner = fixture.options;
+  await act(async () => { saveKeyboardLayout({ ...loadKeyboardLayout(), startingMidi: 60 }); });
+  expect(fixture.options).toBe(owner);
+  await click("Start Playing");
+  expect(loadCalibration()?.layout.startingMidi).toBe(60);
 });
 it("discards captured setup on backgrounding", async () => {
   await complete(); vi.spyOn(document, "hidden", "get").mockReturnValue(true);
@@ -200,7 +216,7 @@ it("shows empty-keyboard sheet guidance", async () => {
 });
 it("saves, reloads, renames and deletes calibration profiles on step 1", async () => {
   await select("octave-count", 2);
-  await select("starting-note", 36);
+  await act(async () => { saveKeyboardLayout({ ...loadKeyboardLayout(), startingMidi: 36 }); });
   await select("paper-octaves", 2);
   await click("Save profile");
   await nameProfile("Desk", "Save");

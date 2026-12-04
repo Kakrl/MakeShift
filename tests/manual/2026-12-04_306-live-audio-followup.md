@@ -7,7 +7,7 @@
 | Test cases | 1.2.1, 2.1.2, 2.2.1, 2.2.3, 2.3.2, VOL-04, PB-1.5, PD-03, PR-05, METER-04, CI-04, REC-04 |
 | Requirements | 1.2, 2.1–2.4, 3.2, 4.1, VOL-1, PD-1/2/3, PR-1/2/3, CI-1/2 |
 | Level | System |
-| Tester | Carl Xu supplied the physical take and same-take MIDI. Codex reviewed both. |
+| Tester | Carl Xu |
 | Date reviewed | 2026-12-04 |
 | Commit / branch tested | The capture's deployed revision and URL were not established. |
 | Overall result | Partial. Initial count-in and representative live input gating, volume response, pedal export, audible preview playback and tab-return recovery were observed. |
@@ -35,9 +35,10 @@ follows the [earlier physical pilot](2026-12-03_306-pilot-capture.md).
 
 ## Test Data
 
-Review used PyAV timestamps and frames, mido to parse the MIDI, and NumPy to
-compare pitch-related microphone energy and align representative MIDI events
-with both the live and replay passages. Source files remain local.
+Carl Xu supplied the physical take and its MIDI. Codex used PyAV timestamps
+and frames, mido to parse the MIDI, and NumPy to compare pitch-related
+microphone energy and align representative MIDI events with both the live
+and replay passages. Source files remain local.
 
 ## Steps and Results
 
@@ -98,5 +99,5 @@ the tester was not exercised on an active recording in this capture.
 
 | Role | Name | Date |
 | :--- | :--- | :--- |
-| Evidence review | Codex | 2026-12-04 |
+| Test owner | Carl Xu | 2026-12-04 |
 | Hardware verification and team review | Pending | — |

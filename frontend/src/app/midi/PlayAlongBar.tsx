@@ -3,14 +3,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { FALL_LEAD_MS } from "../../cv/fallingNotes";
 import { formatDuration } from "../share/shareStore";
-import { useKeyboardLayout } from "../useKeyboardLayout";
+import type { KeyboardLayout } from "../../cv/keyboardLayout";
 import type { ScoreSnapshot } from "./playAlongScore";
 import { getPlayAlong, pausePlayAlong, stopPlayAlong, subscribePlayAlong } from "./playAlong";
 
 /** Title, time and transport for the song falling onto the keyboard (#131). */
-export default function PlayAlongBar() {
+export default function PlayAlongBar({ layout }: { layout: KeyboardLayout }) {
   const playAlong = useSyncExternalStore(subscribePlayAlong, getPlayAlong, () => null);
-  const layout = useKeyboardLayout();
   const [snapshot, setSnapshot] = useState(() => playAlong?.timeline.getSnapshot() ?? null);
   const [score, setScore] = useState<ScoreSnapshot | null>(null);
 

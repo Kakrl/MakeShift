@@ -7,7 +7,7 @@
 | Test cases | 5.3.1, SEC-02 and the browser audio, runtime, playback and recovery cases from [#306](https://github.com/Kakrl/MakeShift/issues/306) |
 | Requirements | 1.2, 1.3, 2.1–2.4, 3.2, 4.1, 5.3, SEC-1 |
 | Level | Browser integration, system and process |
-| Tester | Codex, local automated verification and public-address search |
+| Tester | Carl Xu (verification owner) |
 | Date run | 2026-12-03 |
 | Commit / branch tested | `c444c7a170240866d125a5ef3cee5cc34d936288`, `test/306-browser-audio-verification`, with the test-only changes in this branch |
 | Overall result | Carl Xu's verification assignment is complete within the [approved #306 scope](#306-completion-scope). SEC-02 backup acceptance belongs to Jadden Picardal. |
@@ -43,14 +43,32 @@ Audio check suite exercises all 88 standard pitches and the existing chord,
 register and recovery scenarios. The browser volume suite also runs 129
 sampled chord cases through the production output helper.
 
+Codex ran the browser automation and public-address search. The browser
+checks use Playwright and read production Web Audio output through an analyser.
+
 ## Steps and Results
 
 | # | Action | Expected result | Actual result | Status | Evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | Open Home cold five times, observe Vision readiness, and measure Audio check in a separate cold context each time | Home load below 3000 ms each time. Vision and first digital output have independent timestamps. | Five Home loads below 417 ms. All five Vision initializations and audio starts produced timestamps. | PASS, local profile | [Runner](../frontend/coldReadiness.browser.mjs), measurements below |
-| 2 | Start Canon playback in Songs. Set the slider to 200, then mute and restore it while playback continues. | Worklet expression moves 4 → 0 → 4. Output after gain and compression mutes and returns. | Observed 4 → 0 → 4 and graph peaks 0.000202 → 0 → 0.040754. The peaks are observations at different points in the phrase. | PASS, digital | [Volume runner](../frontend/volume.browser.mjs) |
+| 2 | Start Canon playback in Songs. Set the slider to maximum, mute, and restore it while playback continues. | At 100%, mute, and 100%, the Worklet volume parameter tracks the production gain of 2 → 0 → 2. The output after compression mutes and returns. | Rerun on 2026-12-04 observed 2 → 0 → 2 and graph peaks of 0.01919 → 0 → 0.03857. The peaks come from different points in the phrase. | PASS, digital | [Volume runner](../frontend/volume.browser.mjs), [review retest](#pr-326-review-retest) |
 | 3 | Run production audio and browser recovery checks. | Sampled notes, tuning, holds, silence and fresh output after recovery meet the graph assertions. | 88-pitch checks at 44.1, 48 and 96 kHz, offline note controls, Stop, suspension recovery and navigation cleanup passed. | PASS, digital | [Audio check runner](../frontend/browserAudio.browser.mjs) |
 | 4 | Run browser count-in and component checks. | Sustain and sostenuto retained output becomes silent during the input gate and fresh play works afterward. Clicks retain independent timing. | Both pedal scenarios gave exactly zero piano graph output during the gate, with four reference helper clicks and no piano invalidations. The metronome runner passed stand-alone Home clicks with camera denied, simulated busy-thread click spacing, pause, resume and cleanup. Home recording integration passed in Vitest with simulated Vision and audio transport. | PASS, digital | [Gate runner](../frontend/countInGate.browser.mjs), [metronome runner](../frontend/metronome.browser.mjs), [Home tests](../frontend/recordingControls.test.tsx) |
+
+### PR #326 review retest
+
+On 2026-12-04, the PR was tested with `main` at `69b7e49`. Chromium
+151.0.7922.34 verified the revised 0–100% volume scale, with unity at 50%.
+The runner obtains the endpoints and maximum gain from the production
+module. The earlier 2026-12-03 result of 4 → 0 → 4 came from the former
+0–200% scale and remains historical evidence.
+
+Lint, TypeScript, 971 Vitest cases, contrast and the production build passed
+on the updated branch. Deployment, keyboard layout and sampled audio smoke
+checks passed in Chromium. All five cold Home loads were below the 3 s
+target, ranging from 389.0 to 419.4 ms on the same emulated broadband
+profile. The synthetic Vision browser test passed in Chrome 158.0.8127.108
+with the native fixture exporter and the current rectangular contact targets.
 
 ## #306 completion scope
 
@@ -175,7 +193,8 @@ The 2026-12-04 origin audit of the documented user-facing surfaces found
   physical latency, dropout rates or audibility.
 - The VISION-BROWSER-01 retest used a local native fixture exporter built
   with the official OpenCV 4.12 SDK. The separate layout and deployment
-  smoke tests passed with the fake camera.
+  smoke tests passed with the fake camera. See the current
+  [TIP-03 contact-target procedure](../../docs/cv_video_tests.md#compare-contact-targets).
 - No first-milestone or end-of-semester user-acceptance report was found
   in the tested repository for the required four diverse participants.
 
@@ -187,5 +206,5 @@ None identified in the recorded runs.
 
 | Role | Name | Date |
 | :--- | :--- | :--- |
-| Automated evidence | Codex | 2026-12-03 |
+| Verification owner | Carl Xu | 2026-12-03 |
 | Physical validation and review | Pending | — |

@@ -60,11 +60,21 @@ def label(pdf, x, y, text, size=8):
     pdf.drawCentredString(x * mm, (PAGE_HEIGHT - y) * mm, text)
 
 
-def target(pdf, center, key_length, kind):
-    """Draw the projected region's physical boundary on the sheet."""
-    size = TARGETS[kind]["sizeMm"]
-    bottom = KEY_TOP + key_length - TARGETS[kind]["tipInsetMm"]
-    rectangle(pdf, center - size / 2, bottom - size, size, size)
+def target(pdf, center, width, key_length, depth, *, black=False):
+    """Hatch the full-width contact region in physical sheet coordinates."""
+    left = center - width / 2
+    top = KEY_TOP + key_length - depth
+    pdf.saveState()
+    pdf.setStrokeGray(1 if black else 0)
+    rectangle(pdf, left, top, width, depth)
+    pdf.setStrokeGray(0.8 if black else 0.35)
+    pdf.setLineWidth(0.25 * mm)
+    offset = TARGETS["hatchSpacingMm"]
+    while offset < width + depth:
+        line(pdf, left + max(0, offset - depth), top + min(depth, offset),
+             left + min(width, offset), top + max(0, offset - width))
+        offset += TARGETS["hatchSpacingMm"]
+    pdf.restoreState()
 
 
 def marker(pdf, marker_id, center_x, center_y):
@@ -110,13 +120,12 @@ def generate(destination, extension=False):
         center = KEY_LEFT + boundary * WHITE_PITCH
         rectangle(pdf, center - BLACK_WIDTH / 2, KEY_TOP,
                   BLACK_WIDTH, BLACK_LENGTH, fill=True)
-        pdf.setStrokeColorRGB(1, 1, 1)
-        target(pdf, center, BLACK_LENGTH, "black")
-        pdf.setStrokeColorRGB(0, 0, 0)
+        target(pdf, center, BLACK_WIDTH, BLACK_LENGTH,
+               TARGETS["blackDepthMm"], black=True)
     for index, note in enumerate(("C", "D", "E", "F", "G", "A", "B", "C")):
         center = KEY_LEFT + (index + 0.5) * WHITE_PITCH
-        target(pdf, center, WHITE_LENGTH, "white")
-        label(pdf, center, KEY_TOP + WHITE_LENGTH - 22, note, 10)
+        target(pdf, center, WHITE_PITCH, WHITE_LENGTH, TARGETS["whiteDepthMm"])
+        label(pdf, center, KEY_TOP + WHITE_LENGTH - 45, note, 10)
 
     if not extension:
         marker(pdf, 0, MARKER_LEFT, MARKER_TOP)

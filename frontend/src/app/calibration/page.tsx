@@ -12,8 +12,8 @@ import { useCamera } from "../CameraContext";
 import CameraStatusOverlay from "../CameraStatusOverlay";
 import { rainbow } from "../rainbow";
 import { VisionCameraPipeline, type VisionResult } from "../../cv/visionCameraPipeline";
-import { paperFits, paperOctaves, sameLayout, startingNotes, usableLayout, type KeyboardLayout } from "../../cv/keyboardLayout";
-import { saveKeyboardLayout, subscribeKeyboardLayout } from "../../lib/keyboardSettings";
+import { paperFits, paperOctaves, sameLayout, sameKeyboardGeometry, startingNotes, usableLayout, type KeyboardLayout } from "../../cv/keyboardLayout";
+import { loadKeyboardLayout, saveKeyboardLayout, subscribeKeyboardLayout } from "../../lib/keyboardSettings";
 import {
   PROFILE_NAME_MAX,
   cleanName,
@@ -25,8 +25,7 @@ import {
   type CalibrationProfile,
   type ProfileResult,
 } from "../../lib/calibrationProfiles";
-import { useKeyboardLayout } from "../useKeyboardLayout";
-import { midiToPitch } from "../../cv/noteMap";
+import { useKeyboardLayout, useVisionLayout } from "../useKeyboardLayout";
 import {
   LIGHTING_MESSAGES,
   MAX_BRIGHTNESS,
@@ -185,6 +184,7 @@ export default function Calibration() {
 
   // Step 1
   const layout = useKeyboardLayout();
+  const visionLayout = useVisionLayout(layout);
   const [profiles, setProfiles] = useState<CalibrationProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
   const [profileDraft, setProfileDraft] = useState<{ mode: "save" | "rename"; name: string } | null>(null);
@@ -224,10 +224,11 @@ export default function Calibration() {
     setCaptureBusy(false);
   }
 
-  useEffect(() => subscribeKeyboardLayout(() => {
+  useEffect(() => subscribeKeyboardLayout((change) => {
+    if (change === "layout" && sameKeyboardGeometry(visionLayout, loadKeyboardLayout())) return;
     clearCapture();
     setStep(1);
-  }), []);
+  }), [visionLayout]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -363,7 +364,7 @@ export default function Calibration() {
 
   function saveDraftProfile(name: string) {
     const saved = loadCalibration();
-    const corners = saved && sameLayout(saved.layout, layout) ? saved.corners : null;
+    const corners = saved && sameKeyboardGeometry(saved.layout, layout) ? saved.corners : null;
     const result = saveProfile(name, layout, corners);
     if (finishProfileChange(result, (p) => `Saved "${p.name}".`)) {
       if (result.ok) setSelectedProfileId(result.profile.id);
@@ -401,7 +402,7 @@ export default function Calibration() {
     const pipeline = new VisionCameraPipeline({
       video: () => videoRef.current,
       camera: () => cameraReady ? cameraSignature(stream, videoRef.current) : null,
-      layout,
+      layout: visionLayout,
       sessionId: () => null,
       onUnavailable: () => { if (!disposed) clearCapture(); },
       onStatus: (message, error) => {
@@ -415,7 +416,7 @@ export default function Calibration() {
         setVisionResult(result);
         const savedSetup = resultRef.current;
         if (savedSetup && (!result.referenceReady || !result.homographyReady ||
-            !compatibleCalibration(savedSetup, camera, result.geometry?.markerCenters ?? [], layout))) {
+            !compatibleCalibration(savedSetup, camera, result.geometry?.markerCenters ?? [], visionLayout))) {
           clearCapture();
           setCaptureMessage("Sheet geometry changed. Clear the keyboard and capture again.");
           return;
@@ -429,7 +430,7 @@ export default function Calibration() {
         }
         const saved = validateCalibration({
           version: 2, coordinates: "unmirrored-frame-pixels/marker-unit-square",
-          sheet: SHEET_ID, camera, layout,
+          sheet: SHEET_ID, camera, layout: loadKeyboardLayout(),
           corners: result.geometry?.markerCenters,
           detector: "vision-reference-v1",
         });
@@ -458,7 +459,7 @@ export default function Calibration() {
       pipeline.dispose();
       pipelineRef.current = null;
     };
-  }, [step, stream, cameraReady, layout, attempt]);
+  }, [step, stream, cameraReady, visionLayout, attempt]);
 
   useEffect(() => {
     const invalidate = () => {
@@ -486,7 +487,7 @@ export default function Calibration() {
       setCaptureError("Camera or keyboard settings changed. Restart calibration and capture again.");
       return;
     }
-    if (!saveCalibration(result)) {
+    if (!saveCalibration({ ...result, layout })) {
       setCaptureError("Could not save calibration. Enable browser storage and retry.");
       return;
     }
@@ -595,7 +596,6 @@ export default function Calibration() {
     }
 
     if (step === 1) {
-      const range = `${midiToPitch(layout.startingMidi)}–${midiToPitch(layout.startingMidi + 12 * layout.octaves)}`;
       const fits = paperFits(layout);
       return {
         title: "Step 1: Pick your keyboard",
@@ -618,13 +618,6 @@ export default function Calibration() {
               <div className="relative">
                 <select id="octave-count" value={layout.octaves} onChange={(e) => changeLayout({ octaves: Number(e.target.value) })} className="ms-input w-full py-1.5">
                   {OCTAVE_OPTIONS.map((o) => <option key={o}>{o}</option>)}
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-ink-muted"><ChevronDown /></div>
-              </div>
-              <label htmlFor="starting-note" className="text-[15px] text-ink-muted">Lowest C</label>
-              <div className="relative">
-                <select id="starting-note" value={layout.startingMidi} onChange={(e) => changeLayout({ startingMidi: Number(e.target.value) })} className="ms-input w-full py-1.5">
-                  {startingNotes(layout.octaves).map((midi) => <option key={midi} value={midi}>{midiToPitch(midi)}</option>)}
                 </select>
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-ink-muted"><ChevronDown /></div>
               </div>
@@ -675,7 +668,7 @@ export default function Calibration() {
                 )}
               </div>
             )}
-            {usableLayout(layout) && <SuccessBadge label={`${range} ready`} />}
+            {usableLayout(layout) && <SuccessBadge label="Keyboard layout ready" />}
           </>
         ),
         status: profileStatus,

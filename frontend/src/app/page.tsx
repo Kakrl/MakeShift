@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useCamera } from "./CameraContext";
 import CameraStatusOverlay from "./CameraStatusOverlay";
 import PlayAlongBar from "./midi/PlayAlongBar";
-import { scorePlayAlongPress, startPlayAlong } from "./midi/playAlong";
+import { scorePlayAlongPress, startPlayAlong, stopPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
@@ -25,9 +25,12 @@ import { createMetronome } from "./audio/metronome";
 import { browserAudio } from "./audio/audioEngine";
 import { LiveSession } from "../events/liveSession";
 import { loadCalibration } from "../cv/calibration";
+import { startingNotes } from "../cv/keyboardLayout";
+import { midiToPitch } from "../cv/noteMap";
 import { connectPianoConsumers } from "../events/pianoConsumers";
 import type { RecordingsLibraryHandle } from "./midi/RecordingsLibraryPanel";
 import { readStored, writeStored } from "../lib/storage";
+import { loadKeyboardLayout, saveKeyboardLayout } from "../lib/keyboardSettings";
 import { rainbow } from "./rainbow";
 import { useDialogFocus } from "./useDialogFocus";
 import { isDevMode } from "../debugFlags";
@@ -208,6 +211,7 @@ export default function Home() {
   const [liveStatus, setLiveStatus] = useState(session.status);
   const [activePitches, setActivePitches] = useState<ReadonlySet<number>>(new Set());
   const [recorder] = useState(createRecorder);
+  const [pitchError, setPitchError] = useState(false);
   const recordingsLibraryRef = useRef<RecordingsLibraryHandle | null>(null);
   const [libraryLoaded, setLibraryLoaded] = useState(false);
   // `?dev=1&demo=take` acts out a finished take once the library is ready,
@@ -295,6 +299,9 @@ export default function Home() {
   const [recordingState, setRecordingState] = useState<RecordingState>(() => recorder.getState());
   const isRecording = recordingState !== "stopped";
   const isPaused = recordingState === "paused";
+  const canChangePitch = useCallback(() =>
+    recorder.getState() === "stopped" && countInActionRef.current === null &&
+    !audioPreparingRef.current, [recorder]);
 
   // ── Export / delete ──────────────────────────────────────────────────────
 
@@ -381,13 +388,19 @@ export default function Home() {
 
   // ── Recording controls ───────────────────────────────────────────────────
   useEffect(() => {
-    const detach = session.attach();
     const disconnectNotes = connectPianoConsumers(session, recorder, setActivePitches);
     const disconnectScoring = session.subscribeNotes(({ event }) => scorePlayAlongPress(event));
     let previousState = session.status.state;
+    let previousStartingMidi = session.layout.startingMidi;
     const unsubscribe = session.subscribe(() => {
       const status = session.status;
       setLiveStatus(status);
+      if (previousStartingMidi !== session.layout.startingMidi) {
+        previousStartingMidi = session.layout.startingMidi;
+        pedalClearRef.current?.();
+        // Play-along scoring was prepared for the previous playable range.
+        stopPlayAlong();
+      }
       const changed = previousState !== status.state;
       previousState = status.state;
       if (changed && (status.state === "interrupted" || status.state === "error")) {
@@ -404,6 +417,7 @@ export default function Home() {
         setShowRecordingComplete(take !== null);
       }
     });
+    const detach = session.attach(canChangePitch);
     const leave = () => {
       cancelMetronomeRequest();
       metronomeController.stop();
@@ -434,7 +448,11 @@ export default function Home() {
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("pageshow", returnToPage);
     };
-  }, [session, recorder, completeTake, metronomeController, cancelMetronomeRequest]);
+  }, [session, recorder, completeTake, metronomeController, cancelMetronomeRequest, canChangePitch]);
+  useEffect(() => {
+    // Apply any pitch preference changed in another tab after this take is over.
+    if (canChangePitch()) session.setLayout(loadKeyboardLayout());
+  }, [session, canChangePitch, isRecording, countInBeat, audioPreparing]);
   const enableAudio = async (withCountIn = false) => {
     if (!canPlay || audioPreparingRef.current) return false;
     const request = playRequestRef.current;
@@ -573,6 +591,8 @@ export default function Home() {
   const stopDisabled = !isRecording && countInBeat === null && !audioPreparing && liveStatus.state !== "starting";
   // Metronome settings are usable independently once preferences have loaded.
   const settingsLocked = !settingsLoaded || isRecording || countInBeat !== null || audioPreparing;
+  const pitchLocked = settingsLocked || liveStatus.state === "starting";
+  const { octaves, startingMidi } = session.layout;
   const needsCalibration = hasCalibration === false;
   const openCalibration = () => setShowCalibrationIntro(true);
   // Home CV loops can starve the route transition on slow CPUs (#260).
@@ -621,7 +641,7 @@ export default function Home() {
                 {[
                   { title: "Watch the tutorial", body: "See how it works." },
                   { title: "Calibrate", body: "Show MakeShift your paper piano." },
-                  { title: "Play!", body: "Tap the squares at the tips of the paper keys." },
+                  { title: "Play!", body: "Tap the striped rectangles on the paper keys." },
                 ].map(({ title, body }, i) => (
                   <li key={title} className="flex gap-3.5 items-start">
                     <span className={`ms-step ${rainbow(i * 2).fill}`}>{i + 1}</span>
@@ -730,7 +750,7 @@ export default function Home() {
               />
             )}
             <CameraStatusOverlay />
-            <PlayAlongBar />
+            <PlayAlongBar layout={session.layout} />
             {devMode && <p className="ms-pill absolute top-3 right-3 z-30 py-1.5 px-3 text-[12px] font-semibold">Dev mode: calibration skipped</p>}
 
             {/* Calibrate-first call to action: the first thing to do on this page */}
@@ -843,6 +863,18 @@ export default function Home() {
               )}
               </div>
 
+              <div className="flex items-center gap-2">
+                <label htmlFor="lowest-c" className="ms-label">Lowest C</label>
+                <select id="lowest-c" className="ms-input w-auto py-1.5" value={startingMidi}
+                  disabled={pitchLocked} onChange={(event) => {
+                    if (!canChangePitch()) return;
+                    const layout = loadKeyboardLayout();
+                    setPitchError(!saveKeyboardLayout({ ...layout, startingMidi: Number(event.target.value) }).ok);
+                  }}>
+                  {startingNotes(octaves).map((note) => <option key={note} value={note}>{midiToPitch(note)}</option>)}
+                </select>
+              </div>
+
               <Popover
                 label="Metronome"
                 align="end"
@@ -930,6 +962,7 @@ export default function Home() {
               </Popover>
             </div>
             <PedalControls locked={needsCalibration} active={liveStatus.state === "playing" && countInBeat === null && !audioPreparing} clearRef={pedalClearRef} onTransition={state => { session.flushNotes(); recorder.pedals(state); }} />
+            {pitchError && <p role="alert" className="w-full text-[14px] text-danger">Could not save the starting note. Enable browser storage and retry.</p>}
             {metronomeError && <p role="alert" className="w-full text-center text-[14px] text-danger lg:text-left">{metronomeError}</p>}
           </div>
         </div>
