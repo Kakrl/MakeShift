@@ -50,6 +50,7 @@ async function newDriver() {
     "--use-fake-device-for-media-stream",
     "--autoplay-policy=no-user-gesture-required",
     "--no-sandbox",
+    "--disable-dev-shm-usage",
   );
   return new Builder().forBrowser("chrome").setChromeOptions(options).build();
 }
@@ -129,9 +130,10 @@ async function horizontalOverflow(driver, dialogSelector) {
 const results = { "3.4.1": {} };
 let failed = false;
 
-const driver = await newDriver();
-try {
-  for (const viewport of VIEWPORTS) {
+// A fresh browser per viewport keeps CI memory bounded.
+for (const viewport of VIEWPORTS) {
+  const driver = await newDriver();
+  try {
     await setViewport(driver, viewport);
     for (const page of PAGES) {
       const key = `${viewport.name} ${page.path}${page.firstVisit ? " (welcome)" : ""}`;
@@ -156,9 +158,9 @@ try {
         results["3.4.1"][key] = `FAIL: ${error.message.split("\n")[0]}`;
       }
     }
+  } finally {
+    await driver.quit();
   }
-} finally {
-  await driver.quit();
 }
 
 console.log(JSON.stringify(results, null, 2));
