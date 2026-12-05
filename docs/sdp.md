@@ -47,10 +47,9 @@ detection-accuracy requirement retain their own evidence criteria.
 
 ## Browser audio verification scope (#306)
 
-The Carl Xu assignment in #306 uses representative browser and physical
-audio evidence. The [verification record](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope)
-defines the delivery scope and links the executed cases. The broader product
-requirements and related issues retain their own test mappings.
+The [#306 verification results](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope)
+link the browser and physical audio checks for sampled output, volume,
+initial count-in, recorded preview, tab-return recovery, and readiness.
 
 ## Recording playback extension (issue #130)
 
@@ -205,10 +204,10 @@ pending in the [manual procedure](../tests/manual/2026-10-27_CI-04.md).
 
 ## Official address and impersonation response (#199)
 
-Before public promotion, Carl Xu confirms the official production address
-(currently <https://make-shift-chi.vercel.app>, confirmation pending) and owns
-monthly lookalike checks and provider reports; Jadden Picardal keeps
-user-facing links consistent. Camera prompt redesign and database changes are
+Carl Xu confirmed <https://make-shift-chi.vercel.app> as the official
+production address and owns monthly lookalike checks and provider reports.
+Jadden Picardal accepted the backup monitoring role and keeps user-facing
+links consistent. Camera prompt redesign and database changes are
 out of scope. Procedure: [deployment](deployment.md#official-address-and-impersonation-response-199);
 tests SEC-01 and SEC-02.
 
