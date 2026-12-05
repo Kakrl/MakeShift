@@ -51,7 +51,7 @@ it separates existing behavior from planned work and links implementation issues
 | `frontend/src/diagnostics/` | Shared bounded metrics and explicit camera-video registry |
 | `frontend/src/events/` | Shared browser note schema, clocks, session dispatch and audio adapter |
 | `frontend/src/cv/` | ArUco marker detection, homography, keyboard geometry, falling-notes geometry, bounded home Vision camera worker owner, legacy shadow worker and per-finger contact state |
-| `frontend/src/lib/` | Shared utilities: versioned `localStorage` access, the recordings API types/validation used by client and server, the shared-name word filter, and the latest GitHub release lookup for `/about` |
+| `frontend/src/lib/` | Shared utilities: versioned `localStorage` access, the recordings API types/validation used by client and server, and the shared-name word filter |
 | `frontend/src/app/api/` | Server routes; `/api/health` checks the recordings database, `/api/recordings` lists, reads, uploads and deletes shared recordings |
 | `frontend/src/server/` | Server-only Supabase access and recordings route handlers (never import from client code) |
 | `supabase/` | Supabase CLI config and SQL migrations for shared recordings |
@@ -100,6 +100,7 @@ it separates existing behavior from planned work and links implementation issues
 | C++ formatting | `clang-format --dry-run --Werror` on changed files (`.clang-format`, clang-format 17) |
 | RCA automation | `node --test tests/automation/rca.test.cjs` (Node 22); CI: `rca-tests.yml` |
 | SBOM workflow | `actionlint .github/workflows/sbom.yml`; `node --test tests/automation/sbom.test.cjs`; generate with Syft v1.55.0 and run `node tests/automation/validate-sbom.cjs <SBOM.cdx.json>`; CI: `sbom.yml` |
+| Release workflow | `actionlint .github/workflows/release.yml`; verify the package smoke check in the PR Actions run and release attachment after dispatch on `main`; CI: `release.yml` |
 | Dependency review workflow | `actionlint .github/workflows/dependency-review.yml`; verify clean and known-vulnerable dependency changes through GitHub Actions; record run/job evidence in the inventory |
 
 Frontend CI also runs when the tracked Vision WASM bundle changes. For the

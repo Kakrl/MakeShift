@@ -22,6 +22,7 @@ Native tests remain native evidence and cannot prove browser integration.
 | 2.3 | Under 50 ms physical press to audible output; bounded frames and local events | 2.3.1 physical verification remains planned; #30 delivers estimation only (2.3.7); #38 software stages (2.3.2), #37 bounded frames. Native 2.3.3–2.3.5 remain native only |
 | 2.4 | Timestamp-aware velocity estimation and browser amplitude response | 2.4.1–2.4.2; #34, #35 |
 | 3.2 | Feedback consumes the same press/session state as audio and recording | 3.2.1–3.2.2; #28, #24, #88 |
+| 3.1, packaging checkpoint | About shows the installed build's product version. The release tag and build package identify that same version and source revision | 3.1.5, REL-01, REL-02; #330 |
 | 4.1, 4.2 | Browser MIDI recording lifecycle and actual export | 4.1.1–4.1.7, 4.2.2–4.2.3; #88, #65. Persistence test 4.2.1 remains separately planned |
 | 5.1, 5.2 | Browser-only playing, HTTPS assets and permissions; no per-note network dependency | 5.1.1, 5.2.1–5.2.3; #89 |
 | 5.3 | Application/model readiness measured separately from warm note latency | 5.3.1; #89, #38 |

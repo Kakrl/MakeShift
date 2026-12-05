@@ -34,6 +34,15 @@ Implementation belongs to #28, #34, #35, #37, #86–#89 and related issues liste
 in the architecture. #85 changes documentation only. External SDP/V&V links
 below remain historical planning sources; this update does not edit them.
 
+## Packaging and release (issue #330)
+
+The web app carries a product version in the frontend package manifest. About
+shows that version, and release CI packages the runnable Linux x64 web server
+with the version and source commit. Maintainers dispatch publication from
+`main` after review and frontend checks. See
+[Version Traceability](dev_process.md#version-traceability) and the
+[verification inventory](../tests/verification_test_inventory.md#release-verification).
+
 ## Latency estimation delivery (issue #30)
 
 Issue #30 now delivers software-based latency estimation and sensitivity
