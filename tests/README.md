@@ -35,7 +35,8 @@ Playwright Chromium. Local log files can go in `frontend/test-results/`.
 
 The [#306 completion record](manual/2026-12-03_306-browser-audio.md#306-completion-scope)
 links the cold-readiness measurements, digital audio results, physical audio
-and MIDI captures, and initial SEC-02 search. The older SP-03 reports document
+and MIDI captures, and the initial SEC-02 search and ownership confirmations.
+The older SP-03 reports document
 sampled-bank selection and full-range listening.
 
 ## Frontend CV cleanup (#297)
