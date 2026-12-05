@@ -19,6 +19,7 @@ MakeShift/
 │       ├── preview.yml              # Vercel preview link for PRs labeled preview-link
 │       ├── rca.yml                  # validate RCA evidence; publish after merge
 │       ├── rca-tests.yml            # regression tests for RCA automation
+│       ├── release.yml              # versioned web package and GitHub Release
 │       ├── sbom.yml                 # Syft CycloneDX generation, validation and artifact upload
 │       └── testing.yml              # pytest, CMake build, CTest
 ├── backend/
@@ -320,6 +321,29 @@ Verification before claiming the gate works:
 4. Close the disposable PR and remove its test change. Record both job URLs
    in DEP-01 in the inventory. A permissions error, static lint pass or scanner
    documentation alone does not satisfy this rejection test.
+
+### Version Traceability
+
+The MakeShift product version is the `version` field in
+[`frontend/package.json`](../frontend/package.json). Keep the root package
+entries in `frontend/package-lock.json` in sync. About reads the manifest
+at build time and displays the running app's version.
+
+Use `MAJOR.MINOR.PATCH` for stable releases. Increment major for breaking
+changes, minor for compatible features, and patch for compatible fixes.
+Each published release uses a `v` prefix, so product version `0.7.2` uses
+tag `v0.7.2`. Change the version through a reviewed PR before publishing.
+Leave existing release tags at their original commits.
+
+[`release.yml`](../.github/workflows/release.yml) packages the application
+on relevant PRs. After the version PR merges and Frontend CI passes on
+`main`, select **Actions → Package and publish MakeShift → Run workflow**
+with branch `main`. The workflow checks the manifest and lockfile, starts the
+extracted package and checks its About page and Vision asset. It retains a
+version-and-commit-named Actions artifact and publishes the same archive on a
+GitHub Release. The tag points to the verified build commit. Take the
+version, tag and commit from the archive's `build-info.json` when checking
+release evidence. See [setup and access instructions](deployment.md#run-a-published-build).
 
 ### Software Bill of Materials (SBOM)
 
