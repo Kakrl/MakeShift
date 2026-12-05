@@ -1,7 +1,7 @@
 # Live playing readiness (#24)
 
 `frontend/src/events/liveSession.ts` owns readiness independently of React.
-The home page prepares audio from Enable audio (or Record) and immediately opens
+The home page prepares audio from Turn on sound (or Record) and immediately opens
 a fresh #86 `NoteSession`. Start/resume count-ins synchronously gate live input (#205), including audio startup. Camera, calibration and contact tracking continue.
 The CV coordinator calls `session.noteOn` / `session.noteOff` with the captured
 session identity, press identity and note values. These methods construct the
@@ -16,18 +16,19 @@ Broader recording verification remains #88.
 
 | From | Input / condition | To / action |
 | :--- | :--- | :--- |
-| stopped, interrupted, error | Enable audio or Record with fresh compatible calibration and tracking | starting; initialize/resume audio |
+| stopped, interrupted, error | Turn on sound or Record with fresh compatible calibration and tracking | starting; initialize/resume audio |
 | starting | initialization succeeds, same request, readiness still valid | ready; activate live playback |
-| starting | initialization rejects | error; show Enable audio retry action |
+| starting | initialization rejects | error; show Turn on sound retry action |
 | ready | activation requested, audio ready and observations fresh | playing; new UUID, reset sequence and press identities |
 | starting, ready, playing | invalid calibration, detector failure, expired observations, background | interrupted; cancel startup, retire identity, release notes, close recording |
 | interrupted after backgrounding during live play | foreground with fresh compatible markers and hand tracking | starting; try to resume the existing piano graph, then open a new live session |
-| ready, playing | audio suspension, close, processor failure or overload | interrupted; release and offer Enable audio retry |
+| ready, playing | audio suspension, close, processor failure or overload | interrupted; release and offer Turn on sound retry |
 | playing | malformed/out-of-order current input or audio rejection | interrupted; shared #86 fail-closed policy |
 | playing | recording Pause / Stop | playing; pause / close MIDI take, keep sound active |
+| playing | Home Lowest C changes outside recording | playing; clear held voices, keep calibrated tracking and wait for held keys to be pressed again |
 | starting | Stop recording | stopped; cancel pending startup |
 | any | navigation/unmount or explicit session stop | stopped; cancel startup and release notes |
-| interrupted/error | compatible observations recover outside the tab-return path | stays interrupted/error; Enable audio or Record required |
+| interrupted/error | compatible observations recover outside the tab-return path | stays interrupted/error; Turn on sound or Record required |
 
 Repeated Play while starting/playing and play-before-ready are rejected.
 Stop is idempotent. Readiness loss only interrupts starting, ready or playing
@@ -41,7 +42,8 @@ Held notes are retired at count-in entry and require release plus a fresh press 
 ## Calibration and tracking policy
 
 The controller validates the complete #87 result against the current camera,
-marker corners and implemented layout. A boolean never authorizes playback.
+marker corners and physical layout. The stored starting pitch does not affect
+calibration compatibility. A boolean never authorizes playback.
 Changes to a valid calibration result also retire the old session. Camera,
 sheet or layout incompatibility needs restoration of the original configuration
 or recalibration; see [calibration recovery](calibration.md).
@@ -53,9 +55,9 @@ captured on the main thread before readback/transfer, and its musical session ID
 is captured before processing. Results older than 500 ms and obsolete camera,
 reset-epoch or session results cannot become new notes. Worker failure offers
 Reload tracker and releases the musical session. Camera loss resets Vision and
-requires another explicit Set reference request.
+requires another explicit Scan keyboard request.
 
-The temporary Set reference button captures an empty keyboard with all four
+The temporary Scan keyboard button captures an empty keyboard with all four
 markers. Saved calibration still gates playback; it does not seed Vision's
 reference image. A blocked reference check preserves accepted geometry and held
 keys. Successful empty reference refreshes clear the old key snapshot without
@@ -77,12 +79,12 @@ On return, a fresh compatible Vision snapshot triggers one attempt to resume
 the existing audio graph if piano was playing before backgrounding. The worklet
 must acknowledge the previous session's reset before the new session can play.
 If the attempt fails or reaches the 1.5-second timeout, recovery requires
-selecting Enable audio, even after more fresh tracking observations.
+selecting Turn on sound, even after more fresh tracking observations.
 Recordings and metronome clicks stay stopped.
 
 Route unmount releases sound and closes the recorder and count-in context. The
 shared browser synthesizer remains reusable for the Audio check route. Audio
-startup failures and audio interruptions during ordinary play offer Enable audio
+startup failures and audio interruptions during ordinary play offer Turn on sound
 or Record for reactivation.
 The UI's single primary status describes the recovery action, with a calibration
 link beside that status only when calibration is relevant. Stop is available
@@ -94,17 +96,17 @@ while audio initialization is pending.
 The displayed message comes from that reason, including while stopped or already
 interrupted. Precedence is backgrounding, calibration validity, camera identity,
 decoded dimensions, facing mode, layout, missing markers/geometry disagreement,
-tracking failure/freshness, audio recovery, then ready/playing/Enable audio.
+tracking failure/freshness, audio recovery, then ready/playing/Turn on sound.
 An audio startup in progress takes precedence over a previous audio error.
 Unavailable camera data never establishes sheet movement. Detector failure
 offers Reload tracker; a temporary tracking pause asks the user to keep the
-view clear. Recovered tracking or alignment requires explicit Enable audio;
+view clear. Recovered tracking or alignment requires explicit Turn on sound;
 no old session or held notes are replayed. Audio and count-in audio failures
 retain their own retry reasons. The generic camera-panel recalibration banner
 is removed, avoiding contradictory calibration advice and duplicate status
 announcements. The ordinary legend is outside the live announcement region.
 Its visible text tells users to allow about ten seconds after realigning and
-to select Enable audio once ready; the wait is not limited to screen-reader copy.
+to select Turn on sound once ready; the wait is not limited to screen-reader copy.
 
 The camera overlay compares saved and last complete scan sheet-reference
 outlines, with solid/dashed strokes and a text legend. These are marker-center

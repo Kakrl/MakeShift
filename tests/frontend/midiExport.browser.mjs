@@ -23,7 +23,7 @@ try {
   await page.goto(process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000");
   // Takes live in the songs dialog: My recordings, then the take's own view.
   const openTake = async (name) => {
-    await page.getByRole("button", { name: "My recordings", exact: true }).click();
+    await page.getByRole("button", { name: "My recordings (1)", exact: true }).click();
     await page.getByRole("dialog", { name: "Songs" }).getByRole("button", { name: new RegExp(`^${name}`) }).click();
   };
   await openTake("Export regression");
@@ -42,10 +42,11 @@ try {
     assert.equal(bytes.readUInt16BE(12), 128);
     assert.equal(bytes.toString("ascii", 14, 18), "MTrk");
     assert.equal(bytes.readUInt32BE(18), bytes.length - 22);
-    // Tempo 120; C3 on at tick 0, velocity round(80/100*127)=102;
+    // Tempo 120 and 4/4; C3 on at tick 0, velocity round(80/100*127)=102;
     // C3 off at tick 128 (500 ms), then end of track.
     assert.deepEqual([...bytes.subarray(22)], [
       0, 255, 81, 3, 7, 161, 32,
+      0, 255, 88, 4, 4, 2, 24, 8,
       0, 144, 48, 102,
       129, 0, 128, 48, 102,
       0, 255, 47, 0,
@@ -59,10 +60,10 @@ try {
   await page.getByLabel("Recording name", { exact: true }).press("Enter");
   await page.reload();
   await openTake("Renamed take");
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete recording", exact: true }).click();
   await page.reload();
-  await page.getByText("No recordings yet.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "My recordings", exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(`PASS: library reload, rename/delete, two named MIDI downloads and exact bytes (${await browser.version()})`);
 } finally {

@@ -1,16 +1,34 @@
 import { readStored, writeStored } from "../../lib/storage";
 
-export const DEFAULT_VOLUME = 100;
-export const MAX_VOLUME = 200;
+export const DEFAULT_VOLUME = 50;
+export const MAX_VOLUME = 100;
+
+function inVolumeRange(value: unknown, maximum: number): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= maximum;
+}
+
 export function validVolume(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= MAX_VOLUME;
+  return inVolumeRange(value, MAX_VOLUME);
 }
-// Quadratic travel: 100% is unity input gain; 200% supplies +12 dB before dynamics.
+
+// The midpoint is unity and the maximum doubles the signal before compression.
 export function volumeGain(value: number): number {
-  return (value / 100) ** 2;
+  return value / DEFAULT_VOLUME;
 }
-export const loadVolume = () => readStored("piano-volume", 1, DEFAULT_VOLUME, validVolume);
-export const saveVolume = (value: number) => writeStored("piano-volume", 1, value);
+
+export function loadVolume() {
+  const stored = readStored<number | null>("piano-volume", 2, null, validVolume);
+  if (stored !== null) return stored;
+
+  const legacy = readStored("piano-volume", 1, 100, (value): value is number => inVolumeRange(value, 200));
+  if (legacy === 0) return 0;
+
+  // Use the closest audible slider position to the old full-velocity gain.
+  const migrated = Math.round(DEFAULT_VOLUME * (legacy / 100) ** 2);
+  return Math.min(MAX_VOLUME, Math.max(1, migrated));
+}
+
+export const saveVolume = (value: number) => writeStored("piano-volume", 2, value);
 
 /** Stereo-linked compression after gain; the sample renderer retains its headroom. */
 export function createPianoOutput(context: BaseAudioContext) {

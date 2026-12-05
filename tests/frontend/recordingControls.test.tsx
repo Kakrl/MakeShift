@@ -116,7 +116,7 @@ vi.mock("next/dynamic", async () => {
 import { browserAudio } from "../../frontend/src/app/audio/audioEngine";
 import Home from "../../frontend/src/app/page";
 import Coordinator from "../../frontend/src/app/CVOverlayCoordinator";
-import { saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
+import { loadKeyboardLayout, saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
 import { getPlayAlong } from "../../frontend/src/app/midi/playAlong";
 
 let root: Root;
@@ -184,9 +184,9 @@ beforeEach(async () => {
   await act(async () => root.render(<Home />));
   await advance(0);
   // Click audio starts off; individual metronome cases explicitly enable it.
-  const metronome = host.querySelector<HTMLButtonElement>('button[aria-label="Toggle metronome"]');
+  const metronome = host.querySelector<HTMLButtonElement>('button#metronome[role="switch"]');
   if (!metronome) throw new Error("Metronome control missing");
-  expect(metronome.getAttribute("aria-pressed")).toBe("false");
+  expect(metronome.getAttribute("aria-checked")).toBe("false");
   await keys();
 });
 
@@ -199,6 +199,17 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+function soundAvailable(): boolean {
+  const sound = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound");
+  return sound !== undefined && !sound.disabled;
+}
+
+function metronomeSwitch(): HTMLButtonElement {
+  const result = host.querySelector<HTMLButtonElement>('button#metronome[role="switch"]');
+  if (!result) throw new Error("Missing metronome switch");
+  return result;
+}
 
 function button(label: string): HTMLButtonElement {
   const result = host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
@@ -245,8 +256,71 @@ async function start() {
   expect(button("Pause recording").disabled).toBe(false);
 }
 
+const lowestC = () => host.querySelector<HTMLSelectElement>("#lowest-c")!;
+async function chooseStartingNote(midi: number) {
+  await act(async () => {
+    const select = lowestC();
+    select.value = String(midi);
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+}
+
+it("changes Lowest C on Home with existing calibration and records the new pitches", async () => {
+  const calibration = localStorage.getItem("makeshift.calibration.v2");
+  await click(button("Turn on sound"));
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(48, 0.45);
+  await chooseStartingNote(60);
+  expect(lowestC().value).toBe("60");
+  expect(localStorage.getItem("makeshift.calibration.v2")).toBe(calibration);
+  expect(browserAudio.pauseInput).toHaveBeenCalledTimes(1);
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
+  await keys();
+  await keys(1);
+  await advance(0);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(61, 0.45);
+  expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("C#4");
+  expect(fixtures.initializeAudio).toHaveBeenCalledTimes(1);
+  await keys();
+
+  await start();
+  await keys(0);
+  await advance(100);
+  await click(button("Stop recording"));
+  expect(fixtures.takes.at(-1)?.notes[0]).toMatchObject({ pitch: "C4", durationMs: 100 });
+  await chooseStartingNote(72);
+  expect(fixtures.takes.at(-1)?.notes[0].pitch).toBe("C4");
+});
+
+it("locks Lowest C through count-in, recording and pause and defers another tab's preference", async () => {
+  await click(button("Start recording"));
+  expect(lowestC().disabled).toBe(true);
+  await chooseStartingNote(60);
+  expect(loadKeyboardLayout().startingMidi).toBe(48);
+  await countIn();
+  expect(lowestC().disabled).toBe(true);
+  await keys(0);
+  await advance(100);
+  await click(button("Pause recording"));
+  expect(lowestC().disabled).toBe(true);
+  await act(async () => {
+    localStorage.setItem("makeshift:keyboard-layout:v1", JSON.stringify({
+      ...loadKeyboardLayout(), startingMidi: 60,
+    }));
+    window.dispatchEvent(new window.StorageEvent("storage", { key: "makeshift:keyboard-layout:v1" }));
+  });
+  expect(lowestC().value).toBe("48");
+  await click(button("Resume recording"));
+  expect(lowestC().disabled).toBe(true);
+  await click(button("Stop recording"));
+  expect(lowestC().disabled).toBe(false);
+  expect(lowestC().value).toBe("60");
+  expect(fixtures.takes.at(-1)?.notes[0].pitch).toBe("C3");
+});
+
 it("uses one recovery announcement and preserves calibrated/current alignment through displacement, misses and restoration", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
   await click(enable);
   await keys(0);
   const saved = localStorage.getItem("makeshift.calibration.v2");
@@ -255,7 +329,7 @@ it("uses one recovery announcement and preserves calibrated/current alignment th
   const status = host.querySelector('[role="status"]')!;
   expect(status.textContent).toContain("sheet or camera may have moved");
   expect(host.textContent).not.toContain("Saved data is checked before playing");
-  expect(enable.disabled).toBe(true);
+  expect(soundAvailable()).toBe(false);
   expect(host.querySelector('a[href="/calibration"]')?.textContent).toBe("Calibrate");
   expect(host.textContent).toContain("Calibrated position (solid)");
   expect(host.textContent).toContain("Current position unavailable");
@@ -266,40 +340,40 @@ it("uses one recovery announcement and preserves calibrated/current alignment th
   expect(host.textContent).toContain("Current position unavailable");
   fixtures.markerShift = 0;
   await advance(10_000);
-  expect(status.textContent).toContain("Select Enable audio");
+  expect(status.textContent).toContain("Select Turn on sound");
   expect(status.textContent).not.toMatch(/calibrat/i);
-  expect(enable.disabled).toBe(false);
+  expect(soundAvailable()).toBe(true);
   expect(host.querySelector('a[href="/calibration"]')).toBeNull();
 });
 
 it("offers audio recovery without recalibration and names camera changes without alleging sheet movement", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
   await click(enable);
   await act(async () => fixtures.invalidate?.());
   expect(host.querySelector('[role="status"]')?.textContent).toContain("Audio interrupted");
   expect(host.querySelector('a[href="/calibration"]')).toBeNull();
-  expect(enable.disabled).toBe(false);
+  expect(soundAvailable()).toBe(true);
   fixtures.cameraDevice = "camera-2";
   await frame();
   expect(host.querySelector('[role="status"]')?.textContent).toContain("camera changed");
   expect(host.querySelector('[role="status"]')?.textContent).not.toContain("moved");
   expect(host.textContent).not.toContain("Sheet-reference alignment");
-  expect(enable.disabled).toBe(true);
+  expect(soundAvailable()).toBe(false);
 });
 
 it("announces temporary tracking pause and explicit audio recovery without calibration advice", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
   await click(enable);
   await keys(0);
   await act(async () => { now += 600; await vi.advanceTimersByTimeAsync(600); });
   expect(host.querySelector('[role="status"]')?.textContent).toContain("Tracking paused");
   expect(host.querySelector('a[href="/calibration"]')).toBeNull();
-  expect(enable.disabled).toBe(true);
+  expect(soundAvailable()).toBe(false);
   const calls = vi.mocked(browserAudio.noteOn).mock.calls.length;
   await keys(0);
-  expect(host.querySelector('[role="status"]')?.textContent).toContain("Select Enable audio");
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("Select Turn on sound");
   expect(host.querySelector('a[href="/calibration"]')).toBeNull();
-  expect(enable.disabled).toBe(false);
+  expect(soundAvailable()).toBe(true);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(calls);
 });
 
@@ -344,11 +418,17 @@ it("accepts a black-key offset from the Vision snapshot", async () => {
   await advance(0);
   expect(host.querySelector('[data-key-midi="49"][data-key-active="true"]')?.getAttribute("fill"))
     .toBe("var(--color-blue)");
+  expect(host.querySelector('[data-key-midi="49"]')?.getAttribute("points"))
+    .not.toBe(host.querySelector('[data-key-target="49"]')?.getAttribute("points"));
+  expect(host.querySelector('[data-key-hatch="49"]')?.getAttribute("d")).toMatch(/^M.+L/);
+  expect(host.querySelector('[data-key-contact="49"]')?.getAttribute("fill"))
+    .toBe("var(--color-yellow)");
   expect(host.querySelector('[data-key-kind="white"][data-key-active="true"]')).toBeNull();
 
   await keys(); await advance(0);
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
   expect(host.querySelector('[data-key-active="true"]')).toBeNull();
+  expect(host.querySelector('[data-key-contact]')).toBeNull();
 });
 
 it("switches the output when the Vision key snapshot changes", async () => {
@@ -411,8 +491,8 @@ it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after 
     expect(browserAudio.releaseAll).toHaveBeenCalled();
   });
   expect(fixtures.takes.at(-1)?.notes[0]).toMatchObject({ pitch: "C3", durationMs: 100 });
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!;
-  expect(enable.disabled).toBe(true);
+  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  expect(soundAvailable()).toBe(false);
   localStorage.setItem("makeshift.calibration.v2", JSON.stringify({ ...oldCalibration, layout }));
   await advance(10_000);
   await click(enable);
@@ -471,7 +551,7 @@ it("requires release and a fresh press for keys held across resume", async () =>
   expect(notes[1]).toMatchObject({ pitch: notes[0].pitch, startMs: 750, durationMs: 100 });
   expect(notes[2]).toMatchObject({ startMs: 750, durationMs: 100 });
   expect(notes[2].pitch).not.toBe(notes[0].pitch);
-  expect(host.textContent).toContain("1 recording");
+  expect(button("My recordings (1)")).toBeTruthy();
   expect(button("Start recording").disabled).toBe(false);
 });
 
@@ -516,11 +596,12 @@ it("Stop during resume count-in preserves the take and cancels the pending resum
   expect(button("Stop recording").disabled).toBe(true);
 });
 
-it("No, delete it removes the stopped take from the library and storage after both confirmations", async () => {
+it("Delete removes the stopped take from the library and storage after both confirmations", async () => {
   const confirm = vi.fn(() => true);
   dom.window.confirm = confirm;
+  const deleteRecording = () => [...document.querySelectorAll('[role="alertdialog"] button')].find(item => item.textContent?.trim() === "Delete recording") as HTMLButtonElement | undefined;
   const stored = () => JSON.parse(localStorage.getItem("makeshift:recordings:v1") ?? "[]") as Recording[];
-  const discard = () => [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "No, delete it")!;
+  const discard = () => [...document.querySelectorAll('[role="dialog"] button')].find(item => item.textContent?.trim() === "Delete") as HTMLButtonElement;
   await start();
   await keys(0);
   await advance(200);
@@ -529,11 +610,14 @@ it("No, delete it removes the stopped take from the library and storage after bo
   expect(stored()).toHaveLength(1);
 
   await act(async () => discard().click());
+  expect(deleteRecording()).toBeTruthy();
+  await act(async () => deleteRecording()!.click());
 
-  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(stored()).toEqual([]);
-  expect(host.textContent).toContain("No recordings yet.");
+  expect(button("My recordings")).toBeTruthy();
 });
 
 it("cancels an initial count-in without making a take", async () => {
@@ -542,7 +626,7 @@ it("cancels an initial count-in without making a take", async () => {
   await click(button("Stop recording"));
   await countIn();
   expect(fixtures.takes).toEqual([]);
-  expect(host.textContent).toContain("No recordings yet.");
+  expect(button("My recordings")).toBeTruthy();
   expect(button("Start recording").disabled).toBe(false);
 });
 
@@ -614,8 +698,8 @@ it.each(["tab switch", "page restoration"])("resumes live piano after %s but kee
   expect(button("Start recording").disabled).toBe(true);
   expect(host.textContent).toContain("background");
   // Kept without the save question: the person never chose to stop.
-  expect(document.body.textContent).toContain("1 recording");
-  expect(document.body.textContent).not.toContain("Would you like to save");
+  expect(button("My recordings (1)")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("Keep this recording?");
   hidden.mockReturnValue(false);
   if (method === "tab switch") {
     await act(async () => document.dispatchEvent(new dom.window.Event("visibilitychange")));
@@ -651,17 +735,22 @@ it("shows accepted sounding notes and clears them on interruption", async () => 
   await start(); await keys(0); await advance(0);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("C3");
   expect(host.querySelector('[data-key-midi="48"][data-key-active="true"]')?.getAttribute("fill"))
-    .toBe("var(--color-red)");
+    .toBe("var(--color-blue)");
+  expect(host.querySelector('[data-key-midi="48"]')?.getAttribute("points"))
+    .not.toBe(host.querySelector('[data-key-target="48"]')?.getAttribute("points"));
+  expect(host.querySelector('[data-key-contact="48"]')).not.toBeNull();
   await click(button("Stop recording")); await keys(0, 2); await advance(100);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("D3");
+  expect(host.querySelectorAll('[data-key-contact]')).toHaveLength(2);
   await act(async () => window.dispatchEvent(new window.Event("pagehide"))); await advance(0);
   expect(host.querySelector('[aria-label="Sounding notes"]')).toBeNull();
   expect(host.querySelector('[data-key-active="true"]')).toBeNull();
+  expect(host.querySelector('[data-key-contact]')).toBeNull();
 });
 
 it("keeps recording through an accepted empty reference refresh", async () => {
   await start(); await keys(0); await advance(20); await keys();
-  await click(button("Set reference")); await frame();
+  await click(button("Scan keyboard")); await frame();
   expect(button("Pause recording").disabled).toBe(false);
   expect(fixtures.takes).toHaveLength(0);
   await keys(4); await advance(20); await keys(); await click(button("Stop recording"));
@@ -677,9 +766,22 @@ it("records a same-turn press before Stop drains deferred consumers", async () =
 
 it("requests a reference using the temporary control without changing saved calibration", async () => {
   const saved = localStorage.getItem("makeshift.calibration.v2");
-  await click(button("Set reference")); await frame();
-  expect(host.querySelector('[data-vision-status]')?.textContent).toContain("Reference captured");
+  await click(button("Scan keyboard")); await frame();
+  expect(host.querySelector('[data-vision-status]')?.textContent).toContain("Keyboard scanned");
   expect(localStorage.getItem("makeshift.calibration.v2")).toBe(saved);
+});
+
+it("shows a failed rescan beside Tracking while the previous reference stays live", async () => {
+  await click(button("Scan keyboard")); await frame();
+  const status = () => host.querySelector('[data-vision-status]')!;
+  expect(status().classList.contains("sr-only")).toBe(true);
+  fixtures.missNextDetection = true; await frame();
+  expect(status().textContent).toContain("Scan didn't finish");
+  expect(status().classList.contains("sr-only")).toBe(false);
+  expect(host.textContent).toContain("Tracking");
+  await click(button("Scan keyboard")); await frame();
+  expect(status().textContent).toContain("Keyboard scanned");
+  expect(status().classList.contains("sr-only")).toBe(true);
 });
 
 it.each([0, 500, 1000, 1500, 1999])("cancels start/resume at %i ms without replaying gated contacts", async elapsed => {
@@ -702,7 +804,7 @@ it.each([0, 500, 1000, 1500, 1999])("cancels start/resume at %i ms without repla
 });
 
 it("discards count-in notes and preserves free play before, during pause and after Stop", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
   await click(enable);
   expect(fixtures.initializeAudio).toHaveBeenCalled();
   vi.mocked(browserAudio.noteOn).mockClear();
@@ -730,7 +832,7 @@ it("discards count-in notes and preserves free play before, during pause and aft
 });
 
 it("releases free-play notes when calibration becomes invalid", async () => {
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!);
+  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
   await keys(0);
   vi.mocked(browserAudio.releaseAll).mockClear();
   localStorage.removeItem("makeshift.calibration.v2");
@@ -744,7 +846,7 @@ it("releases free-play notes when calibration becomes invalid", async () => {
 
 
 it("invalidates free play on frame loss without waiting for the marker interval", async () => {
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!);
+  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
   await keys(0);
   vi.mocked(browserAudio.releaseAll).mockClear();
   vi.spyOn(HTMLVideoElement.prototype, "readyState", "get").mockReturnValue(0);
@@ -760,7 +862,7 @@ it("invalidates free play on frame loss without waiting for the marker interval"
 it("ignores pending free-play audio initialization after calibration loss", async () => {
   let resolveAudio!: () => void;
   fixtures.initializeAudio.mockImplementation(() => new Promise<void>(resolve => { resolveAudio = resolve; }));
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Enable audio")!);
+  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
   localStorage.removeItem("makeshift.calibration.v2");
   await advance(10_000);
   await frame();
@@ -812,8 +914,8 @@ it.each([[4,4,500],[3,4,500],[6,8,250],[7,8,250],[2,2,1000]])(
   });
 
 it("accompanies live playing and recording, silences pause, resumes and keeps clicks out of the take", async () => {
-  await click(button("Toggle metronome"));
-  await click(button("Enable audio"));
+  await click(metronomeSwitch());
+  await click(button("Turn on sound"));
   await advance(1000);
   expect(fixtures.clicks).toHaveBeenCalled();
   expect(fixtures.takes).toHaveLength(0);
@@ -841,15 +943,15 @@ it("accompanies live playing and recording, silences pause, resumes and keeps cl
   actual.downloadMidi(fixtures.takes[0]);
   const bytes = Buffer.from(uri.split(",")[1], "base64");
   expect(midiNoteEvents(bytes)).toHaveLength(2); // one piano note-on and note-off
-  await click(button("Toggle metronome"));
+  await click(metronomeSwitch());
   const mutedClicks = fixtures.clicks.mock.calls.length;
   await advance(1000);
   expect(fixtures.clicks).toHaveBeenCalledTimes(mutedClicks);
 });
 
 it("keeps standalone clicks running when only piano readiness is interrupted", async () => {
-  await click(button("Toggle metronome"));
-  await click(button("Enable audio"));
+  await click(metronomeSwitch());
+  await click(button("Turn on sound"));
   await advance(500);
   await act(async () => fixtures.invalidate?.());
   const count = fixtures.clicks.mock.calls.length;
@@ -863,8 +965,8 @@ it("can enable metronome after StrictMode effect cleanup and setup", async () =>
   await act(async () => root.render(createElement(StrictMode, null, createElement(Home))));
   await advance(0);
   await keys();
-  await click(button("Toggle metronome"));
-  await click(button("Enable audio"));
+  await click(metronomeSwitch());
+  await click(button("Turn on sound"));
   const before = fixtures.clicks.mock.calls.length;
   await advance(600);
   expect(fixtures.clicks.mock.calls.length).toBeGreaterThan(before);
@@ -886,14 +988,14 @@ it("Stop rejects click-audio preparation that finishes after the pending recordi
 it("runs metronome without calibration, camera readiness or enabling piano audio", async () => {
   localStorage.removeItem("makeshift.calibration.v2");
   await advance(10000); await frame();
-  expect(button("Enable audio").disabled).toBe(true);
+  expect(soundAvailable()).toBe(false);
   expect(button("Start recording").disabled).toBe(true);
   fixtures.initializeAudio.mockClear();
-  await click(button("Toggle metronome"));
+  await click(metronomeSwitch());
   await advance(1200);
   expect(fixtures.clicks.mock.calls.length).toBeGreaterThanOrEqual(2);
   expect(fixtures.initializeAudio).not.toHaveBeenCalled();
-  await click(button("Toggle metronome"));
+  await click(metronomeSwitch());
   const count = fixtures.clicks.mock.calls.length;
   await advance(1000); expect(fixtures.clicks).toHaveBeenCalledTimes(count);
 });
@@ -901,17 +1003,17 @@ it("runs metronome without calibration, camera readiness or enabling piano audio
 it("turning off while standalone audio is preparing cancels late playback", async () => {
   let resolve!: (ready: boolean) => void;
   fixtures.prepareClicks.mockImplementationOnce(() => new Promise<boolean>(done => { resolve = done; }));
-  await click(button("Toggle metronome"));
-  expect(button("Toggle metronome").getAttribute("aria-pressed")).toBe("true");
-  await click(button("Toggle metronome"));
+  await click(metronomeSwitch());
+  expect(metronomeSwitch().getAttribute("aria-checked")).toBe("true");
+  await click(metronomeSwitch());
   await act(async () => resolve(true));
   await advance(1200);
-  expect(button("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+  expect(metronomeSwitch().getAttribute("aria-checked")).toBe("false");
   expect(fixtures.clicks).not.toHaveBeenCalled();
 });
 
 it("stops standalone clicks on backgrounding without restarting them on return", async () => {
-  await click(button("Toggle metronome")); await advance(500);
+  await click(metronomeSwitch()); await advance(500);
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
   await act(async () => document.dispatchEvent(new dom.window.Event("visibilitychange")));
   const count = fixtures.clicks.mock.calls.length;
@@ -919,12 +1021,12 @@ it("stops standalone clicks on backgrounding without restarting them on return",
   hidden.mockReturnValue(false);
   await act(async () => document.dispatchEvent(new dom.window.Event("visibilitychange")));
   await advance(1000); expect(fixtures.clicks).toHaveBeenCalledTimes(count);
-  expect(button("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+  expect(metronomeSwitch().getAttribute("aria-checked")).toBe("false");
 });
 
 it("enables piano without preparing clicks and keeps playing after failed count-in preparation", async () => {
   fixtures.prepareClicks.mockResolvedValue(false);
-  await click(button("Enable audio"));
+  await click(button("Turn on sound"));
   expect(fixtures.prepareClicks).not.toHaveBeenCalled();
   await click(button("Start recording"));
   expect(host.textContent).toContain("Count-in audio could not start");
@@ -984,7 +1086,7 @@ it("plays Start and Resume count-offs with the toggle off, then records only pia
   await click(button("Start recording"));
   await countIn();
   expect(fixtures.clicks).toHaveBeenCalledTimes(4);
-  expect(button("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+  expect(metronomeSwitch().getAttribute("aria-checked")).toBe("false");
   await keys(0);
   await advance(200);
   await keys();
@@ -994,7 +1096,7 @@ it("plays Start and Resume count-offs with the toggle off, then records only pia
   await click(button("Resume recording"));
   await countIn();
   expect(fixtures.clicks).toHaveBeenCalledTimes(8);
-  expect(button("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+  expect(metronomeSwitch().getAttribute("aria-checked")).toBe("false");
   await advance(500);
   expect(fixtures.clicks).toHaveBeenCalledTimes(8);
   await click(button("Stop recording"));
@@ -1029,7 +1131,7 @@ it.each(["start", "resume"])("Stop cancels audible %s count-off with the toggle 
   expect(fixtures.clicks).toHaveBeenCalledTimes(clicks);
   expect(fixtures.takes).toHaveLength(action === "resume" ? 1 : 0);
   expect(button("Start recording").disabled).toBe(false);
-  expect(button("Toggle metronome").getAttribute("aria-pressed")).toBe("false");
+  expect(metronomeSwitch().getAttribute("aria-checked")).toBe("false");
 });
 
 function midiNoteEvents(bytes: Buffer) {
@@ -1090,7 +1192,7 @@ it.each([[20, 1, 1], [300, 32, 32]])("gates the full measure at %i BPM and %i/%i
 
 
 it.each([false, true])("keeps audible clicks while piano is gated (resume: %s)", async resume => {
-  await click(button("Toggle metronome"));
+  await click(metronomeSwitch());
   if (resume) { await start(); await click(button("Pause recording")); }
   const clicks = fixtures.clicks.mock.calls.length;
   await click(button(resume ? "Resume recording" : "Start recording"));
@@ -1125,7 +1227,7 @@ function dialogButton(label: RegExp) {
 }
 
 async function openPlayAlong() {
-  await click(button("My recordings"));
+  await click(button("My recordings (1)"));
   await click(dialogButton(/^Song/));
   return dialogButton(/^Play along$/);
 }
@@ -1144,7 +1246,7 @@ it("prepares piano audio from the Play along click and starts the song only once
   await advance(0);
   expect(getPlayAlong()?.title).toBe("Song");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  expect(button("Enable audio").disabled).toBe(true);
+  expect(soundAvailable()).toBe(false);
 
   // Leaving the page (e.g. for Tutorial) ends the song.
   const song = getPlayAlong()!;
@@ -1162,6 +1264,17 @@ it("keeps the songs dialog open with the reason when Play along cannot start aud
   expect(getPlayAlong()).toBeNull();
   expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain("Play along could not start");
   expect(dialogButton(/^Play along$/).disabled).toBe(false);
+});
+
+it("ends a Play Along round built for the previous range without changing the saved song", async () => {
+  await remountWithSong();
+  await click(await openPlayAlong());
+  const song = getPlayAlong()!;
+  expect(song.notes[0].midi).toBe(60);
+  await chooseStartingNote(60);
+  expect(getPlayAlong()).toBeNull();
+  expect(song.timeline.getSnapshot().state).toBe("disposed");
+  expect(button("My recordings (1)")).toBeTruthy();
 });
 
 // #225 diagnostics: message delivery is delayed independently of the real

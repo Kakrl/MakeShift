@@ -130,7 +130,7 @@ async function checkFirstLoadControls(viewport) {
       driver,
       await driver.findElement(By.css('button[aria-label="Start recording"]')),
       "Record control",
-      "Calibrate first to record",
+      "Calibrate first to play",
     );
 
     // Dev mode counts as calibrated, so Record itself must be on top.
@@ -201,8 +201,8 @@ async function checkCalibrationNav(viewport) {
       until.elementLocated(By.css('[role="dialog"][aria-labelledby="calibration-intro-title"]')),
       TIMEOUT,
     );
-    await driver.findElement(By.xpath('//button[normalize-space(.)="Begin Calibration"]')).click();
-    await waitForPath(driver, "/calibration", "Begin Calibration");
+    await driver.findElement(By.xpath('//button[normalize-space(.)="Begin calibration"]')).click();
+    await waitForPath(driver, "/calibration", "Begin calibration");
     await driver.sendDevToolsCommand("Emulation.setCPUThrottlingRate", { rate: 1 });
     const active = await navTab(driver, "Calibration");
     assert.equal(await active.getAttribute("aria-current"), "page");
@@ -397,7 +397,7 @@ await record("6.1.1", viewportName(VIEWPORTS[1]), () => checkDocumentationNav(VI
 await record("6.1.2", viewportName(VIEWPORTS[1]), () => checkDocumentationContent(VIEWPORTS[1]), (page) =>
   `${page.steps} steps, ${page.links} internal links and images load, #pedal-recording present, no starter content, no sideways scroll`);
 await record("6.2.1", viewportName(VIEWPORTS[1]), () => checkCalibrationNav(VIEWPORTS[1]), () =>
-  "home tab → intro → Begin Calibration and About tab both reach /calibration");
+  "home tab → intro → Begin calibration and About tab both reach /calibration");
 
 console.log(JSON.stringify(results, null, 2));
 if (failed) process.exit(1);

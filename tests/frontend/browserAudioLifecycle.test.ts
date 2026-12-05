@@ -79,11 +79,11 @@ afterEach(() => {
 
 it("ramps shared live/playback output, keeps MIDI commands unchanged and disposes output nodes", async () => {
   const audio = new BrowserAudio();
-  audio.setVolume(200);
+  audio.setVolume(100);
   await audio.initialize();
   const ctx = Context.instances[0];
   const node = Worklet.instances[0];
-  expect(node.options).toMatchObject({ parameterData: { volume: 4 } });
+  expect(node.options).toMatchObject({ parameterData: { volume: 2 } });
   expect(ctx.gainNode.gain.value).toBe(1);
   expect(node.connect).toHaveBeenCalledWith(ctx.gainNode);
   expect(ctx.gainNode.connect).toHaveBeenCalledWith(ctx.compressorNode);
@@ -95,9 +95,9 @@ it("ramps shared live/playback output, keeps MIDI commands unchanged and dispose
   const volume = node.parameters.get("volume")!;
   expect(volume.cancelAndHoldAtTime).toHaveBeenCalledWith(2);
   expect(volume.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, 2.03);
-  audio.setVolume(100);
+  audio.setVolume(50);
   expect(volume.linearRampToValueAtTime).toHaveBeenLastCalledWith(1, 2.03);
-  audio.setVolume(NaN); audio.setVolume(201);
+  audio.setVolume(NaN); audio.setVolume(101);
   expect(volume.linearRampToValueAtTime).toHaveBeenCalledTimes(2);
   expect(node.port.postMessage.mock.calls).toHaveLength(count);
   expect(node.port.postMessage.mock.calls[count - 2][0]).toMatchObject({ type: "note-on", velocity: 0.4 });

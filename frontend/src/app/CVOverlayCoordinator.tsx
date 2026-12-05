@@ -11,11 +11,12 @@ import {
 } from "../cv/calibration";
 import {
   VisionCameraPipeline,
+  type VisionFrame,
   type VisionResult,
 } from "../cv/visionCameraPipeline";
 import type { Homography } from "../cv/homography";
 import { midiToPitch } from "../cv/noteMap";
-import { useKeyboardLayout } from "./useKeyboardLayout";
+import { useVisionLayout } from "./useKeyboardLayout";
 import { useCamera } from "./CameraContext";
 import FallingNotesLayer from "./cv/FallingNotesLayer";
 import VisionKeyHighlights from "./cv/VisionKeyHighlights";
@@ -26,17 +27,21 @@ export default function CVOverlayCoordinator({
   session,
   enabled = false,
   activePitches,
+  showControls = true,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   session: LiveSession;
   enabled?: boolean;
   activePitches: ReadonlySet<number>;
+  showControls?: boolean;
 }) {
-  const layout = useKeyboardLayout();
+  const layout = session.layout;
+  const visionLayout = useVisionLayout(layout);
   const { stream, cameraReady } = useCamera();
   const pipelineRef = useRef<VisionCameraPipeline | null>(null);
   const homographyRef = useRef<Homography | null>(null);
   const [result, setResult] = useState<VisionResult | null>(null);
+  const [contacts, setContacts] = useState<VisionFrame["contacts"] | null>(null);
   const [message, setMessage] = useState("Loading Vision…");
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -45,6 +50,7 @@ export default function CVOverlayCoordinator({
     null,
   );
   const [scan, setScan] = useState<AlignmentScan | null>(null);
+  const [scanBlocked, setScanBlocked] = useState(false);
   const [devMode] = useState(isDevMode);
   const producer = useMemo(
     () => createChromaticKeyProducer(session),
@@ -64,14 +70,16 @@ export default function CVOverlayCoordinator({
       session.observeCalibration(loadCalibration(), camera(), null);
       if (!disposed) {
         setResult(null);
+        setContacts(null);
         setScan(null);
+        setScanBlocked(false);
         setObservedCamera(null);
       }
     };
     const pipeline = new VisionCameraPipeline({
       video: () => videoRef.current,
       camera,
-      layout,
+      layout: visionLayout,
       sessionId: () => session.sessionId,
       onUnavailable: unavailable,
       onStatus: (text, error) => {
@@ -87,6 +95,7 @@ export default function CVOverlayCoordinator({
         timestampMs,
         sessionId,
         velocities,
+        contacts,
       }) => {
         if (disposed) return;
         if (revision !== null && next.referenceRevision !== revision)
@@ -105,10 +114,13 @@ export default function CVOverlayCoordinator({
         homographyRef.current = next.geometry?.sheetToFrame ?? null;
         // Musical delivery above never waits for this drawing snapshot.
         setResult(next);
+        setContacts(valid && next.referenceReady && next.homographyReady &&
+          sessionId === session.sessionId ? contacts : null);
         setObservedCamera(observedCamera);
         setSaved(calibration);
         if (next.referenceScan.status === "captured") {
-          setMessage("Reference captured. Vision is tracking the keyboard.");
+          setMessage("Keyboard scanned. Tracking your keys.");
+          setScanBlocked(false);
           setScan(
             corners
               ? { camera: observedCamera, corners, at: Date.now() }
@@ -120,8 +132,9 @@ export default function CVOverlayCoordinator({
             "active-presses": "Release all keys.",
             "fingertips-in-piano": "Clear your hands from the keyboard.",
           };
+          setScanBlocked(true);
           setMessage(
-            `Reference not captured. ${reasons[next.referenceScan.reason!] ?? "Clear the keyboard."} Select Set reference to retry.`,
+            `Scan didn't finish. ${reasons[next.referenceScan.reason!] ?? "Clear the keyboard."} Select Scan keyboard to try again.`,
           );
         }
       },
@@ -159,14 +172,14 @@ export default function CVOverlayCoordinator({
     session,
     stream,
     cameraReady,
-    layout,
+    visionLayout,
     producer,
     devMode,
     attempt,
   ]);
 
-  const points = (polygon: readonly { x: number; y: number }[]) =>
-    polygon.map((p) => `${p.x},${p.y}`).join(" ");
+  const tracking = showControls && ready && !failed && result?.referenceReady === true;
+  const compact = tracking && !scanBlocked;
   return (
     <>
       {result && (
@@ -180,30 +193,17 @@ export default function CVOverlayCoordinator({
             result={result}
             layout={layout}
             activePitches={activePitches}
+            contacts={contacts}
             enabled={enabled}
           />
-          {result.pressRanges.map((range, i) => (
-            <polygon
-              key={`press-${i}`}
-              points={points(range.outline)}
-              fill="var(--color-accent-light)"
-              fillOpacity="0.3"
-              stroke="var(--color-accent-light)"
-              strokeWidth="2"
-            />
-          ))}
-          {DEBUG_FLAGS.visualDebug &&
-            result.fingertips.map((tip) => (
+          {(DEBUG_FLAGS.visualDebug || devMode) &&
+            result.fingertips.filter((tip) => !tip.pressed).map((tip) => (
               <circle
                 key={tip.id}
                 cx={tip.point.x}
                 cy={tip.point.y}
                 r="5"
-                fill={
-                  tip.pressed
-                    ? "var(--color-accent-light)"
-                    : "var(--color-white)"
-                }
+                fill="var(--color-white)"
               />
             ))}
         </svg>
@@ -220,17 +220,21 @@ export default function CVOverlayCoordinator({
         reason={session.status.reason}
       />
       <div
-        className="absolute bottom-3 left-3 right-3 z-30 flex flex-wrap items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs text-ink"
+        hidden={!showControls}
+        className={`absolute bottom-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 text-xs ${compact ? "ms-pill py-1 pl-3 pr-1" : "right-3 rounded-lg bg-surface px-3 py-2 text-ink"}`}
         data-vision-state={failed ? "error" : ready ? "ready" : "loading"}
       >
-        <button
-          type="button"
-          className="ms-key shrink-0"
-          disabled={!ready || !cameraReady || failed}
-          onClick={() => pipelineRef.current?.setReference()}
-        >
-          Set reference
-        </button>
+        {tracking && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
+        {!tracking && (
+          <button
+            type="button"
+            className="ms-key shrink-0"
+            disabled={!ready || !cameraReady || failed}
+            onClick={() => pipelineRef.current?.setReference()}
+          >
+            Scan keyboard
+          </button>
+        )}
         {failed && (
           <button
             type="button"
@@ -240,9 +244,21 @@ export default function CVOverlayCoordinator({
             Reload tracker
           </button>
         )}
-        <p data-vision-status>{message}</p>
+        <p data-vision-status className={compact ? "sr-only" : undefined}>{message}</p>
+        {tracking && (
+          <>
+            <span aria-hidden="true">Tracking</span>
+            <button
+              type="button"
+              className={`ms-key shrink-0 ${compact ? "ms-key-glass px-2.5 py-1 text-xs" : ""}`}
+              onClick={() => pipelineRef.current?.setReference()}
+            >
+              Scan keyboard
+            </button>
+          </>
+        )}
         {enabled && activePitches.size > 0 && (
-          <p aria-label="Sounding notes">
+          <p aria-label="Sounding notes" className={devMode ? undefined : "sr-only"}>
             {[...activePitches].map(midiToPitch).join(", ")}
           </p>
         )}

@@ -66,9 +66,12 @@ try {
     .getByRole("button", { name: "Start diagnostics", exact: true })
     .click();
   const cycles = [];
+  const activeDiagnostics = page.getByRole("button", {
+    name: "Stop diagnostics", exact: true,
+  });
   for (let i = 0; i < 3; i++) {
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Ten-note chord", exact: true })
@@ -77,9 +80,10 @@ try {
     await page.getByRole("button", { name: "Stop sound", exact: true }).click();
     await page.getByRole("link", { name: "MakeShift", exact: true }).click();
     await page.waitForFunction(() =>
+      window.profileContexts.length > 0 &&
       window.profileContexts.every((c) => c.state === "closed"),
     );
-    await page.locator('[data-vision-state="ready"]').waitFor({ timeout: 30000 });
+    await page.locator('[data-vision-state="ready"]').waitFor({ state: "attached", timeout: 30000 });
     await page.waitForTimeout(3000);
     cycles.push({
       cycle: i + 1,
@@ -89,15 +93,16 @@ try {
       visionReady: await page.locator('[data-vision-state]').getAttribute('data-vision-state') === 'ready',
 
     });
-    await page.getByRole("link", { name: "Audio check", exact: true }).click();
+    // Retrace the client-side navigation to preserve the active diagnostic session.
+    await page.goBack();
+    await page.waitForURL(base + "/audio");
+    assert.equal(await activeDiagnostics.isEnabled(), true);
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .waitFor();
     await page.waitForTimeout(1100);
   }
-  await page
-    .getByRole("button", { name: "Stop diagnostics", exact: true })
-    .click();
+  await activeDiagnostics.click();
   const downloaded = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Export diagnostics", exact: true })
@@ -105,6 +110,7 @@ try {
   const download = await downloaded;
   const report = JSON.parse(await readFile(await download.path(), "utf8"));
   assert.equal(report.enabled, false);
+  assert(report.metrics.detection.count > 0, "Vision worker timings must be recorded");
   assert.equal(report.metrics.transfer.mean, null);
   assert.equal(report.resourceSnapshots.at(-1).resources.audioContexts, 0);
   assert.equal(report.resourceSnapshots.at(-1).resources.audioNodes, 0);
@@ -126,7 +132,7 @@ try {
   );
   // Same warm scene and external rAF probe in both modes; reverse order on pair two.
   await page.getByRole("link", { name: "MakeShift", exact: true }).click();
-  await page.locator('[data-vision-state="ready"]').waitFor();
+  await page.locator('[data-vision-state="ready"]').waitFor({ state: "attached" });
   await page.waitForTimeout(3000);
   const overheadTrials = [];
   for (const enabled of [false, true, true, false]) {

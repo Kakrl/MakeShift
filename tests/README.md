@@ -1,11 +1,50 @@
 # MakeShift Testing
 
+## Browser audio and readiness verification (#306)
+
+Build with `npm run build`, then run `npm start` from `frontend/`. In a
+second shell in `frontend/`, install Playwright Chromium once and run the
+smoke checks and the focused browser runners:
+
+```sh
+npx playwright install chromium
+npm run test:deployment
+npm run test:keyboard-layout-browser
+AUDIO_BROWSER_CHANNEL=chromium npm run test:audio-browser
+node ../tests/frontend/volume.browser.mjs
+node ../tests/frontend/coldReadiness.browser.mjs
+node ../tests/frontend/countInGate.browser.mjs
+node ../tests/frontend/countIn.browser.mjs
+node ../tests/frontend/metronome.browser.mjs
+```
+
+These commands target `http://127.0.0.1:3000` by default. Set
+`MAKE_SHIFT_URL` if the local server uses another port. The readiness runner
+uses five fresh contexts per route, cache disabled, and CDP throttling
+at 10 Mbps down, 2 Mbps up and 40 ms request latency. Home must reach
+`loadEventEnd` in strictly under 3000 ms on each run. It also records FCP
+and browser-observed worker/model readiness. The separate cold
+`/audio?dev=1` run records enable-to-ready and the first post-compressor
+A4 sample window crossing the digital threshold. Run on a local production
+build that allows the Audio check developer controls.
+
+For the optional profile, build with `NEXT_PUBLIC_PIPELINE_DIAGNOSTICS=1`.
+Run `npm run test:performance-browser` with the matching
+`MAKE_SHIFT_URL` and set `PERFORMANCE_BROWSER_CHANNEL=chromium` to use
+Playwright Chromium. Local log files can go in `frontend/test-results/`.
+
+The [#306 completion record](manual/2026-12-03_306-browser-audio.md#306-completion-scope)
+links the cold-readiness measurements, digital audio results, physical audio
+and MIDI captures, and the initial SEC-02 search and ownership confirmations.
+The older SP-03 reports document
+sampled-bank selection and full-range listening.
+
 ## Frontend CV cleanup (#297)
 
 Home, calibration and labeled replay now use the production Vision WASM module
 worker. Calibration has setup, lighting and explicit empty-reference steps;
 version 2 setup records contain camera/layout/geometry rather than landmarks.
-Home owns a separate worker and still needs Set reference. Old calibration
+Home owns a separate worker and still needs Scan keyboard. Old calibration
 records require recapture; saved profiles and recordings retain their formats.
 
 Removed the MediaPipe/OpenCV.js packages, hand model/photo, unused hand/marker
@@ -79,7 +118,7 @@ requests responsible for the non-idle interval were not captured; a separate
 page-only diagnostic run reached idle on all five pages.
 
 `deployment.browser.mjs` now waits for Home Vision/calibration detector status,
-the Audio check heading and Enable audio control, and the Tutorial/About
+the Audio check heading and Turn on sound control, and the Tutorial/About
 headings. It retains status-200, displayed-error, uncaught-error, asset-type,
 ZIP-download, camera-recovery, database and zero-per-note-request assertions.
 The Audio check uses the same explicit readiness helper before its playback
@@ -767,6 +806,80 @@ and D31 changes. Actions evidence is pending.
 - Not covered: browsers other than Chrome, a real camera, tracked keyboard
   bounds, `/play/[id]` (needs a database), and screen reader output (3.4.2).
 
+### PR #309 review rerun (2026-12-04)
+
+After merging `upstream/main` at `fa4ea37`, which replaced the pedal setup
+disclosure with the Pedal keys dialog (#305). Same machine, headless Chrome
+158 with fake media devices, production build on port 3100.
+
+- **3.3.2, PASS (partial):** the test opens Pedal keys through its button.
+  At all five viewports, 19 controls outside the stage stayed clear of it
+  with the dialog closed and open. The modal dialog fits the viewport, does
+  not scroll sideways and closes on Escape. It covers 15% of the stage at
+  1920x1080 and 97% at 375x812; as a modal, it is reported, not failed.
+- **3.4.1, PASS (24/24):** dialog pages (welcome, `/tutorial`) now also fail
+  when a scroll container inside the dialog scrolls sideways. A 3000 px block
+  injected into the Tutorial's scroll area tripped the new check while the
+  page itself did not scroll.
+- **6.1.2, PASS:** the Pedal keys help link now targets
+  `/tutorial#pedal-recording`, and `/documentation` returns a 308 redirect to
+  `/tutorial` for old bookmarks. The test checks the redirect.
+- 3.1.1, 3.1.2, 6.1.1 and 6.2.1 passed. Lint, TypeScript, 973 Vitest tests
+  in 52 files, the contrast audit and the production build passed. Vitest
+  ran with `NODE_OPTIONS=--no-experimental-webstorage` because Node 25's
+  built-in `localStorage` breaks jsdom; CI uses Node 20. Actions evidence is
+  pending.
+
+## Piano volume and strike dynamics (issue #315)
+
+2026-12-02, Windows / Node 22.20.0, production build from `c444c7a`
+plus #315. Lint, TypeScript, 963 Vitest cases, all 40 contrast checks and
+the production build passed. Chromium passed the deployment, keyboard layout,
+browser audio and VOL-03 checks against localhost with no database configured.
+
+At 48 kHz, the decoded C2, C4 and C6 samples at velocities 0.3 and 0.6
+had twice the pre-compressor RMS at 100% as at 50%. The stronger strike
+remained louder at both levels after compression. The first 1.2 s of all
+129 maximum-volume pedal chord cases stayed below full scale (peak 0.920).
+The real worklet started at unity and reached 2× at maximum. A held note
+muted to zero and sounded again after unmuting. Home and Songs shared the
+same slider value after keyboard adjustment and reload. Camera-derived
+velocity and recording tests passed in the full suite.
+
+Speaker loudness and perceived strike dynamics on a Windows laptop remain
+pending in [VOL-04](manual/2026-11-02_VOL-04.md). The gain measurements are
+digital and the compressor can reduce the boost for loud passages.
+
+### Loud A4 and Vision strikes (issue #315)
+
+2026-12-02, Windows / Chromium 151.0.7922.34, 48 kHz. The decoded A4 sample
+at the new loud setting had 2.994× the pre-compressor RMS of the previous
+Loud A4 at the same master volume. The Audio check button sent velocity
+0.95. A synthetic fast Vision contact on A4 sent the same velocity through
+the live session to the audio sink. The sampler retained soft and medium
+strike gains and increased gain monotonically through the loud end.
+
+At maximum volume, the 129 decoded pedal chord cases peaked at 0.883 after
+the overload knee and browser compressor. Browser audio, deployment, and
+keyboard layout checks passed. All 965 Vitest cases, lint, TypeScript and
+all 40 contrast checks passed. The production Vision browser runner could not
+start because its native fixture exporter requires OpenCV 4.12 development
+files. The synthetic Vision-to-audio integration test ran in Vitest.
+A physical A4 comparison at the same volume
+remains pending in [VOL-04](manual/2026-11-02_VOL-04.md).
+
+### PR #321 review verification
+
+2026-12-04, Windows / Node 22.20.0: lint, TypeScript, 967 Vitest tests across
+52 files, all 40 contrast pairs and the production build passed. Edge
+158.0.4370.45 passed deployment, keyboard layout, audio and VOL-03 against
+the local production build with no database configured.
+VOL-01 verifies that v1 mute stays at 0%, low nonzero settings stay audible,
+and valid v2 values take precedence over conflicting v1 values. An invalid v2
+value falls back to v1 when present and the 50% default otherwise. Actions
+evidence is pending. The original UAT slider setting and Windows listening
+comparison are still pending in [VOL-04](manual/2026-11-02_VOL-04.md).
+
 ## Piano volume (issue #228)
 
 2026-11-16 merge verification against main at `1970f43`: lint, TypeScript,
@@ -1420,6 +1533,36 @@ Review follow-up on 2026-10-24, targeted Vitest run:
   polygons has tolerance candidates `[0, 1]`, exact containment `[1]`, and is
   assigned key 1. This remains synthetic geometry; physical camera behavior
   is pending.
+
+## Home starting note verification (issue #288)
+
+2026-12-02, Windows, production build based on `c444c7a`. The Home test
+changes Lowest C on an existing calibrated session. It checks that the saved
+bytes stay identical, audio stays ready, held notes do not retrigger, the new
+black-key pitch reaches audio and feedback, and a new take records the selected
+pitch. The selector stays locked during count-in, recording and pause.
+A preference change arriving from another tab is applied when the take ends.
+Completed recordings retain their pitches. An active Play Along round ends
+when the range changes.
+
+The Chromium keyboard-layout check verifies the selector on Home at desktop
+and 320 px, reload persistence, MIDI bounds, saved calibration preservation,
+and invalidation on a physical paper-count change. The session and calibration
+tests also check stale-frame rejection, fresh presses, preserved reference
+capture and unchanged camera and paper geometry requirements. Live camera and
+speaker behavior remain outside the software fixture evidence.
+
+Lint, TypeScript, 966 Vitest tests, all 40 contrast checks and the production
+build passed. Chromium passed the keyboard-layout, deployment and audio
+checks on the local production server.
+
+### PR #324 review verification
+
+2026-12-04, Windows / Node 22.20.0, after merging main at `f9ad034`:
+lint, TypeScript, 971 Vitest tests, all 42 contrast checks and the production
+build passed. Edge passed deployment, keyboard layout, audio and synthetic
+Vision replay. The production tutorial displayed both the Lowest C
+instruction and the striped-rectangle wording.
 
 ## Octave layout and calibration verification (issues #36 and #162)
 
@@ -2093,8 +2236,9 @@ defect report is filed.
 | D25 | Medium | Calibration / UI | (Req 3.2, 6.2) A moved sheet can have all four markers and a visible debug keyboard while saved calibration is incompatible, leaving Enable audio/Record disabled without a clear recovery explanation. | `frontend/src/events/liveSession.ts`, `frontend/src/app/page.tsx`, `frontend/src/app/SheetAlignment.tsx` | [#226](https://github.com/Kakrl/MakeShift/issues/226) | Addressed with #220 in [PR #238](https://github.com/Kakrl/MakeShift/pull/238); 2.1.5/REC-03 automated recovery checks passed; physical recovery, including knuckles enabled, remains pending in REC-04; review/merge pending |
 
 | D29 | Medium | Audio / UI | Vision reset on tab hide interrupts live play before background recovery remembers it was playing; returning requires Enable audio instead of automatic live-audio recovery. | `frontend/src/app/CVOverlayCoordinator.tsx` | [#237](https://github.com/Kakrl/MakeShift/issues/237) | Merge regression fixed locally; both tab-switch/page-restoration cases pass; physical verification and review/merge pending. [Verification](#vision-merge-reconciliation-2026-11-19) |
-| D30 | Medium | UI / Docs | (Req 6.1) `/documentation` was not in the main navigation and still rendered the Next.js starter page (heading, Deploy Now and template links) above count-in and pedal help that repeated the Tutorial. Found by 6.1.1 and 6.1.2 | `frontend/src/app/documentation/page.tsx`, `frontend/src/app/PedalControls.tsx` | [#308](https://github.com/Kakrl/MakeShift/issues/308) | Fixed locally: route removed, the Tutorial is the documentation page, pedal help links point to `/tutorial#pedal-recording`; 6.1.1 and 6.1.2 pass; review/merge pending |
+| D30 | Medium | UI / Docs | (Req 6.1) `/documentation` was not in the main navigation and still rendered the Next.js starter page (heading, Deploy Now and template links) above count-in and pedal help that repeated the Tutorial. Found by 6.1.1 and 6.1.2 | `frontend/src/app/documentation/page.tsx`, `frontend/src/app/PedalSettingsDialog.tsx`, `frontend/next.config.ts` | [#308](https://github.com/Kakrl/MakeShift/issues/308) | Fixed locally: route removed and redirected to `/tutorial`, the Tutorial is the documentation page, the Pedal keys help link points to `/tutorial#pedal-recording`; 6.1.1 and 6.1.2 pass ([PR #309 rerun](#pr-309-review-rerun-2026-12-04)); review/merge pending |
 | D31 | Medium | UI / Docs | (Req 6.3) Tutorial step 5 said to "Download MIDI next to your take" after Stop, but Stop opens a review dialog without a download; Download MIDI is in My recordings. It omitted Resume and the resume count-in. The pedal section said recordings include pedals, then said they omit them. The Quick-Start PDF download linked to a missing file. Found by 6.3.2 and 6.3.3 | `frontend/src/app/tutorial/page.tsx` | [#308](https://github.com/Kakrl/MakeShift/issues/308) | Fixed locally: step 5 and pedal copy corrected, broken PDF card removed; [content review](manual/2026-12-01_6.3.1-6.3.3.md) passes; review/merge pending |
+| D32 | Medium | Audio | (VOL-1) UAT reported weak piano output from Windows laptop speakers; model and volume settings were not recorded. | `frontend/src/app/audio/volume.ts`, `frontend/public/audio/sampled-piano.js` | [#315](https://github.com/Kakrl/MakeShift/issues/315) | [Local digital verification passed](#piano-volume-and-strike-dynamics-issue-315); Windows laptop listening and review/merge pending |
 
 ## Root Cause Analysis Log
 
@@ -3513,6 +3657,52 @@ Local execution on 2026-12-01, PR head 40a0061 plus both review fixes:
   during the first review fix; this follow-up changes no colors or styles.
 - New GitHub Actions execution, browser reruns, physical audio and hosted
   database round trips remain unverified for these unpushed changes.
+## Rectangular contact target verification (issue #322)
+
+The final target depths are 32 mm for white keys and 22.4 mm for black keys,
+20% shorter than the initial rectangles. PDF and Vision geometry checks use
+these dimensions.
+
+2026-12-02, Windows, production build based on `c444c7a`. Lint, TypeScript,
+963 Vitest cases, all 42 contrast pairs, the production build and 33 Python
+tests passed. Ruff and mypy passed. Poppler renders of both vector PDFs were
+inspected. PDF tests verified regenerated bytes, diagonal hatching, physical
+target dimensions, marker quiet zones, assembled two- and three-octave seams,
+and ZIP contents.
+
+Chromium 151.0.7922.34 passed live calibration, Vision and audio worklet
+delivery, whole-key blue fill, yellow contact point, release and camera loss.
+The deployment, keyboard-layout and browser-audio checks passed. The run
+used the native fixture's synthetic pixels generated with Python OpenCV and a
+seekable VP8 encode supplied with `VISION_FIXTURE_DIR` and
+`VISION_REPLAY_FILE`. The browser-recorded WebM did not seek reliably in the
+local Chromium build.
+
+The paired replay scored the same 17 frames in both modes. The rectangle
+caught the labeled F3 press and release, with zero extra events and zero
+frames of onset error. The previous square missed both transitions and
+produced no extra events. This fixture intentionally presses above the
+smaller square. It supports the geometry regression. Real-camera labeled
+clips, printed-sheet alignment, and physical latency remain pending in
+TIP-02 and TIP-03.
+
+### PR #323 review verification
+
+2026-12-04, Windows / Node 22.20.0: lint, TypeScript, 964 Vitest tests across
+52 files, all 42 contrast pairs and the production build passed. TIP-01 now
+checks both dimensions of the original 16 mm white and 10 mm black replay
+squares, as well as the 2 mm key-tip inset.
+
+Edge 158.0.4370.45 passed deployment, keyboard layout, audio and the production
+Vision check using the existing synthetic RGBA fixture and seekable replay.
+The paired replay still detected the labeled press and release in rectangle
+mode and missed both in legacy square mode. Real-camera comparison and
+physical latency remain pending.
+
+After merging main at `8ecaab3`, lint, TypeScript, 967 Vitest tests, all 42
+contrast checks and the production build passed. Edge passed deployment,
+keyboard layout, Vision replay, audio and VOL-03 volume checks.
+
 ## Key-tip contact verification (issue #278)
 
 Before merging Vision from main, local Windows checks on 2026-11-17 covered synthetic square dimensions and
@@ -3572,5 +3762,5 @@ still require measurement.
 
 Physical printing, camera alignment,
 paired false/missed/wrong-note counts and onset timing remain pending. The
-[paired verification procedure](../docs/cv_video_tests.md#compare-key-tip-squares-with-full-keys)
+[paired verification procedure](../docs/cv_video_tests.md#compare-contact-targets)
 records the required conditions and measurement limits.

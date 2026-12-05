@@ -3,7 +3,7 @@ import { SampledPiano } from "./sampled-piano.js";
 /* global AudioWorkletProcessor, registerProcessor, sampleRate */
 export class PianoProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
-    return [{ name: "volume", defaultValue: 1, minValue: 0, maxValue: 4, automationRate: "a-rate" }];
+    return [{ name: "volume", defaultValue: 1, minValue: 0, maxValue: 2, automationRate: "a-rate" }];
   }
   constructor(options) {
     super();

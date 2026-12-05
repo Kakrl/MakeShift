@@ -3,7 +3,7 @@ export const MARKER_CHECK_INTERVAL_MS = 10_000;
 
 import { computeHomography, projectPoint } from "./homography";
 import type { Point } from "./types";
-import { DEFAULT_LAYOUT, usableLayout, sameLayout, type KeyboardLayout } from "./keyboardLayout";
+import { DEFAULT_LAYOUT, usableLayout, sameKeyboardGeometry, type KeyboardLayout } from "./keyboardLayout";
 
 export const CALIBRATION_KEY = "makeshift.calibration.v2";
 export const SHEET_ID = "aruco-0-3-white-keys-v1";
@@ -144,7 +144,7 @@ export function compatibleCalibration(
     result.camera.width === camera.width &&
     result.camera.height === camera.height &&
     result.camera.facingMode === camera.facingMode &&
-    usableLayout(layout) && sameLayout(result.layout, layout) &&
+    usableLayout(layout) && sameKeyboardGeometry(result.layout, layout) &&
     result.corners.every(
       (p, i) =>
         Math.hypot(p.x - corners[i].x, p.y - corners[i].y) <=
@@ -168,7 +168,7 @@ export function calibrationReason(value: unknown, camera: CameraSignature | null
   if (saved.camera.width !== camera.width || saved.camera.height !== camera.height)
     return "camera-dimensions";
   if (saved.camera.facingMode !== camera.facingMode) return "camera-facing";
-  if (!usableLayout(layout) || !sameLayout(saved.layout, layout)) return "layout-changed";
+  if (!usableLayout(layout) || !sameKeyboardGeometry(saved.layout, layout)) return "layout-changed";
   if (!corners || !validCorners(corners, camera)) return "markers-unavailable";
   return compatibleCalibration(saved, camera, corners, layout) ? null : "geometry-mismatch";
 }

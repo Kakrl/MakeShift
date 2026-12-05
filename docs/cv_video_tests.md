@@ -90,18 +90,25 @@ refresh uses worker wall time, not source-video time; long replays can refresh
 at a different source frame than live playback. Reports state that limitation.
 See the [measurement plan](cv_automated_testing.md) and verification inventory.
 
-## Compare key-tip squares with full keys
+## Compare contact targets
 
-Run the same version 2 sidecar and clip twice with `CV_REGION_MODE=targets`
-and `CV_REGION_MODE=full-keys`. Use separate `CV_RESULT_FILE` paths.
+Run the same version 2 sidecar and clip with `CV_REGION_MODE=targets`
+and `CV_REGION_MODE=legacy-squares` to compare the new rectangles and previous
+square geometry with the same contact filter. The legacy mode uses 16 mm white
+squares and 10 mm black squares, both inset 2 mm from the key tip.
+Use `CV_REGION_MODE=full-keys`
+to compare Vision's unfiltered key output as well. Use separate `CV_RESULT_FILE` paths.
 The replay page offers the same options under **Contact regions**, and each
-report includes its `regionMode`. Both runs use Vision contact evidence.
-Targets mode also requires a confirmed anchor in the matching printed square.
+report includes its `regionMode`. All modes use Vision contact evidence.
+Both target modes require the confirmed anchor and matching pressed fingertip
+inside the same region.
 
 Compare missed and extra presses/releases, wrong pitches, and matched onset
 frame offsets. Record camera resolution, source frame rate, lighting, paper
 size and position, and the hardware/browser used. For a webcam check, print at
 actual size and verify the overlay for one, two and three octaves, including
-the shared Cs. Try square centers and edges, gaps and key bodies, held presses,
-releases and chords. Measure physical press-to-sound with a shared timebase
+the shared Cs. Try rectangle centers and edges, gaps and key bodies, held
+presses, releases and chords. Check that the full key and marked contact point
+clear when the tip exits the target or the camera stops tracking. Measure
+physical press-to-sound with a shared timebase
 that captures the physical press and audio output.

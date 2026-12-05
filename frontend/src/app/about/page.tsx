@@ -34,7 +34,7 @@ export default async function About() {
   return (
     <div className="flex-1 bg-surface flex flex-col">
       <PageTopBar />
-      <div className="flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
+      <div className="ms-stage-row flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
         {/* Content area: locked to 16:9 from lg up, grows with its text below that */}
         <div className="ms-stage lg:flex-1 lg:aspect-video bg-surface-dark relative overflow-hidden">
           <div className="lg:absolute lg:inset-0 overflow-y-auto p-6 sm:p-[48px]">

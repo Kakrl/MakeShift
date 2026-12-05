@@ -19,13 +19,13 @@ event interface. Automated and physical verification remain pending; see the
 ## Playing the current preview
 
 Calibrate with the printed sheet, keep all four markers visible, and return to
-the home page. Clear the keyboard, show all four markers, and select Set reference.
-After capture, select Enable audio for free play, or Record to enable audio
+the home page. Clear the keyboard, show all four markers, and select Scan keyboard.
+After capture, select Turn on sound for free play, or Record to enable audio
 and begin a count-in. Start/resume count-ins pause piano audio, pedals, MIDI capture
 and sounding-key feedback. Contact tracking continues, but held keys require release
 and a fresh press after completion. Free play continues during Pause and after Stop.
 Pause closes captured notes and excludes paused and resume count-in time. Stop closes
-the take for MIDI export. Restore tracking and select Enable audio after an
+the take for MIDI export. Restore tracking and select Turn on sound after an
 interruption.
 
 White keys highlight red and black keys highlight blue while their MIDI pitches

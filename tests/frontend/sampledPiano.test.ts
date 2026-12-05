@@ -10,6 +10,7 @@ import {
   SampledPiano,
 } from "../../frontend/public/audio/sampled-piano.js";
 import { loadPianoSamples } from "../../frontend/src/app/audio/pianoSamples";
+import { volumeGain } from "../../frontend/src/app/audio/volume";
 
 function buffer(rate = 48000, note = 69, duration = 0.5) {
   const left = Float32Array.from(
@@ -47,14 +48,24 @@ function rms(data: Float32Array) {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-describe("velocity-aware volume (#228)", () => {
-  it.each([0.1, 0.3, 0.6, 1])("keeps velocity %s quiet relative to strong strikes at maximum", velocity => {
+describe("piano volume and strike dynamics (#315)", () => {
+  it.each([0.1, 0.3, 0.6, 1])("doubles signal amplitude at maximum for velocity %s", velocity => {
     const normal = start(48000, 60, velocity);
     const boosted = start(48000, 60, velocity);
     const baseline = new Float32Array(4800), maximum = new Float32Array(4800);
-    normal.render(baseline, new Float32Array(4800), new Float32Array([1]));
-    boosted.render(maximum, new Float32Array(4800), new Float32Array([4]));
-    expect(rms(maximum) / rms(baseline)).toBeCloseTo(1 + 3 * velocity ** 2, 5);
+    normal.render(baseline, new Float32Array(4800), new Float32Array([volumeGain(50)]));
+    boosted.render(maximum, new Float32Array(4800), new Float32Array([volumeGain(100)]));
+    expect(rms(maximum) / rms(baseline)).toBeCloseTo(2, 6);
+    expect(boosted.voices.find(v => v.press)?.gain).toBe(normal.voices.find(v => v.press)?.gain);
+  });
+  it("retains the soft and medium curve and increases gain through the loud end", () => {
+    let previousGain = 0;
+    for (const velocity of [0.25, 0.45, 0.6, 0.65, 0.75, 0.85, 0.95, 1]) {
+      const { gain } = start(48000, 69, velocity).voices[0];
+      if (velocity <= 0.6) expect(gain).toBeCloseTo(velocity ** 1.5, 10);
+      expect(gain).toBeGreaterThan(previousGain);
+      previousGain = gain;
+    }
   });
   it("scales downward, mutes held notes and processes audio-rate changes without changing strike velocity", () => {
     const reference = start(48000, 60, 0.3), piano = start(48000, 60, 0.3);
@@ -64,7 +75,7 @@ describe("velocity-aware volume (#228)", () => {
     piano.render(changed, new Float32Array(4800), ramp);
     expect(rms(changed.subarray(0, 2400)) / rms(baseline.subarray(0, 2400))).toBeCloseTo(0.25, 6);
     expect(changed.subarray(2400).every(x => x === 0)).toBe(true);
-    expect(piano.voices.find(v => v.press)?.velocity).toBe(0.3);
+    expect(piano.voices.find(v => v.press)?.gain).toBeCloseTo(0.3 ** 1.5, 10);
   });
 });
 
@@ -96,6 +107,12 @@ describe("sampled piano (#210)", () => {
     const output = render(piano);
     expect(output.left[1000]).toBeCloseTo(0.95, 6);
     expect(output.right[1000]).toBeCloseTo(-0.95, 6);
+    const workletLeft = new Float32Array(4800);
+    const workletRight = new Float32Array(4800);
+    piano.render(workletLeft, workletRight, new Float32Array([2]));
+    expect(workletLeft[1000]).toBeGreaterThan(0.75);
+    expect(workletLeft[1000]).toBeLessThan(1.1);
+    expect(workletRight[1000]).toBeCloseTo(-workletLeft[1000], 6);
   });
 
   it("preserves sampled sustain, sostenuto, soft strikes and reset", () => {

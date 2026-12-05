@@ -33,7 +33,7 @@ try {
   await legend.waitFor({ timeout: 60_000 });
   assert.match(await legend.innerText(), /Calibrated position \(solid\)/);
   assert.match(await legend.innerText(), /Current position unavailable/);
-  const timing = legend.getByText("After realigning, allow about 10 seconds for checking. Once ready, select Enable audio.");
+  const timing = legend.getByText("After realigning, allow about 10 seconds for checking. Once ready, select Turn on sound.");
   assert.equal(await legend.getAttribute("aria-live"), null);
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });

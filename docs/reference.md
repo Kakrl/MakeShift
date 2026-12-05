@@ -361,6 +361,7 @@ in Infisical, project `makeshift` ([setup](supabase.md)).
 | `VERCEL_ENV` | Server | set by Vercel | `production` or `preview`; turns on the upload gate |
 | `NEXT_PUBLIC_VERCEL_ENV` | Client | set by Vercel | `production` disables `?dev=1` |
 | `NEXT_PUBLIC_PIPELINE_DIAGNOSTICS` | Client, build time | `0` | `1` shows the performance panel; needs a rebuild |
+| `NEXT_PUBLIC_VISUAL_DEBUG` | Client, build time | `0` | `1` shows Vision fingertip markers; `?dev=1` also shows them |
 | `NEXT_PUBLIC_BUILD_COMMIT` | Client, build time | `""` | Commit shown in diagnostics |
 
 Local run with secrets:
@@ -387,7 +388,7 @@ rebuild.
 | Flag | Default | Effect |
 | :--- | :--- | :--- |
 | `pipelineDiagnostics` | from `NEXT_PUBLIC_PIPELINE_DIAGNOSTICS` | Performance panel |
-| `visualDebug` | `true` | Vision fingertip markers |
+| `visualDebug` | from `NEXT_PUBLIC_VISUAL_DEBUG` | Vision fingertip markers (also on with `?dev=1`) |
 
 ---
 

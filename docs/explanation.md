@@ -103,7 +103,7 @@ the declared paper coverage requires an explicit override. See the
 [Calibration](calibration.md) saves a versioned record of the camera, frame
 dimensions, markers and layout. The three steps cover setup, lighting and an
 explicit empty-keyboard capture. Version 2 metadata cannot restore the reference
-image; Home requires a separate Set reference capture. Camera or layout changes
+image; Home requires a separate Scan keyboard capture. Camera or layout changes
 can invalidate these records, so compatibility checks release active notes and
 require recovery. Failed storage writes are reported to the player.
 

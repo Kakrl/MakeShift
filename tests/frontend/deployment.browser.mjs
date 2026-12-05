@@ -24,9 +24,10 @@ const INIT_TIMEOUT = 60_000;
 const PAGES = {
   "/": async (page) => {
     const status = page.locator('[data-vision-state]:not([data-vision-state="loading"])');
-    await status.waitFor({ timeout: INIT_TIMEOUT });
+    await status.waitFor({ state: "attached", timeout: INIT_TIMEOUT });
     assert.equal(await status.getAttribute("data-vision-state"), "ready");
-    assert.equal(await page.getByRole("button", { name: "Set reference", exact: true }).count(), 1);
+    // Uncalibrated home hides reference controls until calibration exists.
+    assert.equal(await page.getByRole("button", { name: "Scan keyboard", exact: true }).count(), 0);
   },
   "/calibration": async (page) => {
     await page.getByRole("progressbar", { name: "Calibration progress" }).waitFor();
@@ -34,7 +35,7 @@ const PAGES = {
   },
   "/audio": async (page) => {
     await page.getByRole("heading", { name: "Audio check", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Enable audio", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Turn on sound", exact: true }).waitFor();
   },
   "/tutorial": async (page) => {
     await page.getByRole("heading", { name: "Tutorial", exact: true }).waitFor();
@@ -97,12 +98,13 @@ async function checkPianoSheetDownloads(context) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addInitScript(() => localStorage.setItem("hasVisited", "true"));
-  for (const path of ["/", "/tutorial"]) {
+  for (const path of ["/", "/calibration", "/tutorial"]) {
     await page.goto(base + path);
-    const label = "Download piano sheets (ZIP)";
+    const label = "Print piano sheets";
     const link = page.getByRole("link", { name: label, exact: true });
+    await link.waitFor();
     assert.equal(await link.isVisible(), true);
-    assert.match(await link.innerText(), /^Download piano sheets \(ZIP\)$/);
+    assert.equal(await link.innerText(), label);
     const bounds = await link.boundingBox();
     assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320);
     const [download] = await Promise.all([
@@ -114,7 +116,7 @@ async function checkPianoSheetDownloads(context) {
     assert.equal(page.url(), base + path);
   }
   await page.close();
-  results.pianoSheets = "matching ZIP downloads from home and tutorial at 320px";
+  results.pianoSheets = "matching ZIP downloads from home, calibration and tutorial at 320px";
 }
 
 // Recovery means the overlay is gone and the preview shows the new stream's
@@ -189,7 +191,7 @@ async function checkLocalPlaying(context) {
   });
   for (let round = 0; round < 3; round += 1) {
     await page
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .click();
     await page
       .getByRole("status")

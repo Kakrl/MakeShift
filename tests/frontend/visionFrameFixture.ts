@@ -1,5 +1,6 @@
 // Synthetic Vision output for recording UI tests. These tests do not exercise CV.
-import { getWhiteKeyPolygons } from "../../frontend/src/cv/keyboardGeometry";
+import { getKeyTargets, getWhiteKeyPolygons } from "../../frontend/src/cv/keyboardGeometry";
+import { pianoKeyIndexToMidi } from "../../frontend/src/cv/noteMap";
 import {
   computeHomography,
   invertHomography,
@@ -29,7 +30,7 @@ export function recordingVisionFixture(fixtures: {
         this.keys = keys;
         this.tick();
       };
-      this.options.onStatus("Vision ready. Select Set reference.", false);
+      this.options.onStatus("Ready. Select Scan keyboard.", false);
     }
     setReference() {
       this.requested = true;
@@ -101,12 +102,23 @@ export function recordingVisionFixture(fixtures: {
       // Subsequent snapshots retain contacts; only explicit capture empties keys.
       if (!captured && !blocked)
         result.referenceScan = { status: "idle", reason: null };
+      const layout = this.options.layout;
+      const { white, black } = getKeyTargets(layout);
+      const contacts = new Map([...white, ...black].flatMap((target, index) => {
+        const midi = pianoKeyIndexToMidi(index, layout);
+        if (midi === null || !result.pressedKeys.includes(midi - layout.startingMidi) || !this.geometry) return [];
+        const [left, , right] = target;
+        const point = projectPoint(this.geometry.sheetToFrame,
+          { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 });
+        return point ? [[midi - layout.startingMidi, [{ anchor: point, point }]] as const] : [];
+      }));
       this.options.onFrame({
         result,
         camera,
         timestampMs: performance.now(),
         sessionId: this.options.sessionId(),
         velocities: fixtures.keyVelocities,
+        contacts,
       });
     }
   };

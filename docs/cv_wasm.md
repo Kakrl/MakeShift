@@ -148,7 +148,7 @@ captured session IDs. Stale results, camera changes and reset epochs cannot
 supply new notes to a replacement session. Failure releases notes and offers
 Reload tracker. Teardown terminates the worker, freeing its runtime/model memory.
 
-Clear the piano, show all four markers, then press Set reference. A blocked
+Clear the piano, show all four markers, then press Scan keyboard. A blocked
 request preserves the old reference and normal detections. Accepted empty
 reference refreshes preserve playing/recording while clearing any old held-key
 snapshot. Normal playing still requires compatible saved calibration; the
@@ -179,7 +179,7 @@ chords and viewpoint sensitivity still require camera testing.
 
 Calibration uses the production camera worker for an explicit empty-keyboard
 capture and saves version 2 setup metadata without landmarks. Home owns a new
-worker after navigation and still needs Set reference. Offline replay sends
+worker after navigation and still needs Scan keyboard. Offline replay sends
 ordered frames through `visionReplay.ts` to the same worker and requires version
 2 chromatic sidecars with an explicit referenceFrame. The old MediaPipe,
 OpenCV.js and TypeScript contact/shadow stack has been removed. See

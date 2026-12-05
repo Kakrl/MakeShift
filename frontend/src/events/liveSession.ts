@@ -8,7 +8,7 @@ import type { Point } from "../cv/types";
 import type { BrowserAudio } from "../app/audio/audioEngine";
 import { createAudioSink } from "./audioSession";
 import { NoteSession, type DispatchResult, type Delivery } from "./noteSession";
-import { DEFAULT_LAYOUT, sameLayout, usableLayout, type KeyboardLayout } from "../cv/keyboardLayout";
+import { DEFAULT_LAYOUT, sameLayout, sameKeyboardGeometry, paperOctaves, usableLayout, type KeyboardLayout } from "../cv/keyboardLayout";
 import { loadKeyboardLayout, subscribeKeyboardLayout } from "../lib/keyboardSettings";
 
 export type LiveState =
@@ -29,16 +29,16 @@ export const RECOVERY_COPY: Record<ReadinessReason, string> = {
   "camera-dimensions": "Camera resolution changed. Restore the calibrated resolution or calibrate again.",
   "camera-facing": "Camera direction changed. Restore the calibrated direction or calibrate again.",
   "layout-changed": "Keyboard layout changed. Calibrate the selected layout before playing.",
-  "markers-unavailable": "Clear the keyboard, show all four markers, then select Set reference.",
+  "markers-unavailable": "Move your hands off the paper, then select Scan keyboard.",
   "geometry-mismatch": "The last complete scan did not match the calibrated position. The sheet or camera may have moved. Align the sheet-reference outlines, or calibrate the new position.",
   "backgrounded": "Playing stopped in the background. Return and wait for tracking to reconnect.",
   "tracking-paused": "Tracking paused. Keep the camera view clear while tracking reconnects.",
-  "tracking-failed": "Tracking could not reconnect. Reload the tracker, then select Enable audio when tracking is ready.",
-  "audio-interrupted": "Audio interrupted. Select Enable audio to continue.",
-  "audio-error": "Audio could not start. Select Enable audio to retry; check browser audio permissions.",
-  "count-in-audio": "Count-in audio could not start. Select Enable audio to retry.",
-  "audio-required": "Tracking ready. Select Enable audio to continue.",
-  "starting": "Enabling audio…", "ready": "Audio ready.", "playing": "Playing",
+  "tracking-failed": "Tracking could not reconnect. Reload the tracker, then select Turn on sound when tracking is ready.",
+  "audio-interrupted": "Audio interrupted. Select Turn on sound to continue.",
+  "audio-error": "Audio could not start. Select Turn on sound to retry; check browser audio permissions.",
+  "count-in-audio": "Count-in audio could not start. Select Turn on sound to retry.",
+  "audio-required": "Tracking ready. Select Turn on sound to continue.",
+  "starting": "Turning on sound…", "ready": "Audio ready.", "playing": "Playing",
 };
 export type LiveStatus = Readonly<{
   state: LiveState;
@@ -66,10 +66,22 @@ export class LiveSession {
   private calibrationIssue: CalibrationReason | null = "calibration-missing";
   private audioIssue: "audio-interrupted" | "audio-error" | "count-in-audio" | null = null;
   private configuredLayout: Readonly<KeyboardLayout> = DEFAULT_LAYOUT;
+  private pitchChangedAt = -Infinity;
 
   get layout() { return this.configuredLayout; }
   setLayout(layout: KeyboardLayout) {
     if (sameLayout(this.configuredLayout, layout)) return;
+    if (sameKeyboardGeometry(this.configuredLayout, layout)) {
+      this.pitchChangedAt = this.now();
+      if (this.state === "playing") {
+        // Silence existing voices but keep their physical press identities until release.
+        this.pauseInput();
+        this.resumeInput();
+      }
+      this.configuredLayout = Object.freeze({ ...layout });
+      this.emit();
+      return;
+    }
     this.configuredLayout = Object.freeze({ ...layout });
     this.invalidateLayout();
   }
@@ -89,12 +101,16 @@ export class LiveSession {
   }
 
   /** Attach in an effect; construction has no browser resources or subscriptions. */
-  attach() {
+  attach(canChangePitch = () => true) {
     this.setLayout(loadKeyboardLayout());
-    const unsubscribeLayout = subscribeKeyboardLayout(() => {
-      this.setLayout(loadKeyboardLayout());
-      // Storage failure or a remote calibration removal also fails closed.
-      this.invalidateLayout();
+    const unsubscribeLayout = subscribeKeyboardLayout((change) => {
+      const layout = loadKeyboardLayout();
+      if (change === "calibration") {
+        this.configuredLayout = layout;
+        this.invalidateLayout();
+      } else if (!sameKeyboardGeometry(this.layout, layout) || canChangePitch()) {
+        this.setLayout(layout);
+      }
     });
     const unsubscribe = this.audio.subscribeInvalidation(() => {
       // initialize() resets its transport before reporting ready.
@@ -197,7 +213,7 @@ export class LiveSession {
       return false;
     }
     this.calibrationIssue = null;
-    return this.acceptCalibration(`dev:${JSON.stringify(this.layout)}`);
+    return this.acceptCalibration(`dev:${this.layout.octaves}:${paperOctaves(this.layout)}:${!!this.layout.paperFitOverride}`);
   }
   private acceptCalibration(key: string) {
     if (this.calibrationKey && key !== this.calibrationKey) {
@@ -300,6 +316,9 @@ export class LiveSession {
     this.state = "playing";
     this.emit();
     return id;
+  }
+  acceptsFrame(sessionId: string | null, timestampMs: number) {
+    return sessionId !== null && sessionId === this.sessionId && timestampMs >= this.pitchChangedAt;
   }
   /** Local CV producer API; retain the captured identity to reject obsolete input.
    * Use either these methods or receive() for a session, never mixed producers.

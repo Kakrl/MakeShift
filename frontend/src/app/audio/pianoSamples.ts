@@ -22,7 +22,7 @@ export async function loadPianoSamples(
         });
         if (!response.ok)
           throw new Error(
-            `Could not load piano recording ${name}. Select Enable audio to retry.`,
+            `Could not load piano recording ${name}. Select Turn on sound to retry.`,
           );
         const decoded = await context.decodeAudioData(
           await response.arrayBuffer(),

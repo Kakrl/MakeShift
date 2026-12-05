@@ -17,6 +17,14 @@ import type { WriteResult } from "../../lib/storage";
 import SongsDialog, { type MyRecordings, type SongsTab } from "../share/SongsDialog";
 import SaveTakeDialog from "../share/SaveTakeDialog";
 import { loadTakeShares, saveTakeShares, stopShare, type TakeShare } from "../share/shareStore";
+import ConfirmDialog from "../ConfirmDialog";
+
+type Question = { title: string; description: string; confirmLabel: string };
+const DELETE: Question = {
+  title: "Delete this recording?",
+  description: "This can't be undone.",
+  confirmLabel: "Delete recording",
+};
 
 export type RecordingsLibraryHandle = {
   completeTake(take: Recording): void;
@@ -43,6 +51,21 @@ export default function RecordingsLibrary({ ref, onStatusChange, onPlayAlong }: 
   // A share link (`/play/<id>` redirects to `?song=<id>`) opens that song.
   const [linkedSongId, setLinkedSongId] = useState(() => new URLSearchParams(window.location.search).get("song"));
   const [songsTab, setSongsTab] = useState<SongsTab | null>(linkedSongId !== null ? "shared" : null);
+  const [asking, setAsking] = useState<(Question & { answer: (yes: boolean) => void }) | null>(null);
+
+  const ask = useCallback(
+    (question: Question) =>
+      new Promise<boolean>((resolve) => {
+        setAsking({
+          ...question,
+          answer(yes) {
+            setAsking(null);
+            resolve(yes);
+          },
+        });
+      }),
+    [],
+  );
 
   const refreshLibrary = useCallback(
     (result: WriteResult) => {
@@ -104,7 +127,8 @@ export default function RecordingsLibrary({ ref, onStatusChange, onPlayAlong }: 
     },
     async remove(id) {
       const share = shares[id];
-      if (!window.confirm(share ? "Delete this recording? It will also stop being shared." : "Delete this recording?")) return false;
+      const question = share ? { ...DELETE, description: "It will also stop being shared. This can't be undone." } : DELETE;
+      if (!(await ask(question))) return false;
       // Stop the share first: the take holds the only delete token, so
       // deleting it while the share is still up would leave the share for good.
       if (share) {
@@ -122,7 +146,13 @@ export default function RecordingsLibrary({ ref, onStatusChange, onPlayAlong }: 
     keepShare,
     async stopSharing(id) {
       const share = shares[id];
-      if (!share || !window.confirm("Stop sharing? The link will stop working. Your recording stays here.")) return false;
+      if (!share) return false;
+      const stop = await ask({
+        title: "Stop sharing?",
+        description: "The link will stop working. Your recording stays here.",
+        confirmLabel: "Stop sharing",
+      });
+      if (!stop) return false;
       try {
         await stopShare(share);
       } catch {
@@ -139,17 +169,12 @@ export default function RecordingsLibrary({ ref, onStatusChange, onPlayAlong }: 
 
   return (
     <section aria-labelledby="recordings-heading" className="w-full text-ink">
-      <div className="flex items-baseline justify-between mb-1.5">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h2 id="recordings-heading" className="ms-label">
-          Recordings
+          Songs
         </h2>
+        {unsaved > 0 && <span className="ms-chip ms-chip-danger px-2 py-0.5 text-[11px] tabular-nums">{unsaved} not saved</span>}
       </div>
-      <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted tabular-nums">
-        {recordings.length === 0
-          ? "No recordings yet."
-          : `${recordings.length} recording${recordings.length === 1 ? "" : "s"}`}
-        {unsaved > 0 && <span className="ms-chip ms-chip-danger px-2 py-0.5 text-[11px]">{unsaved} not saved</span>}
-      </p>
       {/* Storage problems stay out here, where they can't be missed. */}
       {(libraryError || sharesUnsaved) && (
         <div role="alert" className="mb-3 rounded-[10px] bg-danger/5 p-3 text-[13px] leading-relaxed text-danger">
@@ -162,7 +187,7 @@ export default function RecordingsLibrary({ ref, onStatusChange, onPlayAlong }: 
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="ms-key flex-1 px-3 py-2 text-[14px] whitespace-nowrap" onClick={() => setSongsTab("mine")}>
-          My recordings
+          {recordings.length > 0 ? `My recordings (${recordings.length})` : "My recordings"}
         </button>
         <button type="button" className="ms-key flex-1 px-3 py-2 text-[14px] whitespace-nowrap" onClick={() => setSongsTab("shared")}>
           Shared songs
@@ -173,8 +198,8 @@ export default function RecordingsLibrary({ ref, onStatusChange, onPlayAlong }: 
           take={reviewingTake}
           onSave={(name) => refreshLibrary(library.renameRecording(reviewingTake.id, name))}
           keepShare={(share) => keepShare(reviewingTake.id, share)}
-          onDelete={() => {
-            if (!window.confirm("Delete this recording? This can't be undone.")) return false;
+          onDelete={async () => {
+            if (!(await ask(DELETE))) return false;
             refreshLibrary(library.deleteRecording(reviewingTake.id));
             return true;
           }}
@@ -198,6 +223,15 @@ export default function RecordingsLibrary({ ref, onStatusChange, onPlayAlong }: 
               window.history.replaceState(window.history.state, "", url);
             }
           }}
+        />
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={asking.title}
+          description={asking.description}
+          confirmLabel={asking.confirmLabel}
+          onConfirm={() => asking.answer(true)}
+          onCancel={() => asking.answer(false)}
         />
       )}
     </section>

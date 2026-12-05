@@ -208,7 +208,7 @@ try {
   await page.evaluate(() => window.configureClicks(true));
   assert((await page.evaluate(() => window.sampleClicks(650))) > 0.001);
   await page.evaluate(() => window.testMetronome.close());
-  // Real Home UI: no camera/calibration and no piano Enable audio gesture.
+  // Real Home UI: no camera/calibration and no piano Turn on sound gesture.
   const standalone = await browser.newPage();
   const standaloneErrors = [];
   standalone.on("pageerror", (error) => standaloneErrors.push(error.message));
@@ -251,15 +251,16 @@ try {
   await standalone.goto(
     (process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000").replace(/\/+$/, ""),
   );
-  const toggle = standalone.getByRole("button", { name: "Toggle metronome" });
+  await standalone.getByRole("button", { name: /^Metronome:/ }).click();
+  const toggle = standalone.getByRole("switch", { name: "Metronome", exact: true });
   await toggle.waitFor();
   await standalone.waitForFunction(
-    () => !document.querySelector('[aria-label="Toggle metronome"]').disabled,
+    () => !document.getElementById("metronome").disabled,
   );
-  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await toggle.getAttribute("aria-checked"), "false");
   assert.equal(
     await standalone
-      .getByRole("button", { name: "Enable audio", exact: true })
+      .getByRole("button", { name: "Turn on sound", exact: true })
       .isDisabled(),
     true,
   );
@@ -277,8 +278,8 @@ try {
     window.sampleStandalone(),
   );
   assert(standaloneRms > 0.001);
-  await standalone.getByLabel("Set Tempo", { exact: true }).fill("90");
-  await standalone.getByLabel("Set Tempo", { exact: true }).press("Enter");
+  await standalone.getByLabel("Tempo", { exact: true }).fill("90");
+  await standalone.getByLabel("Tempo", { exact: true }).press("Enter");
   await toggle.click();
   await standalone.waitForTimeout(150);
   assert(
@@ -292,7 +293,7 @@ try {
       liveRms,
       standaloneHomeRms: standaloneRms,
       standaloneHome:
-        "camera denied; no piano Enable audio; toggle and mute passed",
+        "camera denied; no piano Turn on sound; toggle and mute passed",
       busyThreadBeats: busyBeats.length,
       busyThreadSpacing: "within one audio sample of 500ms",
       countdown300Bpm: "ordered callbacks when idle; no stale beats after completion stall",

@@ -45,6 +45,12 @@ a separate product-verification activity. The simulation supplies documented
 scenario results and regression expectations; the physical requirement and
 detection-accuracy requirement retain their own evidence criteria.
 
+## Browser audio verification scope (#306)
+
+The [#306 verification results](../tests/manual/2026-12-03_306-browser-audio.md#306-completion-scope)
+link the browser and physical audio checks for sampled output, volume,
+initial count-in, recorded preview, tab-return recovery, and readiness.
+
 ## Recording playback extension (issue #130)
 
 PB-1 adds a browser-local playback timeline over the existing `Recording` model:
@@ -72,7 +78,10 @@ The actual-size starter/extension PDFs preserve marker IDs 0–3 and use a
 the same four IDs cannot measure millimeters or identify page count. An
 undersized declared assembly blocks calibration until an explicit override,
 which preserves key pitch and extends the selected keyboard beyond paper.
-Every settings change clears saved Vision setup calibration and releases notes.
+Physical layout changes clear saved Vision setup calibration and release notes.
+#288 moves **Lowest C** to Home. Pitch changes release held notes while
+preserving calibration and live tracking, and are locked through count-in and
+recording. Saved takes retain their original pitches.
 The home screen and Tutorial offer a ZIP containing both print-ready PDFs (#236).
 See [print/layout instructions](piano_sheet.md) and the
 [verification mapping](rvtm_browser_addendum.md#octave-layouts-36).
@@ -139,7 +148,7 @@ toggle is not persisted. This supersedes the earlier #123 toggle-persistence
 behavior. Verification: PREF-01/PREF-02 and MET-02 in the test inventory.
 
 Independent metronome clarification (#206, user decision 2026-10-25): switching
-it on directly authorizes click playback, without piano Enable audio, camera
+it on directly authorizes click playback, without piano Turn on sound, camera
 or calibration. Tempo/meter are available before calibration; piano notes and
 recording retain their readiness checks. Recording pause silences clicks, Resume
 counts in, and Stop returns to enabled standalone clicks. Backgrounding turns
@@ -195,21 +204,20 @@ pending in the [manual procedure](../tests/manual/2026-10-27_CI-04.md).
 
 ## Official address and impersonation response (#199)
 
-Before public promotion, Carl Xu confirms the official production address
-(currently <https://make-shift-chi.vercel.app>, confirmation pending) and owns
-monthly lookalike checks and provider reports; Jadden Picardal keeps
-user-facing links consistent. Camera prompt redesign and database changes are
+Carl Xu confirmed <https://make-shift-chi.vercel.app> as the official
+production address and owns monthly lookalike checks and provider reports.
+Jadden Picardal accepted the backup monitoring role and keeps user-facing
+links consistent. Camera prompt redesign and database changes are
 out of scope. Procedure: [deployment](deployment.md#official-address-and-impersonation-response-199);
 tests SEC-01 and SEC-02.
 
 ## Piano output volume (#228)
 
-VOL-1 extends 2.2/2.4: a visible, keyboard-accessible 0–200% piano volume
-preference controls live and recording playback equally, with smooth changes,
-local persistence, exact mute and a substantially louder maximum. Preserve the
-register balance and MIDI event data. Above 100%, adjust velocity-to-amplitude
-math per voice so gentle strikes stay quiet while strong strikes get more boost;
-below 100%, scale toward mute. Post-render compression supplies
+VOL-1 extends 2.2/2.4 with a visible, keyboard-accessible 0–100% piano volume
+preference for live and recording playback. #315 sets the default 50% to unity
+and 100% to twice the signal before compression. The mix gain preserves the
+strike curve, register balance and MIDI event data. Changes ramp smoothly,
+persist locally and reach exact silence at 0%. Post-render compression supplies
 headroom; maximum usability requires listening to chords and pedal-held notes.
 VOL-01–VOL-04 map software and manual verification. Physical listening and
 latency with the added compressor remain pending; see [audio contract](browser_audio.md#piano-volume-228).
@@ -244,15 +252,14 @@ simple recommendation offsets and one submission per playback attempt keep
 the implementation bounded. No automatic retries or per-attempt database rows
 are in scope. See [database behavior and limitations](supabase.md#qualifying-replays-and-recommendations-290)
 and REPLAY-01 through REPLAY-05 in the verification inventory.
-### Key-tip contact targets (#278)
+### Key contact targets (#278, #322)
 
-Requirements 1.2 and 2.1 include physical key-tip targets on the one- to
-three-octave printed layouts. The browser projects the same white and black
-squares it uses to gate new notes. Onsets require a Vision-confirmed press
-anchor inside the corresponding square. Vision retains confirmed anchors
-using its distance-based tip matching across frames. Synthetic projection,
-worker delivery and PDF tests precede real-paper alignment and paired
-accuracy and onset measurements.
+Requirements 1.2, 2.1 and 3.2 cover the full-width hatched rectangles on the
+one- to three-octave printed layouts. The browser projects the rectangles
+and uses them to filter Vision-confirmed anchors and matching fingertips.
+The visible key fills on an accepted press and the fingertip has a separate
+marker. Synthetic projection, worker delivery and PDF tests precede real-paper
+alignment and paired accuracy and onset measurements.
 
 Requirement 2.4 includes a Vision onset velocity estimated from projected
 fingertip approach speed. Audio and MIDI capture use the estimate or a
