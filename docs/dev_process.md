@@ -172,7 +172,8 @@ MakeShift/
 │   │   ├── visionFingerSpeed.test.ts # onset motion, matching and fallback
 │   │   ├── keyBoundary.test.ts      # projected key interior and gray-band geometry
 │   │   ├── keyboardLayout.browser.mjs # production layout/override/persistence controls
-│   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, calibration nav
+│   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, keyboard clearance, docs and calibration nav
+│   │   ├── accessibility.selenium.mjs # Selenium axe-core contrast, viewport and 200% zoom checks
 │   │   ├── midiUtils.test.ts
 │   │   ├── storage.test.ts           # versioned localStorage module
 │   │   ├── calibrationProfiles.test.ts # profile storage and legacy flag absence

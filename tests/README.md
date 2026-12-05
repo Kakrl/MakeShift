@@ -774,6 +774,62 @@ CV work stalls the route transition (D28).
   matched locally for 3.1.1 (D25) and 6.2.1 (PASS); 3.1.2 was KNOWN FAIL (D26)
   with a 15 px scrollbar on `/` and `/?dev=1`.
 
+## UI verification backlog (2026-12-01)
+
+Local runs on macOS 27.0.1, Apple M5, headless Chrome 158.0.8127.91 with fake
+media devices, against production builds (`next start -p 3100`). The first run
+used `upstream/main` at `46dbdb1`; the rerun used the fix branch with the D30
+and D31 changes. Actions evidence is pending.
+
+- **3.4.1, PASS (24/24):** `npm run test:a11y-selenium` ran axe-core 4.11.2
+  `color-contrast` on `/`, the welcome dialog, `/calibration`, `/about`,
+  `/tutorial` and `/audio` at 375x812, 768x1024, 1440x900 and 200% zoom of
+  1280x800. No violations and no sideways scrolling. A few needs-review nodes
+  over the camera feed are counted, not failed. A text node injected at
+  `#ddd` on white produced one violation, so the rule runs.
+- **3.3.2, PASS (partial):** at 375x812, 768x1024, 1024x768, 1440x900 and
+  1920x1080 in dev mode, 38 controls outside the camera stage stayed clear of
+  it with pedal setup closed and open. The whole stage stands in for the
+  keyboard area. In-stage overlays cover more of the camera at small widths:
+  at 375x812 the Set reference bar covers 27-46% (its message wraps) and the
+  dev-mode alignment message 25%. Whether they cover the printed keys needs
+  tracked keyboard bounds (3.2.1) or the manual 3.3.1 check.
+- **6.1.1 and 6.1.2:** on `46dbdb1` both failed (D30): no Documentation nav
+  entry, and `/documentation` was the Next.js starter page. The fix removes
+  that route and makes the Tutorial the documentation page. The rerun passed:
+  the Tutorial tab opens `/tutorial`, its 3 internal links and
+  `#pedal-recording` resolve, and it has no starter copy.
+- **6.3.1 to 6.3.3:** [content review](manual/2026-12-01_6.3.1-6.3.3.md).
+  Start passed on `46dbdb1`; stop and pause failed (D31) and pass with the
+  corrected step 5.
+- 3.1.1, 3.1.2 and 6.2.1 reran unchanged in both Selenium runs and passed.
+- Not covered: browsers other than Chrome, a real camera, tracked keyboard
+  bounds, `/play/[id]` (needs a database), and screen reader output (3.4.2).
+
+### PR #309 review rerun (2026-12-04)
+
+After merging `upstream/main` at `65c6e17`, which includes the Pedal keys
+dialog that replaced the pedal setup disclosure (#305). Same machine, headless Chrome
+158 with fake media devices, production build on port 3100.
+
+- **3.3.2, PASS (partial):** the test opens Pedal keys through its button.
+  At all five viewports, 19 controls outside the stage stayed clear of it
+  with the dialog closed and open. The modal dialog fits the viewport, does
+  not scroll sideways and closes on Escape. It covers 15% of the stage at
+  1920x1080 and 97% at 375x812; as a modal, it is reported, not failed.
+- **3.4.1, PASS (24/24):** dialog pages (welcome, `/tutorial`) now also fail
+  when a scroll container inside the dialog scrolls sideways. A 3000 px block
+  injected into the Tutorial's scroll area tripped the new check while the
+  page itself did not scroll.
+- **6.1.2, PASS:** the Pedal keys help link now targets
+  `/tutorial#pedal-recording`, and `/documentation` returns a 308 redirect to
+  `/tutorial` for old bookmarks. The test checks the redirect.
+- 3.1.1, 3.1.2, 6.1.1 and 6.2.1 passed. Lint, TypeScript, 967 Vitest tests
+  in 51 files, the contrast audit and the production build passed. Vitest
+  ran with `NODE_OPTIONS=--no-experimental-webstorage` because Node 25's
+  built-in `localStorage` breaks jsdom; CI uses Node 20. Actions evidence is
+  pending.
+
 ## Piano volume and strike dynamics (issue #315)
 
 2026-12-02, Windows / Node 22.20.0, production build from `c444c7a`
@@ -1667,7 +1723,8 @@ tests/
 │   ├── browserAudio.browser.mjs  # production browser graph check
 │   ├── cameraLayout.browser.mjs  # home camera feed 16:9 across viewports
 │   ├── deployment.browser.mjs    # production assets, camera recovery, offline playing
-│   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, calibration nav
+│   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, keyboard clearance, docs and calibration nav
+│   ├── accessibility.selenium.mjs # Selenium axe-core contrast, viewport and 200% zoom checks
 │   ├── sampledPiano.test.ts         # sample bank, stereo renderer, assets and loader
 │   ├── homePage.test.ts              # home page modals and overlays (jsdom)
 │   ├── supabaseHealth.test.ts    # /api/health database check
@@ -2179,8 +2236,8 @@ defect report is filed.
 | D25 | Medium | Calibration / UI | (Req 3.2, 6.2) A moved sheet can have all four markers and a visible debug keyboard while saved calibration is incompatible, leaving Enable audio/Record disabled without a clear recovery explanation. | `frontend/src/events/liveSession.ts`, `frontend/src/app/page.tsx`, `frontend/src/app/SheetAlignment.tsx` | [#226](https://github.com/Kakrl/MakeShift/issues/226) | Addressed with #220 in [PR #238](https://github.com/Kakrl/MakeShift/pull/238); 2.1.5/REC-03 automated recovery checks passed; physical recovery, including knuckles enabled, remains pending in REC-04; review/merge pending |
 
 | D29 | Medium | Audio / UI | Vision reset on tab hide interrupts live play before background recovery remembers it was playing; returning requires Enable audio instead of automatic live-audio recovery. | `frontend/src/app/CVOverlayCoordinator.tsx` | [#237](https://github.com/Kakrl/MakeShift/issues/237) | Merge regression fixed locally; both tab-switch/page-restoration cases pass; physical verification and review/merge pending. [Verification](#vision-merge-reconciliation-2026-11-19) |
-| D30 | Medium | UI / Docs | The in-app Documentation page contains starter content and is missing from the main navigation. | `frontend/src/app/documentation/page.tsx`, `frontend/src/app/SideNav.tsx` | [#308](https://github.com/Kakrl/MakeShift/issues/308) | Open |
-| D31 | Medium | UI / Docs | Tutorial recording steps describe the wrong MIDI export flow and omit the Resume count-in. | `frontend/src/app/tutorial/page.tsx` | [#308](https://github.com/Kakrl/MakeShift/issues/308) | Open |
+| D30 | Medium | UI / Docs | (Req 6.1) `/documentation` was not in the main navigation and still rendered the Next.js starter page (heading, Deploy Now and template links) above count-in and pedal help that repeated the Tutorial. Found by 6.1.1 and 6.1.2 | `frontend/src/app/documentation/page.tsx`, `frontend/src/app/PedalSettingsDialog.tsx`, `frontend/next.config.ts` | [#308](https://github.com/Kakrl/MakeShift/issues/308) | Fixed locally: route removed and redirected to `/tutorial`, the Tutorial is the documentation page, the Pedal keys help link points to `/tutorial#pedal-recording`; 6.1.1 and 6.1.2 pass ([PR #309 rerun](#pr-309-review-rerun-2026-12-04)); review/merge pending |
+| D31 | Medium | UI / Docs | (Req 6.3) Tutorial step 5 said to "Download MIDI next to your take" after Stop, but Stop opens a review dialog without a download; Download MIDI is in My recordings. It omitted Resume and the resume count-in. The pedal section said recordings include pedals, then said they omit them. The Quick-Start PDF download linked to a missing file. Found by 6.3.2 and 6.3.3 | `frontend/src/app/tutorial/page.tsx` | [#308](https://github.com/Kakrl/MakeShift/issues/308) | Fixed locally: step 5 and pedal copy corrected, broken PDF card removed; [content review](manual/2026-12-01_6.3.1-6.3.3.md) passes; review/merge pending |
 | D32 | Medium | Audio | (VOL-1) UAT reported weak piano output from Windows laptop speakers; model and volume settings were not recorded. | `frontend/src/app/audio/volume.ts`, `frontend/public/audio/sampled-piano.js` | [#315](https://github.com/Kakrl/MakeShift/issues/315) | [Local digital verification passed](#piano-volume-and-strike-dynamics-issue-315); Windows laptop listening and review/merge pending |
 
 ## Root Cause Analysis Log
