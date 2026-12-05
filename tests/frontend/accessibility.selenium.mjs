@@ -6,7 +6,8 @@
  * chromedriver.
  *
  * Every page runs axe-core's WCAG AA `color-contrast` rule at mobile, tablet
- * and desktop widths and at 200% zoom, and must not scroll sideways.
+ * and desktop widths and at 200% zoom. Neither the page nor an audited
+ * dialog's scroll containers may scroll sideways.
  * 200% zoom is emulated as half the CSS viewport at device scale factor 2.
  */
 import assert from "node:assert/strict";
@@ -94,8 +95,8 @@ async function contrastViolations(driver) {
   return result;
 }
 
-async function horizontalOverflow(driver) {
-  return driver.executeScript(() => {
+async function horizontalOverflow(driver, dialogSelector) {
+  return driver.executeScript((dialogSelector) => {
     const viewport = document.documentElement.clientWidth;
     const offenders = [...document.body.querySelectorAll("*")]
       .filter((el) => {
@@ -113,8 +114,16 @@ async function horizontalOverflow(driver) {
         const name = el.id ? `#${el.id}` : el.getAttribute("aria-label") ?? el.className;
         return `${el.tagName.toLowerCase()} ${String(name).slice(0, 60)} [${Math.round(r.left)}..${Math.round(r.right)}]`;
       });
-    return { scrollWidth: document.documentElement.scrollWidth, viewport, offenders };
-  });
+    // A dialog's own scroll containers can scroll sideways while the page cannot.
+    const dialog = dialogSelector ? document.querySelector(dialogSelector) : null;
+    const inner = dialog
+      ? [dialog, ...dialog.querySelectorAll("*")]
+        .filter((el) => ["auto", "scroll"].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1)
+        .slice(0, 5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} ${el.scrollWidth}px > ${el.clientWidth}px`)
+      : [];
+    return { scrollWidth: document.documentElement.scrollWidth, viewport, offenders, inner };
+  }, dialogSelector);
 }
 
 const results = { "3.4.1": {} };
@@ -129,7 +138,7 @@ try {
       try {
         await open(driver, page);
         const contrast = await contrastViolations(driver);
-        const overflow = await horizontalOverflow(driver);
+        const overflow = await horizontalOverflow(driver, page.ready.startsWith('[role="dialog"]') ? page.ready : null);
         assert.equal(
           contrast.violations.length,
           0,
@@ -139,6 +148,7 @@ try {
           overflow.scrollWidth <= overflow.viewport + 1,
           `scrolls sideways: ${overflow.scrollWidth}px > ${overflow.viewport}px; ${overflow.offenders.join("; ")}`,
         );
+        assert.deepEqual(overflow.inner, [], "dialog content scrolls sideways");
         results["3.4.1"][key] =
           `PASS: 0 contrast violations (${contrast.incomplete} needs-review), no sideways scroll`;
       } catch (error) {

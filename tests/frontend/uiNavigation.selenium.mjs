@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 const requireFromFrontend = createRequire(
   new URL("../../frontend/package.json", import.meta.url),
 );
-const { Builder, By, until } = requireFromFrontend("selenium-webdriver");
+const { Builder, By, Key, until } = requireFromFrontend("selenium-webdriver");
 const chrome = requireFromFrontend("selenium-webdriver/chrome");
 
 const base = (process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000").replace(
@@ -234,13 +234,13 @@ async function checkKeyboardClear(viewport) {
       "fake camera did not start",
     );
     const states = {};
-    for (const state of ["closed", "pedal setup open"]) {
-      if (state === "pedal setup open") {
-        await driver.executeScript(() => {
-          const details = document.querySelector('section[aria-label="Piano pedals"] details');
-          if (!details) throw new Error("pedal setup disclosure missing");
-          details.open = true;
-        });
+    for (const state of ["closed", "pedal keys open"]) {
+      if (state === "pedal keys open") {
+        await driver.findElement(By.css('[role="group"][aria-label="Piano pedals"] button[aria-label="Pedal keys"]')).click();
+        await driver.wait(
+          until.elementLocated(By.css('[role="dialog"][aria-labelledby="pedal-settings-title"]')),
+          TIMEOUT,
+        );
       }
       states[state] = await driver.executeScript(() => {
         const stage = document.querySelector(".ms-stage").getBoundingClientRect();
@@ -260,7 +260,7 @@ async function checkKeyboardClear(viewport) {
           (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
         const controls = [...document.querySelectorAll(
           'button, a, input, select, summary, [role="status"], [role="alert"], details',
-        )].filter((el) => visible(el) && !el.closest(".ms-stage"));
+        )].filter((el) => visible(el) && !el.closest(".ms-stage") && !el.closest('[role="dialog"]'));
         const intruders = controls
           .filter((el) => overlaps(box(el)))
           .map((el) => `${name(el)} ${JSON.stringify(box(el), (_, v) => typeof v === "number" ? Math.round(v) : v)}`);
@@ -271,11 +271,25 @@ async function checkKeyboardClear(viewport) {
             const r = el.getBoundingClientRect();
             return `${name(el)} ${Math.round((r.width * r.height * 100) / stageArea)}%`;
           });
+        // The modal pedal dialog may cover the stage but must fit the viewport.
+        const dialog = document.querySelector('[role="dialog"][aria-labelledby="pedal-settings-title"]');
+        let modal = null;
+        if (dialog) {
+          const r = dialog.getBoundingClientRect();
+          modal = {
+            fits: r.left >= -0.5 && r.top >= -0.5 &&
+              r.right <= document.documentElement.clientWidth + 0.5 && r.bottom <= window.innerHeight + 0.5,
+            sideways: dialog.scrollWidth > dialog.clientWidth + 1,
+            covers: `${Math.round((Math.max(0, Math.min(r.right, stage.right) - Math.max(r.left, stage.left)) *
+              Math.max(0, Math.min(r.bottom, stage.bottom) - Math.max(r.top, stage.top)) * 100) / stageArea)}%`,
+          };
+        }
         return {
           stage: [stage.left, stage.top, stage.width, stage.height].map(Math.round),
           checked: controls.length,
           intruders,
           overlays,
+          modal,
         };
       });
     }
@@ -283,6 +297,16 @@ async function checkKeyboardClear(viewport) {
       assert(result.checked > 0, `${state}: no controls found`);
       assert.deepEqual(result.intruders, [], `${state}: controls over the keyboard area`);
     }
+    const { modal } = states["pedal keys open"];
+    assert(modal, "pedal keys dialog missing");
+    assert(modal.fits, "pedal keys dialog extends past the viewport");
+    assert(!modal.sideways, "pedal keys dialog scrolls sideways");
+    await driver.actions().sendKeys(Key.ESCAPE).perform();
+    await driver.wait(
+      async () => (await driver.findElements(By.css('[role="dialog"][aria-labelledby="pedal-settings-title"]'))).length === 0,
+      TIMEOUT,
+      "Escape did not close pedal keys",
+    );
     return states;
   } finally {
     await driver.quit();
@@ -354,6 +378,9 @@ async function checkDocumentationContent(viewport) {
       await driver.executeScript(() => !!document.getElementById("pedal-recording")),
       "#pedal-recording section missing",
     );
+    // Old /documentation bookmarks land on the Tutorial.
+    await driver.get(base + "/documentation#pedal-recording");
+    await waitForPath(driver, "/tutorial", "/documentation");
     return page;
   } finally {
     await driver.quit();
@@ -389,13 +416,14 @@ for (const viewport of LAYOUT_VIEWPORTS) {
   await record("3.3.2", viewportName(viewport), () => checkKeyboardClear(viewport), (states) =>
     Object.entries(states)
       .map(([state, r]) => `${state}: ${r.checked} controls clear of stage ${r.stage.join(",")}; ` +
-        `in-stage overlays ${r.overlays.join(", ") || "none"}`)
+        `in-stage overlays ${r.overlays.join(", ") || "none"}` +
+        (r.modal ? `; pedal keys dialog fits the viewport, covers ${r.modal.covers} of stage` : ""))
       .join(" | "));
 }
 await record("6.1.1", viewportName(VIEWPORTS[1]), () => checkDocumentationNav(VIEWPORTS[1]), () =>
   "main navigation Tutorial tab opens the /tutorial documentation dialog");
 await record("6.1.2", viewportName(VIEWPORTS[1]), () => checkDocumentationContent(VIEWPORTS[1]), (page) =>
-  `${page.steps} steps, ${page.links} internal links and images load, #pedal-recording present, no starter content, no sideways scroll`);
+  `${page.steps} steps, ${page.links} internal links and images load, #pedal-recording present, /documentation redirects, no starter content, no sideways scroll`);
 await record("6.2.1", viewportName(VIEWPORTS[1]), () => checkCalibrationNav(VIEWPORTS[1]), () =>
   "home tab → intro → Begin calibration and About tab both reach /calibration");
 
