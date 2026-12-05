@@ -71,7 +71,7 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:3100/vision/makeshift-vision-core.wasm -o /dev/null
 
       - name: Upload versioned build
-        uses: actions/upload-artifact@cf430e030ddbb5b0af93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v4
         with:
           name: makeshift-${{ steps.version.outputs.tag }}-${{ github.sha }}
           path: ${{ runner.temp }}/${{ steps.version.outputs.archive }}
