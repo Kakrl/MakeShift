@@ -37,11 +37,12 @@ See [playback, licensing and limits](docs/browser_audio.md#sampled-production-pi
 
 ## Known Issues
 
-- Hovering or partially obscuring a fingertip can still produce a false or
-  missed note. Good lighting and a clear view of the paper help. See [#142](https://github.com/Kakrl/MakeShift/issues/142).
-- The paper can move between marker scans without an immediate alignment
-  warning. Keep the sheet still and recheck alignment after moving it.
-  See [tracking limitations](docs/explanation.md#tradeoffs-and-limitations).
+- The in-app Documentation page still contains starter links and is missing
+  from the main navigation. Use the project documentation above.
+  [Issue #308](https://github.com/Kakrl/MakeShift/issues/308)
+- The in-app Tutorial's MIDI export instructions are out of date. After
+  stopping and saving a take, open **My recordings** to download its MIDI
+  file. [Issue #308](https://github.com/Kakrl/MakeShift/issues/308)
 - Mobile browsers are outside the supported scope. Manual camera and audio
   verification for desktop Firefox and Safari is pending.
   See the [browser support checklist](docs/deployment.md#compatibility-checklist).
