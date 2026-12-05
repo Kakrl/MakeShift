@@ -808,8 +808,8 @@ and D31 changes. Actions evidence is pending.
 
 ### PR #309 review rerun (2026-12-04)
 
-After merging `upstream/main` at `fa4ea37`, which replaced the pedal setup
-disclosure with the Pedal keys dialog (#305). Same machine, headless Chrome
+After merging `upstream/main` at `65c6e17`, which includes the Pedal keys
+dialog that replaced the pedal setup disclosure (#305). Same machine, headless Chrome
 158 with fake media devices, production build on port 3100.
 
 - **3.3.2, PASS (partial):** the test opens Pedal keys through its button.
@@ -824,8 +824,8 @@ disclosure with the Pedal keys dialog (#305). Same machine, headless Chrome
 - **6.1.2, PASS:** the Pedal keys help link now targets
   `/tutorial#pedal-recording`, and `/documentation` returns a 308 redirect to
   `/tutorial` for old bookmarks. The test checks the redirect.
-- 3.1.1, 3.1.2, 6.1.1 and 6.2.1 passed. Lint, TypeScript, 973 Vitest tests
-  in 52 files, the contrast audit and the production build passed. Vitest
+- 3.1.1, 3.1.2, 6.1.1 and 6.2.1 passed. Lint, TypeScript, 967 Vitest tests
+  in 51 files, the contrast audit and the production build passed. Vitest
   ran with `NODE_OPTIONS=--no-experimental-webstorage` because Node 25's
   built-in `localStorage` breaks jsdom; CI uses Node 20. Actions evidence is
   pending.
