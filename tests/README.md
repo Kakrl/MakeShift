@@ -155,6 +155,23 @@ are managed by the user.
 Raw local evidence: `frontend/test-results/cv-calibration-supported/` contains
 `sheet-discovery-sheets.json` and `summary.json` (ignored artifacts).
 
+## Live calibration manual checks (2026-12-06)
+
+Francis Ozua reported successful fresh calibration and visually aligned outlines
+for 1–3 octaves, including sheet joins, using the native viewer on a MacBook Air
+M2 with actual-size prints and overhead lighting. Native checks also covered
+orientation changes, empty-scene and incorrect-marker-configuration rejection,
+and recovery. Initial Chrome two-octave baseline and four individual
+missing-marker rejection checks passed. Detection became unreliable at
+approximately 2 ft camera-to-sheet distance.
+
+The [manual report](manual/2026-12-06_1.1.1.md) records setup, individual cases
+and evidence limits. These are tester-reported live observations, without saved
+footage or measured pixel errors. They supplement the recorded calibration pilot
+above; its three unexpected rejections remain recorded. The full native matrix
+was not repeated in Chrome. Exact running revisions, camera resolution/FPS and
+independent review are not confirmed.
+
 ## Browser audio and readiness verification (#306)
 
 Build with `npm run build`, then run `npm start` from `frontend/`. In a
