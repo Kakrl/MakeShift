@@ -77,7 +77,8 @@ async function setViewport(driver, { width, height, scale, mobile }) {
 }
 
 async function open(driver, page) {
-  await driver.get(base + "/");
+  // Home marks the visit itself, which would race the reset.
+  await driver.get(base + "/about");
   await driver.executeScript((firstVisit) => {
     localStorage.clear();
     if (!firstVisit) localStorage.setItem("hasVisited", "true");
