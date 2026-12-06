@@ -109,3 +109,10 @@ export function isTourStart(value: unknown): value is TourStart {
   const flow = FLOWS.find(({ id }) => id === flowId);
   return !!flow && Number.isInteger(index) && flow.steps[index as number] !== undefined;
 }
+
+/** Where to pick up after the calibration page; a last step stays put. */
+export function resumeAt(left: TourStart, calibrated: boolean): TourStart {
+  if (!calibrated) return left;
+  const count = FLOWS.find(({ id }) => id === left.flowId)?.steps.length ?? 1;
+  return { ...left, index: Math.min(left.index + 1, count - 1) };
+}

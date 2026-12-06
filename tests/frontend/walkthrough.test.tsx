@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Walkthrough from "../../frontend/src/app/tutorial/Walkthrough";
-import { FLOWS } from "../../frontend/src/app/tutorial/flows";
+import { FLOWS, resumeAt } from "../../frontend/src/app/tutorial/flows";
 import { fitsBeside, placeCard } from "../../frontend/src/app/tutorial/placeCard";
 
 const onClose = vi.fn();
@@ -301,6 +301,14 @@ describe("read aloud (#310)", () => {
     expect(spoken()).toHaveLength(2);
   });
 
+  it("says to tap, not press Enter, on a touch screen", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(hover: none) and (pointer: coarse)" }));
+    toLookDown();
+    expect(spoken()).toEqual(["Position the paper in camera view. Tilt your screen down until all four markers show. Tap Next to go to the next step."]);
+    expect(screen.queryByText(/Enter/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Turn off voice" })).toBeTruthy();
+  });
+
   it("stops reading when the tutorial closes", () => {
     const { unmount } = toLookDown();
     synth.cancel.mockClear();
@@ -313,6 +321,14 @@ describe("read aloud (#310)", () => {
     const aloud = FLOWS.flatMap(({ steps }) => steps).filter(({ lookDown }) => lookDown);
     expect(aloud.map(({ target }) => target)).toEqual(["camera", "camera"]);
     for (const { body } of aloud) expect(body).not.toMatch(/click here/i);
+  });
+});
+
+describe("resumeAt", () => {
+  it("moves past calibrate only once calibrated, and never past the last step", () => {
+    expect(resumeAt({ flowId: "setup", index: 2 }, false)).toEqual({ flowId: "setup", index: 2 });
+    expect(resumeAt({ flowId: "setup", index: 2 }, true)).toEqual({ flowId: "setup", index: 3 });
+    expect(resumeAt({ flowId: "setup", index: 3 }, true)).toEqual({ flowId: "setup", index: 3 });
   });
 });
 

@@ -18,6 +18,8 @@ const isBoolean = (value: unknown): value is boolean => typeof value === "boolea
 // Clicks must not steal Enter from Next.
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
+const isTouch = () => window.matchMedia?.("(hover: none) and (pointer: coarse)").matches ?? false;
+
 type Props = {
   onClose: () => void;
   firstVisit?: boolean;
@@ -35,6 +37,7 @@ export default function Walkthrough({ onClose, firstVisit = false, calibrated, o
   const [flowId, setFlowId] = useState<FlowId | null>(start?.flowId ?? null);
   const [index, setIndex] = useState(start?.index ?? 0);
   const [voiceOn, setVoiceOn] = useState(() => readStored("tutorial-voice", 1, true, isBoolean));
+  const [touch] = useState(isTouch);
   const root = useRef<HTMLDivElement>(null);
   const spot = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -47,7 +50,8 @@ export default function Walkthrough({ onClose, firstVisit = false, calibrated, o
   const locked = !!step?.needsCalibration && !calibrated;
   const action = step?.needsCalibration && !onCalibrate ? undefined : step?.action;
   const enterHint = locked ? "to calibrate" : last ? "to finish" : "to go to the next step";
-  const narration = step?.lookDown ? `${step.title}. ${step.body} Press Enter ${enterHint}.` : null;
+  const prompt = !touch ? `Press Enter ${enterHint}` : locked ? "Tap the highlight to calibrate" : `Tap ${last ? "Done" : "Next"} ${enterHint}`;
+  const narration = step?.lookDown ? `${step.title}. ${step.body} ${prompt}.` : null;
 
   const focusedStep = useRef(`${flowId}-${index}`);
   useEffect(() => {
@@ -80,13 +84,24 @@ export default function Walkthrough({ onClose, firstVisit = false, calibrated, o
     let target: HTMLElement | null = null;
     let frame = 0;
     let placed = "";
+    const schedule = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        place();
+      });
+    };
+    // jsdom has no ResizeObserver.
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    const mounted = new MutationObserver(schedule);
 
     const place = () => {
       const found = find();
       if (found !== target) {
         target?.removeAttribute("data-tour-active");
+        if (target) resized?.unobserve(target);
         target = found;
         target?.setAttribute("data-tour-active", "");
+        if (target) resized?.observe(target);
         for (const block of ["center", "end", "start", "center"] as const) {
           target?.scrollIntoView?.({ block });
           if (!target || !card.current || fitsBeside(target.getBoundingClientRect(), card.current.offsetHeight + PAD, window.innerHeight)) break;
@@ -112,18 +127,22 @@ export default function Walkthrough({ onClose, firstVisit = false, calibrated, o
       });
       card.current.style.transform = `translate(${at.left}px, ${at.top}px)`;
     };
-    const follow = () => {
-      place();
-      frame = requestAnimationFrame(follow);
-    };
     place();
-    frame = requestAnimationFrame(() => {
-      // Glide only after the first placement.
-      root.current?.setAttribute("data-ready", "");
-      follow();
-    });
+    // Glide only after the first placement.
+    const ready = requestAnimationFrame(() => root.current?.setAttribute("data-ready", ""));
+    // Re-place on layout changes, not every frame.
+    resized?.observe(document.body);
+    if (card.current) resized?.observe(card.current);
+    mounted.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
     return () => {
+      cancelAnimationFrame(ready);
       cancelAnimationFrame(frame);
+      resized?.disconnect();
+      mounted.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
       target?.removeAttribute("data-tour-active");
     };
   }, [step]);
@@ -240,16 +259,16 @@ export default function Walkthrough({ onClose, firstVisit = false, calibrated, o
           <div className="mt-4 flex flex-col items-start gap-1.5 text-[16px] leading-snug text-ink-muted">
             {step?.lookDown && canSpeak() && (
               <button type="button" className="ms-tour-hint" onMouseDown={keepFocus} onClick={toggleVoice}>
-                Press <kbd className="ms-tour-kbd">T</kbd> to turn {voiceOn ? "off" : "on"} voice
+                {touch ? `Turn ${voiceOn ? "off" : "on"} voice` : <>Press <kbd className="ms-tour-kbd">T</kbd> to turn {voiceOn ? "off" : "on"} voice</>}
               </button>
             )}
-            {step && <p className="max-sm:hidden">Press <kbd className="ms-tour-kbd">Enter</kbd> {enterHint}</p>}
+            {step && !touch && <p className="max-sm:hidden">Press <kbd className="ms-tour-kbd">Enter</kbd> {enterHint}</p>}
           </div>
 
           {step && <div className="mt-4 flex items-center justify-between gap-3">
             <span aria-hidden="true" className="flex gap-1.5">
-              {steps.map(({ target }, i) => (
-                <span key={target} className="ms-tour-dot" data-on={i === index || undefined} />
+              {steps.map((_, i) => (
+                <span key={i} className="ms-tour-dot" data-on={i === index || undefined} />
               ))}
             </span>
             <span className="flex gap-2">

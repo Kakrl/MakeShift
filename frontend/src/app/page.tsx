@@ -12,7 +12,7 @@ import PlayAlongBar from "./midi/PlayAlongBar";
 import { scorePlayAlongPress, startPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
 import Walkthrough from "./tutorial/Walkthrough";
-import { isTourStart, type TourStart } from "./tutorial/flows";
+import { isTourStart, resumeAt, type TourStart } from "./tutorial/flows";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
 import Popover from "./Popover";
@@ -57,6 +57,8 @@ const tutorialStorage: StorageAccess = () => {
   }
 };
 const isTourStartOrNull = (value: unknown): value is TourStart | null => value === null || isTourStart(value);
+// A first visit skips the menu; Back still reaches it.
+const SETUP_START: TourStart = { flowId: "setup", index: 0 };
 
 function isPlaybackSettings(value: unknown): value is PlaybackSettings {
   if (typeof value !== "object" || value === null) return false;
@@ -354,14 +356,16 @@ export default function Home() {
         url.searchParams.delete("tutorial");
         window.history.replaceState(window.history.state, "", url);
         try {
-          setFirstVisit(!localStorage.getItem("hasVisited"));
+          const first = !localStorage.getItem("hasVisited");
+          setFirstVisit(first);
+          if (first) setTutorialStart(SETUP_START);
           localStorage.setItem("hasVisited", "true");
         } catch { /* Storage blocked. */ }
       }
       const resume = readStored("tutorial-resume", 1, null, isTourStartOrNull, tutorialStorage);
       removeStored("tutorial-resume", 1, tutorialStorage);
       if (resume) {
-        setTutorialStart(calibrated ? { ...resume, index: resume.index + 1 } : resume);
+        setTutorialStart(resumeAt(resume, calibrated));
         setShowTutorial(true);
       }
       const openingSharedSongs = new URLSearchParams(window.location.search).get("song") !== null;
@@ -685,7 +689,7 @@ export default function Home() {
             </p>
             <div className="ms-rise mt-10 flex w-full max-w-[400px] flex-col gap-3 [--i:2] sm:flex-row">
               <button
-                onClick={() => { setShowWelcome(false); setShowTutorial(true); }}
+                onClick={() => { setShowWelcome(false); setTutorialStart(SETUP_START); setShowTutorial(true); }}
                 className="ms-key ms-key-primary flex-1 py-3.5 text-[18px]"
               >
                 Go to Tutorial

@@ -7,6 +7,9 @@ print and calibrate steps run their control; other steps preview theirs. Set up
 waits at Calibrate until calibration is saved, then resumes after the trip to
 the calibration page. Dev mode (`?dev=1`) skips the wait. The full-page welcome screen has a
 greeting, subhead, camera access note and two buttons (3.1.3). `/tutorial` redirects to `/?tutorial=1`.
+A first visit starts in Set up; Back reaches the menu. Touch screens are told to
+tap Next instead of pressing Enter. The highlight now moves on layout, resize and
+scroll changes instead of on every animation frame.
 
 Local macOS run on 2026-12-02, Node 25.9.0, with fake media:
 
@@ -18,6 +21,15 @@ Local macOS run on 2026-12-02, Node 25.9.0, with fake media:
 - Selenium: 3.1.1, 3.1.2, 6.2.1 and TOUR-03 passed at every size.
 - Chromium deployment, keyboard layout and audio checks passed; the database
   was unconfigured.
+The About page (#313) now matches Home and Calibration: a centered title in the
+dark stage, a release pill in its corner, and the open source note and GitHub
+link under the side keys, which now include Print piano sheets. The Requirements
+and Output cards are gone. Checked by eye in headless Chrome at 1440x900 and
+500px wide.
+
+- Re-run on 2026-12-04 after review changes: lint, TypeScript, contrast and
+  build passed; Vitest 53 files / 1011 tests passed; Selenium 3.1.1, 3.1.2,
+  6.2.1 and TOUR-03 passed at every size.
 
 The first Actions run failed TOUR-03 at 1024x768
 ([run](https://github.com/Kakrl/MakeShift/actions/runs/47036380409)): the card

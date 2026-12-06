@@ -376,6 +376,8 @@ describe("home page", () => {
     fireEvent.click(screen.getByText("Go to Tutorial"));
     expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
     const tour = screen.getByRole("dialog", { name: "Tutorial" });
+    expect(within(tour).getByText("Step 1 of 4")).toBeTruthy();
+    fireEvent.click(within(tour).getByText("Back"));
     expect(within(tour).getByRole("button", { name: "Set up" }).classList.contains("ms-key-primary")).toBe(true);
     expect(push).not.toHaveBeenCalled();
   });
@@ -396,10 +398,15 @@ describe("home page", () => {
   it("opens the tutorial instead of the welcome screen for ?tutorial=1", () => {
     window.history.replaceState(null, "", "/?tutorial=1");
     renderHome();
-    expect(screen.getByRole("dialog", { name: "Tutorial" })).toBeTruthy();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
     expect(window.location.search).toBe("");
     expect(localStorage.getItem("hasVisited")).toBe("true");
+
+    cleanup();
+    window.history.replaceState(null, "", "/?tutorial=1");
+    renderHome();
+    expect(screen.getByRole("heading", { name: "Learn how to" })).toBeTruthy();
   });
 
   it.each([

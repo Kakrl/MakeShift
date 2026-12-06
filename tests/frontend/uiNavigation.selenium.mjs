@@ -244,9 +244,8 @@ async function checkTutorial(viewport) {
         return cardAt === previous;
       }, TIMEOUT);
     };
+    // A first visit skips the menu and starts Set up.
     await openTour("/tutorial");
-    await cardStill();
-    await tour.findElement(By.css('[data-flow="setup"]')).click();
     await press("Next");
     await press("Next");
     await cardStill();
