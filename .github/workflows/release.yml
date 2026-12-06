@@ -67,7 +67,7 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 \
             http://127.0.0.1:3100/about -o "$unpacked/about.html"
-          grep -Fq "MakeShift $TAG." "$unpacked/about.html"
+          grep -Fq "Release $TAG<" "$unpacked/about.html"
           curl --fail --silent --show-error http://127.0.0.1:3100/vision/makeshift-vision-core.wasm -o /dev/null
 
       - name: Upload versioned build

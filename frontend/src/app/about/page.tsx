@@ -19,7 +19,7 @@ export default function About() {
       <div className="ms-stage-row flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
         {/* Locked to 16:9 from lg up, like the camera on Home. */}
         <div className="ms-stage w-full min-w-0 lg:w-auto lg:flex-1 min-h-[260px] lg:min-h-0 lg:aspect-video bg-surface-dark relative overflow-hidden flex">
-          <p className="ms-pill absolute top-3 right-3 py-1.5 px-3 text-[12px] font-semibold">Release v{version}</p>
+          <p className="ms-pill absolute top-3 right-3 py-1.5 px-3 text-[12px] font-semibold">{`Release v${version}`}</p>
           <div className="m-auto flex max-w-[620px] flex-col items-center px-6 py-14 text-center">
             <h1 className="ms-rise font-display text-white text-[32px] sm:text-[48px] font-bold leading-[1.05] tracking-tight">
               About MakeShift
