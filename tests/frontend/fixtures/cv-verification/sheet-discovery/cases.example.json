@@ -1,0 +1,4 @@
+[
+  { "image": "valid-angle.jpg", "expected": "pass", "octaves": 1 },
+  { "image": "missing-marker.jpg", "expected": "fail", "octaves": 1, "reason": "ID 2 is outside frame" }
+]
