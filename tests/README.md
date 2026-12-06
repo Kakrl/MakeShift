@@ -155,6 +155,69 @@ are managed by the user.
 Raw local evidence: `frontend/test-results/cv-calibration-supported/` contains
 `sheet-discovery-sheets.json` and `summary.json` (ignored artifacts).
 
+## Paired recorded contact-region replay (2026-12-06)
+
+Ran the existing `cvVideoReplay.browser.mjs` harness against a fresh production
+build at revision `1a848dc0a84730d2759378a335a3b083181a66e6`, with documentation-only
+working changes. Environment: Apple M2, macOS 13.5 arm64, Node 24.2.0,
+Chrome 158.0.8127.108. Build and its TypeScript checks passed. Each completed
+clip used identical video and compact manual JSON labels in `targets`,
+`legacy-squares` and `full-keys` modes; no detector or frontend changes were
+needed. Media is in `frontend/fixtures/cv-verification/accuracy/videos/` and
+labels in the adjacent `labels/` directory (paths relative to `tests/`).
+`one_octave_2.mov` uses the existing filename `one_ocatve_2.json`.
+
+| Clip | Mode | Extra presses | Missed presses | Extra releases | Missed releases | Labeled transitions | Combined error |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| one_octave_1 | targets | 15 | 10 | 11 | 6 | 54 | 77.78% |
+| one_octave_1 | legacy-squares | 6 | 18 | 6 | 18 | 54 | 88.89% |
+| one_octave_1 | full-keys | 17 | 10 | 13 | 6 | 54 | 85.19% |
+| one_octave_2 | targets | 9 | 10 | 6 | 7 | 46 | 69.57% |
+| one_octave_2 | legacy-squares | 6 | 14 | 4 | 12 | 46 | 78.26% |
+| one_octave_2 | full-keys | 14 | 10 | 11 | 7 | 46 | 91.30% |
+| two_octaves_1 | targets | 12 | 12 | 7 | 7 | 42 | 90.48% |
+| two_octaves_1 | legacy-squares | 11 | 14 | 9 | 12 | 42 | 109.52% |
+| two_octaves_1 | full-keys | 14 | 12 | 9 | 7 | 42 | 100.00% |
+| two_octaves_2 | targets | 7 | 12 | 2 | 7 | 46 | 60.87% |
+| two_octaves_2 | legacy-squares | 6 | 18 | 2 | 14 | 46 | 86.96% |
+| two_octaves_2 | full-keys | 7 | 12 | 2 | 7 | 46 | 60.87% |
+
+Combined error is `(extra + missed press/release transitions) / labeled
+transitions`, using one-to-one same-pitch matching with one-frame tolerance
+at configured 30 FPS (33.33 ms). It can exceed 100%. All twelve runs completed
+without browser errors; none met the strictly under-3% accuracy target.
+Targets had lower combined error than previous squares on all four clips,
+and lower error than full keys on three clips, tying on `two_octaves_2`.
+This is an observation on supplied labels, not a causal detector diagnosis.
+
+Matched press onset offsets had min/median/max **-1/0/+1 frames** for every
+completed run. These ranges are conditional on matching within one frame.
+For common matched onsets, targets minus previous squares had zero-frame
+difference for all 9/9/7/5 pairs, respectively; targets minus full keys had
+zero difference for all 17/13/9/11 pairs. All final held-key snapshots were empty.
+Raw reports retain per-pitch unmatched events; wrong pitches and duplicates
+are represented in those lists, without an inferred causal classification.
+
+Both `three_octaves_1` and `three_octaves_2` failed initial reference capture in
+targets mode: “Reference frame was not accepted. Choose an empty keyboard frame
+with all four markers.” Other modes were not attempted for those clips after
+this common prerequisite failed. Four-octave clips were excluded as unsupported.
+No labels, reference frames or videos were changed to force acceptance.
+
+Reproduce against a production server with `MAKE_SHIFT_URL=http://127.0.0.1:3107`,
+`CV_BROWSER_CHANNEL=chrome`, absolute `CV_VIDEO_FILE` and `CV_SIDECAR_FILE` paths,
+`CV_REGION_MODE=targets` / `legacy-squares` / `full-keys`, and a distinct
+`CV_RESULT_FILE` for each invocation of
+`node tests/frontend/cvVideoReplay.browser.mjs` from the repository root.
+
+Raw JSON reports, progress logs, `runs.json` and comparison `summary.json` are
+local ignored artifacts under `frontend/test-results/tip02-2026-12-06/`.
+Capture hardware, camera height/angle, lighting and paper metadata were not
+supplied for these recordings. Actual source CFR, seek alignment, label review
+and held-out status remain unverified. Ordered replay is not live camera FPS or
+physical latency; automatic reference refresh uses wall time. No CI execution
+is claimed. These results do not establish the higher-camera comparison in #317.
+
 ## Live calibration manual checks (2026-12-06)
 
 Francis Ozua reported successful fresh calibration and visually aligned outlines
@@ -2339,6 +2402,8 @@ defect report is filed.
 
 | D29 | Medium | Audio / UI | Vision reset on tab hide interrupts live play before background recovery remembers it was playing; returning requires Enable audio instead of automatic live-audio recovery. | `frontend/src/app/CVOverlayCoordinator.tsx` | [#237](https://github.com/Kakrl/MakeShift/issues/237) | Merge regression fixed locally; both tab-switch/page-restoration cases pass; physical verification and review/merge pending. [Verification](#vision-merge-reconciliation-2026-11-19) |
 | D32 | Medium | Audio | (VOL-1) UAT reported weak piano output from Windows laptop speakers; model and volume settings were not recorded. | `frontend/src/app/audio/volume.ts`, `frontend/public/audio/sampled-piano.js` | [#315](https://github.com/Kakrl/MakeShift/issues/315) | [Local digital verification passed](#piano-volume-and-strike-dynamics-issue-315); Windows laptop listening and review/merge pending |
+
+| D33 | High | CV / contact | (Req 2.1, 3.2) Native manual trials falsely highlight hovering fingers, intermittently miss/flicker during taps/holds and miss a chord key. Release cleanup, intended-key edge placements, slow/fast detection and post-occlusion fresh contact passed in reported trials. | Native Vision contact pipeline; cause unconfirmed | Pending; tester will file | Open; [manual evidence](manual/2026-12-06_REC-04.md), 2026-12-06. No fix attempted; RCA required when fixed under standard High severity policy |
 
 ## Root Cause Analysis Log
 
