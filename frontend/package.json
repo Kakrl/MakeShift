@@ -18,6 +18,8 @@
     "test:ui-selenium": "node ../tests/frontend/uiNavigation.selenium.mjs",
     "test:cv-video": "node ../tests/frontend/cvVideoReplay.browser.mjs",
     "test:cv-video:auto": "node ../tests/frontend/runCvVideo.mjs",
+    "test:cv-verification": "node ../tests/frontend/runCvVerification.mjs",
+    "test:cv-verification:smoke": "node ../tests/frontend/cvVerification.smoke.mjs",
     "predev": "node scripts/prepare-vision.mjs",
     "prebuild": "node scripts/prepare-vision.mjs",
     "test:vision-browser": "node ../tests/frontend/visionLive.browser.mjs"

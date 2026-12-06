@@ -45,6 +45,7 @@ MakeShift/
 │   ├── cv_wasm.md                  # WASM build, module usage and parity handoff
 │   ├── cv_automated_testing.md       # working plan for labeled CV recordings and metrics
 │   ├── cv_video_tests.md             # quick guide for preparing and running CV video tests
+│   ├── cv_verification.md            # sheet, compact accuracy and paced software-latency contracts
 │   ├── cv_knuckle_boundary.md        # current knuckle eligibility heuristic and review questions
 │   ├── cv_video_test_template.json   # per-video CV labels and calibration template
 │   ├── rvtm_browser_addendum.md      # browser requirement/test reconciliation
@@ -84,6 +85,7 @@ MakeShift/
 │   │   │   ├── about/
 │   │   │   ├── calibration/
 │   │   │   ├── cv/                  # Vision key highlights and falling-note drawing
+│   │   │   ├── cv-verification/     # local file entry for sheet and paced latency runners
 │   │   │   ├── documentation/
 │   │   │   ├── midi/                # MIDI recorder, export and playback timeline
 │   │   │   ├── play/[id]/           # share link; opens the song, or "Song not found", in the shared songs dialog
@@ -138,6 +140,12 @@ MakeShift/
 │   │   └── validate-sbom.cjs        # CycloneDX structural smoke check
 │   ├── database/                   # disposable PostgreSQL migration regressions
 │   ├── frontend/
+│   │   ├── fixtures/cv-verification/ # sheet images, accuracy/latency videos and compact label examples
+│   │   ├── cvVerification.ts        # compact importer, sheet assertions and reporting math
+│   │   ├── cvVerificationHarness.ts # browser-safe production-worker/audio verification helper
+│   │   ├── cvVerification.test.ts   # input, scoring, geometry, clocks and actual processor regressions
+│   │   ├── runCvVerification.mjs    # automatic three-suite production browser runner
+│   │   ├── cvVerification.smoke.mjs # synthetic browser fixture/measurement integration check
 │   │   ├── performanceMetrics.test.ts # bounded aggregation, clocks and resource counts
 │   │   ├── performanceResources.test.tsx # camera provider lifecycle accounting
 │   │   ├── performanceMetrics.browser.mjs # profiles and paired overhead

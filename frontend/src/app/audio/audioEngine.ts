@@ -6,6 +6,13 @@ import {
 import { loadPianoSamples, type PianoSample } from "./pianoSamples";
 import { createPianoOutput, loadVolume, validVolume, volumeGain } from "./volume";
 export type AudioStatus = "idle" | "loading" | "ready" | "suspended" | "error";
+export interface RenderReceipt {
+  type: "rendered-note";
+  session: number;
+  press: number;
+  sampleFrame: number;
+  blockFrames: number;
+}
 const FOREGROUND_RESUME_TIMEOUT_MS = 1500;
 export type PedalState = { sustain: boolean; sostenuto: boolean; soft: boolean };
 type AudioCommand =
@@ -22,6 +29,18 @@ type AudioCommand =
 
 /** Owns one context. Call initialize only from a user gesture. */
 export class BrowserAudio {
+  /** The verification runner always supplies this observer. Ordinary playback
+   * uses the same graph without generating measurement messages. */
+  constructor(private readonly renderObserver?: (receipt: RenderReceipt) => void) {}
+
+  renderClock() {
+    if (!this.context || this.context.state !== "running") throw new Error("Audio clock is not running");
+    const before = performance.now();
+    const audioSeconds = this.context.currentTime;
+    const after = performance.now();
+    return { performanceMs: (before + after) / 2, audioSeconds, bracketMs: after - before,
+      sampleRate: this.context.sampleRate, state: this.context.state };
+  }
   private outputGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private releaseOutput: (() => void) | undefined;
@@ -182,7 +201,7 @@ export class BrowserAudio {
           numberOfInputs: 0,
           numberOfOutputs: 1,
           outputChannelCount: [2],
-          processorOptions: { samples },
+          processorOptions: { samples, measureOutput: !!this.renderObserver },
           parameterData: { volume: volumeGain(this.volume ?? loadVolume()) },
         });
         this.node = node;
@@ -211,6 +230,13 @@ export class BrowserAudio {
           if (this.node !== node) return;
           if (data === "ready") {
             ready();
+            return;
+          }
+          if (data?.type === "rendered-note") {
+            if (data.session === this.session && Number.isSafeInteger(data.press) && data.press > 0 &&
+                Number.isSafeInteger(data.sampleFrame) && data.sampleFrame >= 0 &&
+                Number.isSafeInteger(data.blockFrames) && data.blockFrames > 0)
+              this.renderObserver?.(data);
             return;
           }
           if (!Number.isSafeInteger(data) || data < 1) return;

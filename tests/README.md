@@ -1,5 +1,160 @@
 # MakeShift Testing
 
+## CV verification (issue #320)
+
+Inputs and copyable examples are in
+[`frontend/fixtures/cv-verification/`](frontend/fixtures/cv-verification/README.md).
+Put sheet PNG/JPG files in `sheet-discovery/images/` and expected outcomes in
+`sheet-discovery/cases.json`. Put video files in `accuracy/videos/` and compact
+key-interval JSON in `accuracy/labels/`. Optional separate latency inputs use
+`latency/videos/` and `latency/labels/`; otherwise latency reuses accuracy clips.
+See [the measurement contract](../docs/cv_verification.md).
+
+From `frontend/`:
+
+```sh
+npm run test:cv-verification
+npm run test:cv-verification -- --suite accuracy
+npm run test:cv-verification -- --suite latency
+```
+
+The runner builds/starts/stops the app automatically when fixtures exist.
+`MAKE_SHIFT_URL` reuses a production server; `CV_BROWSER_CHANNEL=chrome`
+selects installed Chrome. Results go to
+`frontend/test-results/cv-verification/`. Missing media produces an explicit
+pending result, not a pass. `--require-fixtures` makes missing selected suites
+fail. No physical latency tests are included; every software latency run
+automatically collects source-frame offsets and AudioWorklet render timing.
+
+Local execution on 2026-12-04, Apple M2 / macOS Darwin 22.6.0 arm64,
+Node 24.2.0, Chrome 158.0.8127.108, base revision `96a01bf` with uncommitted
+#320 changes:
+
+- `cvVerification.test.ts`: 24 regressions passed, including explicit
+  legacy-sidecar compatibility and the exact within-block first-output sample.
+  Unit cases cover interval import, malformed labels, silence, FP/FN denominator,
+  missed releases/stuck keys, sheet winding/degeneracy/fresh capture, clock
+  conversion, and real processor leading-silence/mute/chord/reset receipts.
+- `npx vitest run --maxWorkers=2`: 995/995 passed across 53 files. An initial unrestricted concurrent run
+  had one Songs pagination timeout; its eight-case file passed in isolation and
+  the complete bounded-worker run passed. No unrelated code was changed.
+- `npm run lint`, `npx tsc --noEmit`, `npm run test:contrast`, production build:
+  passed. Final automatic-run build also includes TypeScript checking.
+- `MAKE_SHIFT_URL=http://127.0.0.1:3107 npm run test:cv-verification:smoke`:
+  passed against a production server with the native fixture exporter. Three
+  synthetic valid/blank/fresh sheet images passed; encoded accuracy replay
+  matched one F4 press/release with zero extra/missed edges. Paced replay
+  rendered one matched onset, no missing receipts, 16 processed frames and zero
+  skips. At 44.1 kHz the one measured frame-to-worklet sample was 15.454 ms,
+  with 2.902 ms mapping uncertainty and 0.677 ms end-anchor drift. These single
+  synthetic observations verify plumbing, not representative performance.
+  Artifacts: `frontend/test-results/cv-verification-smoke/` (ignored local files).
+- Existing deployment, keyboard-layout, audio-browser and Selenium UI runners:
+  passed using Chrome against the production server. Bundled Playwright Chromium
+  was unavailable on this Mac; no Chromium result is claimed. Deployment database
+  status was `unconfigured`; no hosted database evidence is claimed.
+- Existing `npm run test:vision-browser`: passed on the final compatibility
+  build, including calibration, production worker/audio, encoded v2 replay,
+  explicit legacy-sidecar rejection and paired contact-region modes.
+- Empty-input `npm run test:cv-verification`: all three suites reported
+  `pending-fixtures`, zero evaluated reports and a null accuracy rate/pass.
+- The automatic runner also passed all three synthetic suites with
+  `--require-fixtures`, building the app, starting an ephemeral production
+  server and shutting it down without `MAKE_SHIFT_URL`. Artifacts:
+  `frontend/test-results/cv-verification-auto-smoke/` (ignored local files).
+
+Representative camera images, labeled footage, held-out accuracy and latency
+distributions remain pending. CI execution evidence is pending; the existing
+Vitest discovery includes unit regressions, but none of the new browser runners
+is invoked by CI. GitHub operations are managed by the user.
+
+## Recorded CV pilot (2026-12-06)
+
+Ran the production verification runner on user-labeled recorded input at base
+revision `32476d4` with uncommitted #320 work, Node 24.2.0, Chrome
+158.0.8127.108, Apple M2 / Darwin 22.6.0 arm64. Production build and TypeScript
+checks passed. This is preliminary recorded-input evidence: source CFR, seek
+alignment, label correctness and held-out status have not been independently
+verified. Capture hardware and lighting are unspecified.
+
+A temporary `CV_VERIFICATION_DIR` linked the six one- through three-octave
+accuracy fixtures and original media, excluding unsupported four-octave inputs.
+`CV_RESULT_DIR=test-results/cv-verification-supported npm run test:cv-verification`
+built/started the app and completed the two one-octave accuracy reports before
+aborting on `three_octaves_1`: reference frame 0 was rejected (empty keyboard
+with all four markers required). No aggregate summary was emitted by that
+aborted run. The other three supported clips were not evaluated. Original
+fixture files were not changed by this run.
+
+| Clip | Labeled transitions | Extra edges (FP) | Missed edges (FN) | Combined error rate |
+| :--- | ---: | ---: | ---: | ---: |
+| one_octave_1 | 54 | 26 | 16 | 77.78% |
+| one_octave_2 | 46 | 15 | 17 | 69.57% |
+| Pooled completed clips | 100 | 41 | 33 | 74.00% |
+
+The metric is `(FP + FN) / labeled press-and-release transitions`, with a
+one-frame matching tolerance (33.33 ms at configured 30 FPS). Both completed
+clips failed the strictly below 3% target. These observations do not establish
+a causal detector defect without confirming source frames and annotations.
+
+A separate temporary input directory selected just the two one-octave clips.
+With the already-built server on port 3107,
+`MAKE_SHIFT_URL=http://127.0.0.1:3107 CV_RESULT_DIR=test-results/cv-verification-one-latency npm run test:cv-verification -- --suite latency`
+completed with exit code 0. Both input selections also set `CV_VERIFICATION_DIR`
+to their respective temporary directories. Latency reused accuracy media/labels.
+
+| Clip | Matched onset samples | p50 ms | p95 ms | Max ms | Processed / skipped frames |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| one_octave_1 | 23 | 41.493 | 43.778 | 44.003 | 196 / 181 |
+| one_octave_2 | 16 | 41.051 | 44.194 | 44.194 | 147 / 127 |
+
+Both 1620×1080 runs had valid clock mappings and no missing acknowledgments;
+reported mapping uncertainty was 2.902 / 2.952 ms and end-anchor drift was
+2.485 / 3.548 ms respectively. No matched samples reached 50 ms. Timing begins
+at decoded-frame callback entry and ends at first nonzero matched voice output
+in the AudioWorklet before compression. It excludes capture/decode, Home
+readiness and device/speaker output; this is not physical press-to-sound evidence.
+Frame skipping and the small matched population limit conclusions.
+
+Local raw reports (ignored artifacts):
+`frontend/test-results/cv-verification-supported/accuracy-*.json` and
+`frontend/test-results/cv-verification-one-latency/latency-*.json`, plus the
+latency directory's `summary.json`. Four-octave execution remains unsupported;
+no runner or CV implementation was changed. CI and independent label review
+remain pending. GitHub operations remain managed by the user.
+
+## Recorded calibration pilot (2026-12-06)
+
+Ran `npm run test:cv-verification -- --suite sheet-discovery --require-fixtures`
+against the same production build/server (`MAKE_SHIFT_URL=http://127.0.0.1:3107`),
+base `32476d4` with uncommitted #320 work, Chrome 158.0.8127.108, Apple M2 /
+Darwin 22.6.0 arm64. A temporary `CV_VERIFICATION_DIR` copied the existing
+manifest entries for 1–3 octaves and linked the original images. The two
+four-octave cases were excluded as unsupported, not scored as passes or failures.
+No original fixture or implementation was changed. Each 2470×1646 image ran
+with a fresh production Vision worker/reference capture.
+
+Result: 6/9 supported cases passed; runner exit code 1. Of six expected-valid
+images, three were accepted and three rejected. All three expected-invalid
+images were correctly rejected; there were no unexpected accepts.
+
+Unexpected rejections, each with `referenceScan.status=blocked` and
+`reason=markers-missing-or-invalid`:
+
+- `pass_calibration1_3.jpg`
+- `pass_calibration3_1.jpg`
+- `pass_calibration3_2.jpg`
+
+This records observed behavior against user-supplied labels, without assigning
+a specific detection root cause. Independent image/marker review is pending;
+capture hardware and lighting were not supplied. Coverage is sheet acceptance
+and basic geometry, not precise overlay alignment or the complete live
+calibration UI. Four-octave and CI evidence remain pending. GitHub operations
+are managed by the user.
+
+Raw local evidence: `frontend/test-results/cv-calibration-supported/` contains
+`sheet-discovery-sheets.json` and `summary.json` (ignored artifacts).
+
 ## Browser audio and readiness verification (#306)
 
 Build with `npm run build`, then run `npm start` from `frontend/`. In a
