@@ -322,9 +322,10 @@ twice (after the first milestone and at the end of the semester). Record
 results with the manual test template. [#306 local report](manual/2026-12-03_306-browser-audio.md) records that neither round was found in the tested repository.
 
 The [UAT response workbook](../docs/UAT%20Test%20%28Responses%29.xlsx)
-contains two timestamped responses. The workbook has no participant-name
-field. Jadden Picardal’s and Francis Ozua’s UATs have yet to be recorded and
-remain pending under [issue #316](https://github.com/Kakrl/MakeShift/issues/316).
+contains three timestamped responses. The workbook has no participant-name
+field. The 2026-12-06 response is Jadden Picardal’s UAT with participant
+Katelyn Wong. Francis Ozua’s UAT has yet to be recorded and remains pending
+under [issue #316](https://github.com/Kakrl/MakeShift/issues/316).
 
 ## Shared browser contract verification (#86)
 
