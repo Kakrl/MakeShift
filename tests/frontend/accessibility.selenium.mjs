@@ -130,12 +130,12 @@ async function horizontalOverflow(driver, dialogSelector) {
 const results = { "3.4.1": {} };
 let failed = false;
 
-// A fresh browser per viewport keeps CI memory bounded.
+// A fresh browser per page keeps CI Chrome from crashing the tab.
 for (const viewport of VIEWPORTS) {
-  const driver = await newDriver();
-  try {
-    await setViewport(driver, viewport);
-    for (const page of PAGES) {
+  for (const page of PAGES) {
+    const driver = await newDriver();
+    try {
+      await setViewport(driver, viewport);
       const key = `${viewport.name} ${page.path}${page.firstVisit ? " (welcome)" : ""}`;
       try {
         await open(driver, page);
@@ -157,9 +157,9 @@ for (const viewport of VIEWPORTS) {
         failed = true;
         results["3.4.1"][key] = `FAIL: ${error.message.split("\n")[0]}`;
       }
+    } finally {
+      await driver.quit();
     }
-  } finally {
-    await driver.quit();
   }
 }
 
