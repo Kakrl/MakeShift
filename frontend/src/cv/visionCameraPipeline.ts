@@ -5,6 +5,7 @@ import {
 } from "./keyboardLayout";
 import type { CameraSignature } from "./calibration";
 import { createTargetPressMatcher } from "./keyboardGeometry";
+import type { TargetContact } from "./keyboardGeometry";
 import { VisionFingerSpeed } from "./visionFingerSpeed";
 import {
   acquireResource,
@@ -20,6 +21,7 @@ export interface VisionFrame {
   timestampMs: number;
   sessionId: string | null;
   velocities: ReadonlyMap<number, number>;
+  contacts: ReadonlyMap<number, readonly TargetContact[]>;
 }
 export interface VisionCameraOptions {
   video: () => HTMLVideoElement | null;
@@ -260,11 +262,13 @@ export class VisionCameraPipeline {
     const velocities = this.fingerSpeed.observe(
       pending.cameraTimeMs, result.referenceRevision, pending.sessionId,
       result.referenceReady && result.homographyReady ? result.geometry?.frameToSheet : undefined,
-      result.fingertips, presses,
+      result.fingertips, new Map([...presses].map(([key, contacts]) =>
+        [key, contacts.map(({ anchor }) => anchor)])),
     );
     this.options.onFrame({
       ...pending,
       result: { ...result, pressedKeys: [...presses.keys()] },
+      contacts: presses,
       velocities,
     });
   }

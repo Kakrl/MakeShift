@@ -31,13 +31,13 @@ full-size playing surface, not an exact replica of every piano. For comparison,
 give approximate white/black widths of 23.5/14 mm. Key length and black-key
 positioning vary between instruments; this sheet uses centered black keys.
 
-Tap the outlined squares at the player-facing key tips. The white-key
-targets measure **16 × 16 mm**, and the black-key targets measure **10 ×
-10 mm**. Each is centered across its key and ends **2 mm** before the key
-tip. The PDF generator and browser both use
-[`keyTargets.json`](../frontend/src/cv/keyTargets.json). The overlay projects
-all four corners with the same marker transform as the key outlines. The
-projected squares are also the CV hit regions.
+Tap inside the diagonal hatching at the player-facing ends of the keys.
+White contact rectangles are **23.5 × 32 mm** and black contact rectangles
+are **13.7 × 22.4 mm**. Each spans the key width and starts at the tip.
+The PDF generator and browser use the depths and **4 mm** hatch spacing from
+[`keyTargets.json`](../frontend/src/cv/keyTargets.json). The camera overlay
+projects the same borders and strokes with the key outlines' marker transform.
+A confirmed press fills the visible key blue and marks the fingertip in yellow.
 
 ## Assemble one, two or three octaves
 
@@ -51,7 +51,7 @@ projected squares are also the CV hit regions.
    cover old markers. Cutting flush to the right key edge clips the markers.
 3. Place an extension **on top** of the preceding sheet. Align its leftmost C
    exactly over the preceding sheet's rightmost C. Match top/bottom key edges.
-   Both C target squares should coincide. The keyboard overlap is one white
+   Both hatched C targets should coincide. The keyboard overlap is one white
    key, **23.5 mm**. Each extension adds
    **164.5 mm**. The retained right margin makes paper overlap **27.5 mm**.
    Align key edges, not the previous sheet's paper edge.
@@ -90,13 +90,18 @@ Translating the extension artwork by -45.7 mm preserves these distances.
 The targets use the existing marker transform and calibration schema. Download
 the updated sheets to get the printed targets.
 
-In calibration, choose **1, 2 or 3 octaves**, the starting pitch assigned to
-the leftmost printed C, and the number of octaves actually assembled on paper.
+In calibration, choose **1, 2 or 3 octaves** and the number of octaves
+actually assembled on paper. On Home, **Lowest C** sets the pitch of the
+leftmost printed key. Changing it keeps the saved calibration and live
+reference. Release and press held keys again after a change. The choice is
+locked during count-in, recording and pause. Existing takes keep their pitches.
+Changing the range ends a current Play Along round because its score uses the
+range selected when the round begins.
 The application exposes 8, 15 or 22 white targets and 5, 10 or 15 black targets
 and maps their pitches to audio, MIDI and highlights. Vision's shadow-based
-detection must confirm a press with an anchor inside that key's target.
-Vision can retain the confirmed anchor while it keeps matching a nearby
-fingertip. Starting C
+detection must confirm a press with an anchor and a matching fingertip
+inside that key's target. Moving the matched tip outside releases the note.
+Shared white-key edges belong to the left key. Starting C
 choices are restricted so the highest key never exceeds MIDI 127. If increasing
 the range would exceed the limit, the starting C moves to the highest valid C
 automatically.
@@ -106,7 +111,7 @@ blocks advancement until you add sheets or explicitly allow the full range to
 extend beyond the paper. Override preserves key size and all selected pitches;
 it does not squeeze extra octaves onto one sheet. Paper size is declared by the
 user: identical marker IDs cannot independently prove how many pages are present.
-Changing any keyboard/paper/override setting clears both saved calibration
+Changing the playable octave count, paper count or override clears saved calibration
 records, releases active notes and requires a fresh calibration and audio start.
 
 ## Regeneration and verification
@@ -161,7 +166,7 @@ Install Poppler (`pdftoppm`) on PATH. Missing optional tools explicitly skip
 the PDF tests; the existing CI has no dedicated PDF tool installation, so
 this coverage is manual automation and no CI execution is claimed.
 
-Issue #278 adds raster checks of all target borders and dimensions on both
-PDFs, the target at every shared C on assembled sheets, and the downloaded ZIP.
-The [paired replay and webcam procedure](cv_video_tests.md#compare-key-tip-squares-with-full-keys)
+Issues #278 and #322 add raster checks of target borders, hatch and dimensions
+on both PDFs, the target at every shared C on assembled sheets, and the ZIP.
+The [paired replay and webcam procedure](cv_video_tests.md#compare-contact-targets)
 covers physical alignment and detection accuracy.

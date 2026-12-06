@@ -113,19 +113,22 @@ TypeScript; a backend spatial hash is not required.
 
 Issue #36 implements a shared white-key layout for 1–3 octaves with C-root
 starting pitches, actual-size starter/extension PDFs, declared paper coverage
-and explicit override. Configuration changes invalidate calibration and release
+and explicit override. Physical layout changes invalidate calibration and release
 notes synchronously. Geometry reflects assembled marker spacing and preserves
-23.5 mm key pitch; the audio producer captures the session's immutable layout.
+23.5 mm key pitch. #288 moves pitch selection to Home and retains the calibrated
+geometry. The producer latches each onset's pitch until release and rejects
+frames captured before a pitch change.
 See [sheet/layout semantics](piano_sheet.md). Black-key geometry, collision
 priority, and chromatic pitch mapping use the existing browser event path;
 automated and physical verification remain pending (see
 [the black-key plan](black_keys_plan.md)).
 
-In live play (#278), the overlay draws full key outlines and the white and
-black tip targets. The browser emits a key only when Vision reports that key
-and one of its confirmed press anchors maps inside that key's printed square.
-Vision owns contact evidence and hold matching. Its 5.875 mm match radius
-retains the original anchor while a nearby tip is still matched.
+In live play (#278, #322), the overlay draws full key outlines and the
+diagonal-hatched white and black contact rectangles. The browser requires
+Vision's confirmed anchor and a pressed fingertip within its 5.875 mm match
+radius in the same printed target. The note releases if the matching tip
+leaves that target. The overlay colors the visible key and marks the accepted
+tip separately.
 
 Polygon overlap alone does not prove contact. #34 defines the calibrated model,
 finger/press identity, hover/press/hold/release transitions, velocity estimation,

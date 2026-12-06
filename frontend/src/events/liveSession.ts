@@ -8,7 +8,7 @@ import type { Point } from "../cv/types";
 import type { BrowserAudio } from "../app/audio/audioEngine";
 import { createAudioSink } from "./audioSession";
 import { NoteSession, type DispatchResult, type Delivery } from "./noteSession";
-import { DEFAULT_LAYOUT, sameLayout, usableLayout, type KeyboardLayout } from "../cv/keyboardLayout";
+import { DEFAULT_LAYOUT, sameLayout, sameKeyboardGeometry, paperOctaves, usableLayout, type KeyboardLayout } from "../cv/keyboardLayout";
 import { loadKeyboardLayout, subscribeKeyboardLayout } from "../lib/keyboardSettings";
 
 export type LiveState =
@@ -66,10 +66,22 @@ export class LiveSession {
   private calibrationIssue: CalibrationReason | null = "calibration-missing";
   private audioIssue: "audio-interrupted" | "audio-error" | "count-in-audio" | null = null;
   private configuredLayout: Readonly<KeyboardLayout> = DEFAULT_LAYOUT;
+  private pitchChangedAt = -Infinity;
 
   get layout() { return this.configuredLayout; }
   setLayout(layout: KeyboardLayout) {
     if (sameLayout(this.configuredLayout, layout)) return;
+    if (sameKeyboardGeometry(this.configuredLayout, layout)) {
+      this.pitchChangedAt = this.now();
+      if (this.state === "playing") {
+        // Silence existing voices but keep their physical press identities until release.
+        this.pauseInput();
+        this.resumeInput();
+      }
+      this.configuredLayout = Object.freeze({ ...layout });
+      this.emit();
+      return;
+    }
     this.configuredLayout = Object.freeze({ ...layout });
     this.invalidateLayout();
   }
@@ -89,12 +101,16 @@ export class LiveSession {
   }
 
   /** Attach in an effect; construction has no browser resources or subscriptions. */
-  attach() {
+  attach(canChangePitch = () => true) {
     this.setLayout(loadKeyboardLayout());
-    const unsubscribeLayout = subscribeKeyboardLayout(() => {
-      this.setLayout(loadKeyboardLayout());
-      // Storage failure or a remote calibration removal also fails closed.
-      this.invalidateLayout();
+    const unsubscribeLayout = subscribeKeyboardLayout((change) => {
+      const layout = loadKeyboardLayout();
+      if (change === "calibration") {
+        this.configuredLayout = layout;
+        this.invalidateLayout();
+      } else if (!sameKeyboardGeometry(this.layout, layout) || canChangePitch()) {
+        this.setLayout(layout);
+      }
     });
     const unsubscribe = this.audio.subscribeInvalidation(() => {
       // initialize() resets its transport before reporting ready.
@@ -197,7 +213,7 @@ export class LiveSession {
       return false;
     }
     this.calibrationIssue = null;
-    return this.acceptCalibration(`dev:${JSON.stringify(this.layout)}`);
+    return this.acceptCalibration(`dev:${this.layout.octaves}:${paperOctaves(this.layout)}:${!!this.layout.paperFitOverride}`);
   }
   private acceptCalibration(key: string) {
     if (this.calibrationKey && key !== this.calibrationKey) {
@@ -300,6 +316,9 @@ export class LiveSession {
     this.state = "playing";
     this.emit();
     return id;
+  }
+  acceptsFrame(sessionId: string | null, timestampMs: number) {
+    return sessionId !== null && sessionId === this.sessionId && timestampMs >= this.pitchChangedAt;
   }
   /** Local CV producer API; retain the captured identity to reject obsolete input.
    * Use either these methods or receive() for a session, never mixed producers.

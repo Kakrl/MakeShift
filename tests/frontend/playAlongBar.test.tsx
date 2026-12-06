@@ -4,6 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import PlayAlongBar from "../../frontend/src/app/midi/PlayAlongBar";
 import { getPlayAlong, startPlayAlong, stopPlayAlong } from "../../frontend/src/app/midi/playAlong";
+import { DEFAULT_LAYOUT } from "../../frontend/src/cv/keyboardLayout";
 
 const recording = {
   id: "take",
@@ -26,7 +27,7 @@ describe("play-along lifecycle (#131)", () => {
   });
 
   it("disposes the song when the view unmounts, e.g. visiting About", async () => {
-    const { unmount } = render(createElement(PlayAlongBar));
+    const { unmount } = render(createElement(PlayAlongBar, { layout: DEFAULT_LAYOUT }));
     await act(async () => startPlayAlong(recording));
     const song = getPlayAlong()!;
     expect(screen.getByRole("region", { name: "Play along" })).toBeTruthy();
@@ -36,7 +37,7 @@ describe("play-along lifecycle (#131)", () => {
   });
 
   it("pauses the song when the page is hidden and keeps it paused on return", async () => {
-    render(createElement(PlayAlongBar));
+    render(createElement(PlayAlongBar, { layout: DEFAULT_LAYOUT }));
     await act(async () => startPlayAlong(recording));
     const song = getPlayAlong()!;
     expect(song.timeline.getSnapshot().state).toBe("playing");
@@ -49,7 +50,7 @@ describe("play-along lifecycle (#131)", () => {
   });
 
   it("pauses the song on pagehide", async () => {
-    render(createElement(PlayAlongBar));
+    render(createElement(PlayAlongBar, { layout: DEFAULT_LAYOUT }));
     await act(async () => startPlayAlong(recording));
     act(() => window.dispatchEvent(new Event("pagehide")));
     expect(getPlayAlong()!.timeline.getSnapshot().state).toBe("paused");
