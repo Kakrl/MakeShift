@@ -1771,6 +1771,10 @@ No test implementation requires an exception to this layout.
 | MIDI production download | `cd frontend && npm run test:midi-browser` | Running production server; Playwright and Edge; optional MAKE_SHIFT_URL / MIDI_BROWSER_CHANNEL |
 | Pipeline profiling | `cd frontend && npm run test:performance-browser` | Production server on port 3100, Playwright + Edge; synthetic camera; local only |
 | Selenium UI navigation | `cd frontend && npm run test:ui-selenium` | Running production server; optional MAKE_SHIFT_URL; Chrome and chromedriver found or downloaded by Selenium Manager. Prints `KNOWN FAIL` for D25 without failing |
+| Selenium keyboard and WCAG (3.4.2) | `cd frontend && npm run test:keyboard-a11y-selenium` | Running production server; optional MAKE_SHIFT_URL; Chrome found by Selenium Manager. Screen reader review stays manual |
+| My recordings and sharing name (4.2.2, PROFILE-02) | `cd frontend && npm run test:my-recordings-browser` | Running production server; Playwright Chromium (or `BROWSER_CHANNEL`); seeds local takes and stubs `/api/**`, no database |
+| Meter editor (METER-05) | `cd frontend && npm run test:meter-browser` | Running production server; Playwright Chromium (or `BROWSER_CHANNEL`) |
+| Playing recovery (REC-05) | `cd frontend && npm run test:recovery-browser` | Running production server; Playwright Chromium (or `BROWSER_CHANNEL`); fake camera |
 | Camera feed layout | `cd frontend && npm run test:layout-browser` | Running production server; Playwright bundled Chromium; optional MAKE_SHIFT_URL / LAYOUT_BROWSER_CHANNEL |
 | RCA automation | `node --test tests/automation/rca.test.cjs` | Node 22; no package installation or GitHub credentials needed |
 
