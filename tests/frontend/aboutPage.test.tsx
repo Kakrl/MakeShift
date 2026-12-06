@@ -20,24 +20,31 @@ afterEach(() => {
   getLatestRelease.mockReset();
 });
 
-describe("About page release number", () => {
-  it("ends the description with the latest GitHub release", async () => {
+describe("About page (#313)", () => {
+  it("shows the latest GitHub release beside the description", async () => {
     getLatestRelease.mockResolvedValue("v0.7.1");
-    const description = await renderAbout();
-    expect(description.textContent).toBe(
-      "MakeShift turns paper into a piano. Your webcam watches your fingers and plays the notes. This is release v0.7.1.",
-    );
-  });
-
-  it("keeps the description and the rest of the page when no release is available", async () => {
-    getLatestRelease.mockResolvedValue(null);
     const description = await renderAbout();
     expect(description.textContent).toBe(
       "MakeShift turns paper into a piano. Your webcam watches your fingers and plays the notes.",
     );
+    expect(screen.getByText("Release v0.7.1")).toBeTruthy();
+  });
+
+  it("keeps only the description, version, open source note and GitHub link", async () => {
+    getLatestRelease.mockResolvedValue(null);
+    await renderAbout();
     expect(screen.queryByText(/release/i)).toBeNull();
     expect(screen.getByRole("heading", { name: "About MakeShift" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /See the code on GitHub/ }).getAttribute("href"))
-      .toBe("https://github.com/Kakrl/MakeShift");
+    expect(screen.getByText("Anyone can help build MakeShift.")).toBeTruthy();
+    expect(screen.queryByText(/Requirements|Output/i)).toBeNull();
+    const link = screen.getByRole("link", { name: /See the code on GitHub/ });
+    expect(link.getAttribute("href")).toBe("https://github.com/Kakrl/MakeShift");
+    expect(link.getAttribute("target")).toBe("_blank");
+  });
+
+  it("offers the piano sheet download, like Home and Calibration", async () => {
+    getLatestRelease.mockResolvedValue(null);
+    await renderAbout();
+    expect(screen.getByRole("link", { name: "Print piano sheets" }).getAttribute("href")).toBe("/piano-sheets.zip");
   });
 });
