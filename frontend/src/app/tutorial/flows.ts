@@ -51,7 +51,7 @@ export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
       {
         target: "sound",
         title: "Turn on sound",
-        body: "After you scan the keyboard, click here or press A to turn on audio. Tap the squares to play.",
+        body: "After you scan the keyboard, click here or press A to turn on audio. Tap the striped rectangles to play.",
         action: "Turn on sound",
       },
     ],
