@@ -4117,6 +4117,23 @@ type check found stale generated Next route types for the upstream-deleted
 Documentation page; the production build regenerated them and the subsequent
 type check passed. No application-source fix was needed for that stale output.
 No full browser-suite rerun is claimed at this final base; the earlier browser
-runs remain tied to the reconciliation record above and fresh CI is pending.
+runs remain tied to the reconciliation record above; subsequent CI is recorded below.
 All five copied user evidence files matched their originals byte-for-byte;
 `sha256.json` preserves their hashes. Report links and whitespace checks passed.
+
+
+## PR #339 CI execution evidence (2026-12-06 local / 2026-12-07 UTC)
+
+[Full frontend job](https://github.com/Kakrl/MakeShift/actions/runs/47725814367/job/146323723684) passed at tested code commit
+`3e63e75d6b44ca8e9efd8090782a1b604167cb25`. It ran lint, TypeScript,
+973 Vitest tests in 51 files, 42 contrast checks, the production build, public
+HTTP-to-HTTPS redirects, normal deployment smoke, keyboard layout, MIDI restart
+persistence, Selenium navigation/contrast/keyboard checks, meter editing, playing
+recovery, My recordings/profile checks and browser audio smoke. The MIDI runner
+reported a full browser restart without reseeding and three exact downloads.
+
+The committed deployment runner passed on Linux CI without the local Windows
+GPU diagnostic. This is branch execution evidence, not evidence of a main-branch
+merge, physical audio quality or successful hosted database round trips. Vercel
+preview deployment separately requires maintainer authorization. The manual
+reports and remaining gaps above are unchanged.
