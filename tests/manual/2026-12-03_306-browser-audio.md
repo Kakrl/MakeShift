@@ -10,7 +10,7 @@
 | Tester | Carl Xu (verification owner) |
 | Date run | 2026-12-03 |
 | Commit / branch tested | `c444c7a170240866d125a5ef3cee5cc34d936288`, `test/306-browser-audio-verification`, with the test-only changes in this branch |
-| Overall result | Carl Xu's verification assignment is complete within the [approved #306 scope](#306-completion-scope). SEC-02 backup acceptance belongs to Jadden Picardal. |
+| Overall result | The [#306 verification checks](#306-completion-scope) are complete, including both SEC-02 role confirmations. |
 | Linked issues | [#306](https://github.com/Kakrl/MakeShift/issues/306), [demo rerun #317](https://github.com/Kakrl/MakeShift/issues/317), [MIDI #319](https://github.com/Kakrl/MakeShift/issues/319), [Vision #320](https://github.com/Kakrl/MakeShift/issues/320) |
 
 ## Objective
@@ -72,13 +72,7 @@ with the native fixture exporter and the current rectangular contact targets.
 
 ## #306 completion scope
 
-This record reflects the revised scope for Carl Xu's #306 assignment.
-Product requirements and other owners' work are tracked by their existing
-test IDs and issues. See the [RVTM scope](../../docs/rvtm_browser_addendum.md#306-completion-scope).
-
-Carl Xu approved the revised scope and confirmed the SEC-02 address and
-monitoring role on 2026-12-04. All Carl-owned checks in this scope have
-execution evidence below.
+The table links the evidence for the completed #306 checks.
 
 | Assigned area | Result and evidence |
 | :--- | :--- |
@@ -88,7 +82,7 @@ execution evidence below.
 | Cold startup and readiness | Five Home loads passed the 3 s target on the documented production loopback profile. Worker/model and first digital audio readiness were recorded separately. [Measurements](#measurements) |
 | Listening evidence | The existing reports document audition of the sampled bank and the full-range sweep. The physical follow-up records live volume, pedals, chords, retained sound and audible preview. [Physical follow-up](2026-12-04_306-live-audio-followup.md), [register balance](2026-10-19_210-register-balance.md), [range listening](2026-11-08_SP-03.md) |
 | Initial live count-in and tab-return recovery | Confirmed four audible initial clicks, representative piano gating, a fresh post-count-in attack and fresh sound after tab return. [Physical follow-up](2026-12-04_306-live-audio-followup.md) |
-| SEC-02 official-address process | Initial public search executed. Carl Xu confirmed the official host and accepted monitoring ownership. Jadden Picardal's backup acceptance is pending. [Search log](#sec-02-initial-search) |
+| SEC-02 official-address process | Initial public search completed. Carl Xu confirmed the official host and accepted the primary role. Jadden Picardal accepted the backup role. [Search log](#sec-02-initial-search) |
 
 Team user acceptance is separate from the individual verification assignment.
 Neither milestone report was found in the repository.
@@ -181,7 +175,8 @@ impersonation. The fork deployment is a known alternate address. Search
 indexing limits discovery of previews and unlisted deployments. No
 user-reported URLs were supplied. On 2026-12-04 Carl Xu confirmed
 `make-shift-chi.vercel.app` as the official address and accepted the primary
-monitoring role. Jadden Picardal's backup acceptance remains pending.
+monitoring role. Carl reported on 2026-12-04 that Jadden Picardal told him
+she accepted the backup role.
 The 2026-12-04 origin audit of the documented user-facing surfaces found
 `https://make-shift-chi.vercel.app` as the only MakeShift deployment origin.
 
@@ -207,4 +202,4 @@ None identified in the recorded runs.
 | Role | Name | Date |
 | :--- | :--- | :--- |
 | Verification owner | Carl Xu | 2026-12-03 |
-| Physical validation and review | Pending | — |
+| PR review | [Jadden Picardal](https://github.com/Kakrl/MakeShift/pull/326#pullrequestreview-6195962459) | 2026-12-04 |

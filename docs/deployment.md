@@ -17,6 +17,29 @@ and `/api/recordings` lists, reads, uploads and deletes shared takes
 | Environment variables | Synced from Infisical `makeshift` (Production to Production, Development to Preview); see below |
 | CI | `frontend-ci.yml` builds with Node 20, starts `npm start` and runs `test:deployment` against it. It does not test the Vercel deployment itself |
 
+## Run a published build
+
+For the hosted app, open [MakeShift](https://make-shift-chi.vercel.app) and
+follow the [playing tutorial](tutorial.md). The hosted site follows `main`.
+Open **About** in the app to see the version of the current build.
+
+To run the exact package attached to the
+[latest GitHub Release](https://github.com/Kakrl/MakeShift/releases/latest),
+download `makeshift-vX.Y.Z-linux-x64.tar.gz` from its **Assets** section.
+On Linux x64 with Node.js 24, extract the archive into a new directory and
+start the included server:
+
+```sh
+tar -xzf makeshift-vX.Y.Z-linux-x64.tar.gz
+HOSTNAME=127.0.0.1 PORT=3000 node server.js
+```
+
+Replace `vX.Y.Z` with the release tag and open <http://localhost:3000>.
+`build-info.json` records the package version, release tag and Git commit.
+Shared recordings require the [database configuration](supabase.md).
+If the release predates packaged builds, download its tagged source and follow
+the [frontend setup guide](../frontend/README.md).
+
 ## Environment variables
 
 Names only; values live in Infisical ([setup and rotation](supabase.md)).
@@ -151,8 +174,8 @@ not user links, so that file is not scanned.
 | Official links in README, tutorials, how-to and app pages | Jadden Picardal | Every PR touching user-facing docs or links; full link check monthly |
 | Lookalike search | Carl Xu (Jadden Picardal as backup) | Monthly, before each public promotion, and within 2 days of a user report |
 
-Carl Xu accepted the monitoring owner role on 2026-12-04. Jadden Picardal's
-backup acceptance is pending.
+Carl Xu accepted the monitoring owner role on 2026-12-04 and confirmed
+that Jadden Picardal accepted the backup role.
 
 A lookalike search covers: web searches for "MakeShift piano", "MakeShift
 paper piano" and "MakeShift webcam piano"; `*.vercel.app` and common
@@ -163,7 +186,7 @@ searches and result (including "none found") in a comment on the monitoring
 issue.
 
 The [initial SEC-02 search record](../tests/manual/2026-12-03_306-browser-audio.md#sec-02-initial-search)
-lists the results from 2026-12-03 and records the owner's confirmation.
+lists the results from 2026-12-03 and records both role confirmations.
 
 ### Responding to an impersonator
 

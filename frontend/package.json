@@ -1,6 +1,6 @@
 {
   "name": "Makeshift",
-  "version": "0.5.2",
+  "version": "0.7.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -16,6 +16,11 @@
     "test:layout-browser": "node ../tests/frontend/cameraLayout.browser.mjs",
     "test:keyboard-layout-browser": "node ../tests/frontend/keyboardLayout.browser.mjs",
     "test:ui-selenium": "node ../tests/frontend/uiNavigation.selenium.mjs",
+    "test:a11y-selenium": "node ../tests/frontend/accessibility.selenium.mjs",
+    "test:keyboard-a11y-selenium": "node ../tests/frontend/keyboardA11y.selenium.mjs",
+    "test:meter-browser": "node ../tests/frontend/meter.browser.mjs",
+    "test:recovery-browser": "node ../tests/frontend/recovery.browser.mjs",
+    "test:my-recordings-browser": "node ../tests/frontend/myRecordings.browser.mjs",
     "test:cv-video": "node ../tests/frontend/cvVideoReplay.browser.mjs",
     "test:cv-video:auto": "node ../tests/frontend/runCvVideo.mjs",
     "predev": "node scripts/prepare-vision.mjs",
@@ -36,6 +41,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "axe-core": "4.11.2",
     "eslint": "^9",
     "eslint-config-next": "16.2.3",
     "eslint-config-prettier": "^10.1.8",
