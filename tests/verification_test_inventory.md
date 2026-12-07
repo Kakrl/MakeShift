@@ -328,6 +328,12 @@ User acceptance testing follows the V&V plan: at least 4 diverse subjects, run
 twice (after the first milestone and at the end of the semester). Record
 results with the manual test template. [#306 local report](manual/2026-12-03_306-browser-audio.md) records that neither round was found in the tested repository.
 
+The [UAT response workbook](../docs/UAT%20Test%20%28Responses%29.xlsx)
+contains four timestamped responses. Its `Tester/Participant` column identifies
+these responses, in row order, as Harry/Harry's Mom, Carl/Carl's Friend,
+Jadden/High Schooler, and Francis/Hobbyist. These attributions were supplied
+by Francis Ozua for [issue #316](https://github.com/Kakrl/MakeShift/issues/316).
+
 ## Shared browser contract verification (#86)
 
 These added tests cover the shared event boundary. Full CV-to-sound test 2.1.2,
