@@ -1,5 +1,11 @@
 # Pipeline performance diagnostics
 
+The [#320 verification suite](cv_verification.md) automatically measures
+frame-to-AudioWorklet output for every normal-speed recorded-video latency run,
+without enabling the optional diagnostics panel. It records the first nonzero
+per-voice sample rather than treating transport acknowledgments as output.
+The panel and historical profiles below remain separate tools.
+
 The live audio renderer now uses preloaded stereo recordings (#210). The
 modal benchmark below remains historical and its runner still compares
 procedural `Synth` variants; it does not profile `SampledPiano`.

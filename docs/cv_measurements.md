@@ -1,77 +1,160 @@
-# CV performance baseline
+# CV measurements
 
-Captured from the browser console on 2026-09-22 using the current local CV
-pipeline. The measurements were reported in approximately one-second windows
-by `performanceMetrics.ts`.
+Updated 2026-12-06 local (runs timestamped 2026-12-07 UTC) from a fresh
+production-build rerun of the one-, two- and
+three-octave recorded clips. **Average frame-to-AudioWorklet latency:
+40.25 ms** across 100 rendered onsets. **Combined accuracy
+error rate: 71.05%** (162/228 labeled transitions) across completed accuracy runs.
+Three-octave attempts are recorded below, including failures; unavailable
+measurements are excluded from averages and never counted as passes.
 
-## Observed results
+## Summary by octave count
 
-| Metric | Observed range |
-| --- | ---: |
-| Camera loop FPS | 2.7–5.6 FPS |
-| MediaPipe inference FPS | 2.7–5.6 FPS |
-| MediaPipe inference duration | 81–198 ms |
-| Marker detection FPS | 2.7–5.5 FPS |
-| Marker detection duration | 92–125 ms |
-| Key presses in a reporting window | 3 observed |
-| Key releases in a reporting window | 2 observed |
-| Complete marker rate | 0% in the displayed sample |
+| Octaves | Accuracy FP / FN / labeled transitions | Combined error rate | Latency onsets | Mean / median / p95 / max latency (ms) |
+| :--- | :--- | ---: | ---: | :--- |
+| 1 | 41 / 33 / 100 | 74.00% | 48 | 41.60 / 41.67 / 44.13 / 44.76 |
+| 2 | 28 / 38 / 88 | 75.00% | 37 | 38.61 / 38.71 / 41.47 / 43.20 |
+| 3 | 11 / 11 / 40 | 55.00% | 15 | 39.96 / 40.43 / 41.66 / 41.66 |
+| All completed runs | 80 / 82 / 228 | 71.05% | 100 | 40.25 / 40.51 / 43.88 / 44.76 |
 
-Representative windows included:
+Combined error is `(false positives + false negatives) / labeled press and
+release transitions`, pooled by transition count. A wrong pitch can contribute
+both an extra and a missed edge; this metric can exceed 100%. The target is
+strictly below 3%. Latency averages pool raw rendered-note trials by sample
+count, including extra/unmatched detections; they do not average clip medians.
+Pooled medians use the standard sample median; p95 uses nearest rank.
 
-```text
-cameraFps: 3.9, handInferenceMsAvg: 144.3,
-markerDetectionFps: 3.9, markerDetectionMsAvg: 97.3
+## Accuracy by clip
 
-cameraFps: 2.9, handInferenceMsAvg: 197.8,
-markerDetectionFps: 3.9, markerDetectionMsAvg: 95.7
+| Clip | Octaves | Labeled transitions | False positives | False negatives | Combined error | Result |
+| :--- | ---: | ---: | ---: | ---: | ---: | :--- |
+| one_octave_1.mov | 1 | 54 | 26 | 16 | 77.78% | Fail (<3% target) |
+| one_octave_2.mov | 1 | 46 | 15 | 17 | 69.57% | Fail (<3% target) |
+| two_octaves_1.mov | 2 | 42 | 19 | 19 | 90.48% | Fail (<3% target) |
+| two_octaves_2.mov | 2 | 46 | 9 | 19 | 60.87% | Fail (<3% target) |
+| three_octaves_1.mov | 3 | 40 | 11 | 11 | 55.00% | Fail (<3% target); reference frame 5 |
+| three_octaves_2.mov | 3 | — | — | — | — | Initial reference capture failed |
 
-cameraFps: 5.6, handInferenceMsAvg: 83.7,
-markerDetectionFps: 4.6, markerDetectionMsAvg: 101.8
+Accuracy uses ordered, paused-frame Vision replay, target contact regions,
+reference frame 0 for one/two octaves and frame 5 for three octaves and one-frame matching tolerance (33.33 ms at nominal 30 FPS).
+Source frame alignment, actual CFR, labels and held-out status have not been
+independently verified. These observations alone do not establish a causal
+model or detector defect.
+
+## Latency by clip
+
+| Clip | Octaves | All rendered onsets | Mean | Median | p95 | Maximum | Samples ≥50 ms |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| one_octave_1.mov | 1 | 30 | 41.43 ms | 41.28 ms | 44.13 ms | 44.14 ms | 0/30 |
+| one_octave_2.mov | 1 | 18 | 41.89 ms | 42.22 ms | 44.76 ms | 44.76 ms | 0/18 |
+| two_octaves_1.mov | 2 | 21 | 38.18 ms | 38.10 ms | 41.45 ms | 41.47 ms | 0/21 |
+| two_octaves_2.mov | 2 | 16 | 39.18 ms | 39.12 ms | 43.20 ms | 43.20 ms | 0/16 |
+| three_octaves_1.mov | 3 | 15 | 39.96 ms | 40.43 ms | 41.66 ms | 41.66 ms | 0/15 |
+| three_octaves_2.mov | 3 | — | — | — | — | — | Reference capture failed |
+
+Timing starts at `requestVideoFrameCallback` entry before canvas readback and
+ends at the voice's first nonzero contribution after sample offset and attack,
+at unity volume, before the output compressor. It includes Vision processing,
+production contact matching, BrowserAudio dispatch and worklet rendering via
+a test bridge. It excludes camera capture, video decoding, Home readiness,
+count-in, velocity estimation, React/MIDI, output buffering and speaker output.
+These are software measurements; physical press-to-sound compliance remains
+unverified. The reports' overall latency `passed` fields are null.
+
+The harness's original matched-onset summaries are retained separately from
+the all-rendered-onset averages above:
+
+| Clip | Matched notes | Reported p50 / p95 / max (ms) | First onset (ms) | Warm matched notes / p50 (ms) | Initialization (ms) | Processed / skipped frames | Clock uncertainty / drift (ms) |
+| :--- | ---: | :--- | ---: | :--- | ---: | :--- | :--- |
+| one_octave_1.mov | 24 | 40.92 / 43.26 / 44.08 | 40.39 | 23 / 41.07 | 1376.2 | 198 / 179 | 2.90 / 2.20 |
+| one_octave_2.mov | 14 | 42.13 / 44.76 / 44.76 | 42.73 | 13 / 42.13 | 857.3 | 143 / 130 | 2.90 / 1.91 |
+| two_octaves_1.mov | 13 | 38.10 / 41.47 / 41.47 | 37.44 | 12 / 38.10 | 1039.6 | 222 / 203 | 2.90 / 1.65 |
+| two_octaves_2.mov | 16 | 38.89 / 43.20 / 43.20 | 40.16 | 15 / 38.89 | 853.8 | 204 / 180 | 2.90 / 3.14 |
+
+| three_octaves_1.mov | 14 | 40.41 / 41.66 / 41.66 | 40.41 | 13 / 40.43 | 819.4 | 192 / 180 | 2.90 / 3.17 |
+
+All five completed latency reports have valid clock mappings, no missing
+render acknowledgments and complete measurements. Unmatched detected presses
+were 6, 4, 8, 0 and 1 respectively.
+
+Startup means the first detected onset with an already loaded graph, rather
+than graph initialization. Missing receipts, clock validity and unmatched
+detections remain in the linked reports; measured notes do not prove complete
+contact detection. Failed reference attempts supply no timing distribution.
+
+Automatic reference refresh is now allowed during latency measurement while
+reference and homography remain ready. Both three-octave fixtures use the
+user-selected reference frame 5. `three_octaves_1` completed accuracy and
+latency after that change; `three_octaves_2` still failed initial reference
+capture in both suites. The prior refresh-abort attempt is superseded.
+
+### three_octaves_2 reference-frame scan
+
+Fresh production-worker captures rejected all candidate frames 1–33 with
+`markers-missing-or-invalid`. The [frames 1–20 scan](../frontend/test-results/cv-measurements-three-octaves-2-frame-scan/scan.json)
+and [frames 20–33 scan](../frontend/test-results/cv-measurements-three-octaves-2-frames20-33/scan.json)
+retain each result. Frames were extracted using browser seeks at nominal
+30 FPS and checked independently; these candidate scans are not manually
+validated calibration pass/fail labels. No accepted reference was found.
+
+## Result files
+
+Each row links the original `frontend/test-results/` output. This directory is
+ignored and may be absent in another checkout. Failed attempts link logs because the runner produces no result JSON when
+reference capture or retention fails.
+
+| Clip | Octaves | Accuracy output | Latency output |
+| :--- | ---: | :--- | :--- |
+| one_octave_1 | 1 | [test-results](../frontend/test-results/cv-measurements-2026-12-06-rerun/accuracy-one_octave_1/accuracy-one_octave_1.json) | [test-results](../frontend/test-results/cv-measurements-2026-12-06-rerun/latency-one_octave_1/latency-one_octave_1.json) |
+| one_ocatve_2 | 1 | [test-results](../frontend/test-results/cv-measurements-2026-12-06-rerun/accuracy-one_ocatve_2/accuracy-one_ocatve_2.json) | [test-results](../frontend/test-results/cv-measurements-2026-12-06-rerun/latency-one_ocatve_2/latency-one_ocatve_2.json) |
+| two_octaves_1 | 2 | [test-results](../frontend/test-results/cv-measurements-2026-12-06-rerun/accuracy-two_octaves_1/accuracy-two_octaves_1.json) | [test-results](../frontend/test-results/cv-measurements-2026-12-06-rerun/latency-two_octaves_1/latency-two_octaves_1.json) |
+| two_octaves_2 | 2 | [test-results](../frontend/test-results/cv-measurements-2026-12-06-rerun/accuracy-two_octaves_2/accuracy-two_octaves_2.json) | [test-results](../frontend/test-results/cv-measurements-2026-12-06-rerun/latency-two_octaves_2/latency-two_octaves_2.json) |
+| three_octaves_1 | 3 | [test-results](../frontend/test-results/cv-measurements-three-octaves-refresh-allowed/accuracy-three_octaves_1/accuracy-three_octaves_1.json) | [test-results](../frontend/test-results/cv-measurements-three-octaves-refresh-allowed/latency-three_octaves_1/latency-three_octaves_1.json) |
+| three_octaves_2 | 3 | [test-results](../frontend/test-results/cv-measurements-three-octaves-refresh-allowed/accuracy-three_octaves_2.log) | [test-results](../frontend/test-results/cv-measurements-three-octaves-refresh-allowed/latency-three_octaves_2.log) |
+
+The local [execution index](../frontend/test-results/cv-measurements-2026-12-06-rerun/run-index.json)
+records the original attempts, exit codes and output paths. A separate
+[three-octave retry index](../frontend/test-results/cv-measurements-three-octaves-refresh-allowed/run-index.json)
+records both suites for both clips with refresh allowed. The
+`one_ocatve_2` spelling in filenames is retained from the existing fixture.
+
+## Conditions and reproduction
+
+- Tested revision: `d1d991fa311325c9b4c5d4fecf5fa00c7e591a50` on
+  `tests/320-cv-verification-tests`. Reports record their own dirty-worktree
+  state and UTC timestamps. All eight completed reports record a clean working
+  tree. The latest three-octave retries record a dirty working tree containing
+  documentation edits, both user-selected frame-5 references and the harness
+  change allowing automatic refresh. The one-/two-octave results predate that
+  harness change and remain separately identified in their output links.
+- Browser: 158.0.8127.108; hardware/OS: `darwin 22.6.0 arm64 Apple M2`.
+- Recorded input: nominal 30 FPS. All completed latency runs used 1620×1080
+  frames and 44,100 Hz audio. Original capture camera, lighting and audio device
+  details are unspecified; the recordings do not measure physical output.
+- Production build: `cd frontend && npm run build` passed. Server:
+  `npm start -- --hostname 127.0.0.1 -p 3107`.
+- Each clip/suite ran independently through the existing runner. A temporary
+  `CV_VERIFICATION_DIR` linked exactly one original accuracy label file and its
+  videos directory; its empty latency-label directory triggered automatic
+  reuse of accuracy inputs. Four-octave fixtures were excluded as unsupported.
+
+From `frontend/`, with that fixture directory prepared:
+
+```sh
+MAKE_SHIFT_URL=http://127.0.0.1:3107 CV_BROWSER_CHANNEL=chrome \
+CV_VERIFICATION_DIR=/path/to/one-clip-fixtures \
+CV_RESULT_DIR=/path/to/distinct-results \
+npm run test:cv-verification -- --suite accuracy --require-fixtures
+# Repeat with --suite latency, then the next clip.
 ```
 
-## Initial interpretation
-
-- The camera FPS and MediaPipe inference FPS are nearly identical, indicating
-  that synchronous MediaPipe inference is pacing the animation-frame loop.
-- Both MediaPipe and marker detection are expensive enough to compete for the
-  main thread. Their durations are individually large, before canvas drawing,
-  React updates, and collision processing are included.
-- The current pipeline is far below the desired 20–30 FPS interactive target.
-  A finger can enter and leave a key between observations, so accuracy results
-  are currently confounded by missed temporal samples.
-- The displayed complete marker rate of 0% came from a run with the paper
-  removed, so it is expected and does not indicate a marker-detection defect.
-  With the paper present, marker detection should be measured during initial
-  geometry acquisition before it is disabled.
-- The key transition counts confirm that events are being produced, but this
-  sample is too small to estimate accuracy or latency.
-
-## Baseline conclusion
-
-The first optimization target should be the main-thread CV schedule and model
-execution path, not audio/MIDI dispatch. Because the printed piano is static,
-marker detection now runs frequently during initial acquisition and once every
-10 seconds afterward. Hand tracking continues against the cached key polygons
-between those checks, and a failed periodic check leaves the last usable
-geometry in place. The next comparison should measure MediaPipe processing
-separately, then test latest-frame scheduling, reduced React updates, and
-worker/GPU options. Accuracy testing should follow once the observation rate is
-high enough to capture short presses and releases.
-
-## Post-marker-lock measurement
-
-After marker detection was removed from the active loop, with hands visible:
-
-| Metric | Observed result |
-| --- | ---: |
-| Camera/hand-tracking FPS | 14.5–15.6 FPS |
-| MediaPipe inference duration | 63.3–68.2 ms |
-| Marker detection FPS | 0 in the sampled windows |
-| Key presses/releases | 7–12 presses, 10–15 releases per window |
-
-With no hands visible, the loop reached approximately 20–22 FPS. This indicates
-that the remaining performance cost is primarily the hand-present MediaPipe
-path, not marker detection or audio/MIDI dispatch. Reaching 20 FPS with hands
-would require reducing the approximately 63–68 ms inference cost below about
-50 ms per frame.
+Accuracy exit code 1 can mean a completed run failed the error-rate target;
+check its JSON. A reference-capture error means no measurement was completed.
+The latency harness now permits reference-revision changes, while retaining
+reference/homography readiness checks. Key annotations and labeled ranges were
+retained; both three-octave reference frames were selected by the user.
+Lint, TypeScript, all 995 Vitest cases, 42 contrast checks and the production
+build passed. The restricted build first failed to fetch Google Fonts; its
+network-enabled rerun passed. See the
+[measurement contract](cv_verification.md) and [fixtures](../tests/frontend/fixtures/cv-verification/README.md).
+No new CI execution or physical latency result is claimed.

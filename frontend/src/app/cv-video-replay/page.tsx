@@ -5,10 +5,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { parseCvVideoCase, scoreTransitions, summarizeFramePerformance, transitionsFromFrames,
+import { scoreTransitions, summarizeFramePerformance, transitionsFromFrames,
   type ActiveKeyFrame, type TimedFrameResult } from "../../cv/videoEvaluation";
 import { VisionReplay } from "../../cv/visionReplay";
 import { createTargetPressMatcher } from "../../cv/keyboardGeometry";
+import { parseVerificationClip, accuracyReport } from "../../../../tests/frontend/cvVerification";
 
 function waitForEvent(target: EventTarget, name: string, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -64,7 +65,7 @@ export default function CvVideoReplayPage() {
     const video = document.querySelector("#video") as HTMLVideoElement;
     const active = () => { if (run !== generation.current) throw new Error("Replay cancelled"); };
     try {
-      const videoCase = parseCvVideoCase(JSON.parse(await sidecarFile.text()));
+      const videoCase = parseVerificationClip(JSON.parse(await sidecarFile.text()));
       const { octaves, startingMidiNote } = videoCase.calibration.keyboard;
       const matchTargets = createTargetPressMatcher({
         octaves, startingMidi: startingMidiNote, whiteKeys: 7 * octaves + 1,
@@ -121,6 +122,7 @@ export default function CvVideoReplayPage() {
         runtime: { detector: "Vision WASM module worker" },
         referenceFrame: videoCase.calibration.referenceFrame,
         transitions, scores: scoreTransitions(videoCase.events, transitions, 1),
+        accuracy: accuracyReport(videoCase, transitions, keys),
         performance: { ...summarizeFramePerformance(timings), replayElapsedMs,
           replayFps: keys.length * 1000 / replayElapsedMs, frameStages },
         replayMode: "ordered-paused-frame-stepping", regionMode,
@@ -141,7 +143,7 @@ export default function CvVideoReplayPage() {
 
   return <main style={{ padding: 24 }}>
     <h1>CV video replay</h1>
-    <p>Paused frame stepping through the production Vision worker. Use a version 2 sidecar with a verified empty reference frame and chromatic key offsets.</p>
+    <p>Paused frame stepping through the production Vision worker. Use compact key intervals or a version 2 sidecar, with a verified empty reference frame.</p>
     <label>Video <input id="clip" type="file" accept="video/mp4,video/*" /></label>
     <label style={{ marginLeft: 16 }}>Sidecar <input id="sidecar" type="file" accept="application/json,.json" /></label>
     <label>Contact regions <select value={regionMode} disabled={busy}

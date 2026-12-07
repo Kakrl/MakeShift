@@ -1,5 +1,205 @@
 # MakeShift Testing
 
+See [CV measurements](../docs/cv_measurements.md) for the latest latency,
+accuracy, octave counts, pooled averages and links to raw results.
+
+## CV verification (issue #320)
+
+Inputs and copyable examples are in
+[`frontend/fixtures/cv-verification/`](frontend/fixtures/cv-verification/README.md).
+Put sheet PNG/JPG files in `sheet-discovery/images/` and expected outcomes in
+`sheet-discovery/cases.json`. Put video files in `accuracy/videos/` and compact
+key-interval JSON in `accuracy/labels/`. Optional separate latency inputs use
+`latency/videos/` and `latency/labels/`; otherwise latency reuses accuracy clips.
+See [the measurement contract](../docs/cv_verification.md).
+
+From `frontend/`:
+
+```sh
+npm run test:cv-verification
+npm run test:cv-verification -- --suite accuracy
+npm run test:cv-verification -- --suite latency
+```
+
+The runner builds/starts/stops the app automatically when fixtures exist.
+`MAKE_SHIFT_URL` reuses a production server; `CV_BROWSER_CHANNEL=chrome`
+selects installed Chrome. Results go to
+`frontend/test-results/cv-verification/`. Missing media produces an explicit
+pending result, not a pass. `--require-fixtures` makes missing selected suites
+fail. No physical latency tests are included; every software latency run
+automatically collects source-frame offsets and AudioWorklet render timing.
+
+Local execution on 2026-12-04, Apple M2 / macOS Darwin 22.6.0 arm64,
+Node 24.2.0, Chrome 158.0.8127.108, base revision `96a01bf` with uncommitted
+#320 changes:
+
+- `cvVerification.test.ts`: 24 regressions passed, including explicit
+  legacy-sidecar compatibility and the exact within-block first-output sample.
+  Unit cases cover interval import, malformed labels, silence, FP/FN denominator,
+  missed releases/stuck keys, sheet winding/degeneracy/fresh capture, clock
+  conversion, and real processor leading-silence/mute/chord/reset receipts.
+- `npx vitest run --maxWorkers=2`: 995/995 passed across 53 files. An initial unrestricted concurrent run
+  had one Songs pagination timeout; its eight-case file passed in isolation and
+  the complete bounded-worker run passed. No unrelated code was changed.
+- `npm run lint`, `npx tsc --noEmit`, `npm run test:contrast`, production build:
+  passed. Final automatic-run build also includes TypeScript checking.
+- `MAKE_SHIFT_URL=http://127.0.0.1:3107 npm run test:cv-verification:smoke`:
+  passed against a production server with the native fixture exporter. Three
+  synthetic valid/blank/fresh sheet images passed; encoded accuracy replay
+  matched one F4 press/release with zero extra/missed edges. Paced replay
+  rendered one matched onset, no missing receipts, 16 processed frames and zero
+  skips. At 44.1 kHz the one measured frame-to-worklet sample was 15.454 ms,
+  with 2.902 ms mapping uncertainty and 0.677 ms end-anchor drift. These single
+  synthetic observations verify plumbing, not representative performance.
+  Artifacts: `frontend/test-results/cv-verification-smoke/` (ignored local files).
+- Existing deployment, keyboard-layout, audio-browser and Selenium UI runners:
+  passed using Chrome against the production server. Bundled Playwright Chromium
+  was unavailable on this Mac; no Chromium result is claimed. Deployment database
+  status was `unconfigured`; no hosted database evidence is claimed.
+- Existing `npm run test:vision-browser`: passed on the final compatibility
+  build, including calibration, production worker/audio, encoded v2 replay,
+  explicit legacy-sidecar rejection and paired contact-region modes.
+- Empty-input `npm run test:cv-verification`: all three suites reported
+  `pending-fixtures`, zero evaluated reports and a null accuracy rate/pass.
+- The automatic runner also passed all three synthetic suites with
+  `--require-fixtures`, building the app, starting an ephemeral production
+  server and shutting it down without `MAKE_SHIFT_URL`. Artifacts:
+  `frontend/test-results/cv-verification-auto-smoke/` (ignored local files).
+
+This initial synthetic record predates the recorded-input runs; see
+[CV measurements](../docs/cv_measurements.md) for current evidence. Held-out
+accuracy remains unverified. CI execution evidence is pending; the existing
+Vitest discovery includes unit regressions, but none of the new browser runners
+is invoked by CI. GitHub operations are managed by the user.
+
+## Recorded CV pilot (2026-12-06)
+
+Current results are maintained in [CV measurements](../docs/cv_measurements.md).
+Four one-/two-octave clips completed accuracy and software latency on the
+original build. With automatic reference refresh now allowed, three_octaves_1
+at user-selected frame 5 completed both suites: 55% transition error and
+39.96 ms mean software latency. three_octaves_2 still fails initial capture.
+The five completed clips pool to 162/228 transition errors (71.05%) and
+40.25 ms mean frame-to-AudioWorklet latency over 100 rendered onsets.
+All completed latency runs had valid clocks and no missing receipts; no
+measured sample reached 50 ms. These are software measurements, not physical
+press-to-sound evidence. Independent source-frame and label review is pending.
+The measurements doc links original outputs and failure logs without copying
+artifacts into the test source directory. Lint, TypeScript, all 995 Vitest
+cases, 42 contrast checks and the network-enabled production build passed.
+
+## Recorded calibration pilot (2026-12-06)
+
+Ran `npm run test:cv-verification -- --suite sheet-discovery --require-fixtures`
+against the same production build/server (`MAKE_SHIFT_URL=http://127.0.0.1:3107`),
+base `32476d4` with uncommitted #320 work, Chrome 158.0.8127.108, Apple M2 /
+Darwin 22.6.0 arm64. A temporary `CV_VERIFICATION_DIR` copied the existing
+manifest entries for 1–3 octaves and linked the original images. The two
+four-octave cases were excluded as unsupported, not scored as passes or failures.
+No original fixture or implementation was changed. Each 2470×1646 image ran
+with a fresh production Vision worker/reference capture.
+
+Result: 6/9 supported cases passed; runner exit code 1. Of six expected-valid
+images, three were accepted and three rejected. All three expected-invalid
+images were correctly rejected; there were no unexpected accepts.
+
+Unexpected rejections, each with `referenceScan.status=blocked` and
+`reason=markers-missing-or-invalid`:
+
+- `pass_calibration1_3.jpg`
+- `pass_calibration3_1.jpg`
+- `pass_calibration3_2.jpg`
+
+This records observed behavior against user-supplied labels, without assigning
+a specific detection root cause. Independent image/marker review is pending;
+capture hardware and lighting were not supplied. Coverage is sheet acceptance
+and basic geometry, not precise overlay alignment or the complete live
+calibration UI. Four-octave and CI evidence remain pending. GitHub operations
+are managed by the user.
+
+Raw local evidence: `frontend/test-results/cv-calibration-supported/` contains
+`sheet-discovery-sheets.json` and `summary.json` (ignored artifacts).
+
+## Paired recorded contact-region replay (2026-12-06)
+
+Ran the existing `cvVideoReplay.browser.mjs` harness against a fresh production
+build at revision `1a848dc0a84730d2759378a335a3b083181a66e6`, with documentation-only
+working changes. Environment: Apple M2, macOS 13.5 arm64, Node 24.2.0,
+Chrome 158.0.8127.108. Build and its TypeScript checks passed. Each completed
+clip used identical video and compact manual JSON labels in `targets`,
+`legacy-squares` and `full-keys` modes; no detector or frontend changes were
+needed. Media is in `frontend/fixtures/cv-verification/accuracy/videos/` and
+labels in the adjacent `labels/` directory (paths relative to `tests/`).
+`one_octave_2.mov` uses the existing filename `one_ocatve_2.json`.
+
+| Clip | Mode | Extra presses | Missed presses | Extra releases | Missed releases | Labeled transitions | Combined error |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| one_octave_1 | targets | 15 | 10 | 11 | 6 | 54 | 77.78% |
+| one_octave_1 | legacy-squares | 6 | 18 | 6 | 18 | 54 | 88.89% |
+| one_octave_1 | full-keys | 17 | 10 | 13 | 6 | 54 | 85.19% |
+| one_octave_2 | targets | 9 | 10 | 6 | 7 | 46 | 69.57% |
+| one_octave_2 | legacy-squares | 6 | 14 | 4 | 12 | 46 | 78.26% |
+| one_octave_2 | full-keys | 14 | 10 | 11 | 7 | 46 | 91.30% |
+| two_octaves_1 | targets | 12 | 12 | 7 | 7 | 42 | 90.48% |
+| two_octaves_1 | legacy-squares | 11 | 14 | 9 | 12 | 42 | 109.52% |
+| two_octaves_1 | full-keys | 14 | 12 | 9 | 7 | 42 | 100.00% |
+| two_octaves_2 | targets | 7 | 12 | 2 | 7 | 46 | 60.87% |
+| two_octaves_2 | legacy-squares | 6 | 18 | 2 | 14 | 46 | 86.96% |
+| two_octaves_2 | full-keys | 7 | 12 | 2 | 7 | 46 | 60.87% |
+
+Combined error is `(extra + missed press/release transitions) / labeled
+transitions`, using one-to-one same-pitch matching with one-frame tolerance
+at configured 30 FPS (33.33 ms). It can exceed 100%. All twelve runs completed
+without browser errors; none met the strictly under-3% accuracy target.
+Targets had lower combined error than previous squares on all four clips,
+and lower error than full keys on three clips, tying on `two_octaves_2`.
+This is an observation on supplied labels, not a causal detector diagnosis.
+
+Matched press onset offsets had min/median/max **-1/0/+1 frames** for every
+completed run. These ranges are conditional on matching within one frame.
+For common matched onsets, targets minus previous squares had zero-frame
+difference for all 9/9/7/5 pairs, respectively; targets minus full keys had
+zero difference for all 17/13/9/11 pairs. All final held-key snapshots were empty.
+Raw reports retain per-pitch unmatched events; wrong pitches and duplicates
+are represented in those lists, without an inferred causal classification.
+
+Both `three_octaves_1` and `three_octaves_2` failed initial reference capture in
+targets mode: “Reference frame was not accepted. Choose an empty keyboard frame
+with all four markers.” Other modes were not attempted for those clips after
+this common prerequisite failed. Four-octave clips were excluded as unsupported.
+No labels, reference frames or videos were changed to force acceptance.
+
+Reproduce against a production server with `MAKE_SHIFT_URL=http://127.0.0.1:3107`,
+`CV_BROWSER_CHANNEL=chrome`, absolute `CV_VIDEO_FILE` and `CV_SIDECAR_FILE` paths,
+`CV_REGION_MODE=targets` / `legacy-squares` / `full-keys`, and a distinct
+`CV_RESULT_FILE` for each invocation of
+`node tests/frontend/cvVideoReplay.browser.mjs` from the repository root.
+
+Raw JSON reports, progress logs, `runs.json` and comparison `summary.json` are
+local ignored artifacts under `frontend/test-results/tip02-2026-12-06/`.
+Capture hardware, camera height/angle, lighting and paper metadata were not
+supplied for these recordings. Actual source CFR, seek alignment, label review
+and held-out status remain unverified. Ordered replay is not live camera FPS or
+physical latency; automatic reference refresh uses wall time. No CI execution
+is claimed. These results do not establish the higher-camera comparison in #317.
+
+## Live calibration manual checks (2026-12-06)
+
+Francis Ozua reported successful fresh calibration and visually aligned outlines
+for 1–3 octaves, including sheet joins, using the native viewer on a MacBook Air
+M2 with actual-size prints and overhead lighting. Native checks also covered
+orientation changes, empty-scene and incorrect-marker-configuration rejection,
+and recovery. Initial Chrome two-octave baseline and four individual
+missing-marker rejection checks passed. Detection became unreliable at
+approximately 2 ft camera-to-sheet distance.
+
+The [manual report](manual/2026-12-06_1.1.1.md) records setup, individual cases
+and evidence limits. These are tester-reported live observations, without saved
+footage or measured pixel errors. They supplement the recorded calibration pilot
+above; its three unexpected rejections remain recorded. The full native matrix
+was not repeated in Chrome. Exact running revisions, camera resolution/FPS and
+independent review are not confirmed.
+
 ## Browser audio and readiness verification (#306)
 
 Build with `npm run build`, then run `npm start` from `frontend/`. In a
@@ -2244,6 +2444,9 @@ defect report is filed.
 | D31 | Medium | UI / Docs | (Req 6.3) Tutorial step 5 said to "Download MIDI next to your take" after Stop, but Stop opens a review dialog without a download; Download MIDI is in My recordings. It omitted Resume and the resume count-in. The pedal section said recordings include pedals, then said they omit them. The Quick-Start PDF download linked to a missing file. Found by 6.3.2 and 6.3.3 | `frontend/src/app/tutorial/page.tsx` | [#308](https://github.com/Kakrl/MakeShift/issues/308) | Fixed locally: step 5 and pedal copy corrected, broken PDF card removed; [content review](manual/2026-12-01_6.3.1-6.3.3.md) passes; review/merge pending |
 | D32 | Medium | Audio | (VOL-1) UAT reported weak piano output from Windows laptop speakers; model and volume settings were not recorded. | `frontend/src/app/audio/volume.ts`, `frontend/public/audio/sampled-piano.js` | [#315](https://github.com/Kakrl/MakeShift/issues/315) | [Local digital verification passed](#piano-volume-and-strike-dynamics-issue-315); Windows laptop listening and review/merge pending |
 
+| D33 | High | CV / contact | (Req 2.1, 3.2) Native manual trials falsely highlight hovering fingers, intermittently miss/flicker during taps/holds and miss a chord key. Release cleanup, intended-key edge placements, slow/fast detection and post-occlusion fresh contact passed in reported trials. | Native Vision contact pipeline; cause unconfirmed | Pending; tester will file | Open; [manual evidence](manual/2026-12-06_REC-04.md), 2026-12-06. No fix attempted; RCA required when fixed under standard High severity policy |
+| D34 | Medium | Release packaging | Repo-wide Turbopack root emits standalone frontend/server.js, but packaging copied assets to the standalone root and attempted to start an absent root server.js. The extracted-package CI smoke check fails before serving requests. | `.github/workflows/release.yml` | Pending; user manages GitHub | Fixed locally: retain nested frontend/dependencies, copy assets beside its server and add a root launcher; [exact packaging regression passed locally](#standalone-release-layout-regression-2026-12-06). Linux CI rerun pending. |
+
 ## Root Cause Analysis Log
 
 Every completed RCA is listed here. Add its row in the fix PR so it receives
@@ -3768,3 +3971,29 @@ Physical printing, camera alignment,
 paired false/missed/wrong-note counts and onset timing remain pending. The
 [paired verification procedure](../docs/cv_video_tests.md#compare-contact-targets)
 records the required conditions and measurement limits.
+
+## Standalone release layout regression (2026-12-06)
+
+The #320 repo-wide Turbopack root produces
+`.next/standalone/frontend/server.js`. The release workflow assumed a flat
+standalone layout, so its extracted archive lacked the root entry point (D34).
+Packaging now retains traced dependencies and the nested frontend server,
+places public assets and `.next/static` beside that server, and writes a root
+`server.js` launcher. The documented `node server.js` command stays valid.
+
+Local verification on macOS arm64 / Apple M2, Node 24.2.0:
+
+- `MAKESHIFT_STANDALONE=1 npm run build` passed with network access for existing
+  Google Fonts. The first restricted attempt could not fetch those fonts.
+- actionlint 1.7.7 passed `.github/workflows/release.yml`.
+- Executed the exact updated workflow packaging block with temporary tag/archive
+  variables: copied assets, wrote metadata and launcher, archived/extracted to
+  a fresh temporary directory, started the extracted root `server.js`, checked
+  the expected About version and fetched the Vision WASM successfully (exit 0).
+  The restricted smoke attempt could not connect to its local server; the
+  network-enabled rerun passed. An initial curl retry before server startup is
+  expected and did not fail the completed check.
+
+This is local macOS packaging evidence; Linux x64 Actions execution, uploaded
+artifact review and release attachment verification remain pending for the fix.
+No frontend application source or CV detection behavior changed.
