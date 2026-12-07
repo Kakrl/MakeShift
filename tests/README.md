@@ -1,5 +1,8 @@
 # MakeShift Testing
 
+See [CV measurements](../docs/cv_measurements.md) for the latest latency,
+accuracy, octave counts, pooled averages and links to raw results.
+
 ## CV verification (issue #320)
 
 Inputs and copyable examples are in
@@ -63,65 +66,27 @@ Node 24.2.0, Chrome 158.0.8127.108, base revision `96a01bf` with uncommitted
   server and shutting it down without `MAKE_SHIFT_URL`. Artifacts:
   `frontend/test-results/cv-verification-auto-smoke/` (ignored local files).
 
-Representative camera images, labeled footage, held-out accuracy and latency
-distributions remain pending. CI execution evidence is pending; the existing
+This initial synthetic record predates the recorded-input runs; see
+[CV measurements](../docs/cv_measurements.md) for current evidence. Held-out
+accuracy remains unverified. CI execution evidence is pending; the existing
 Vitest discovery includes unit regressions, but none of the new browser runners
 is invoked by CI. GitHub operations are managed by the user.
 
 ## Recorded CV pilot (2026-12-06)
 
-Ran the production verification runner on user-labeled recorded input at base
-revision `32476d4` with uncommitted #320 work, Node 24.2.0, Chrome
-158.0.8127.108, Apple M2 / Darwin 22.6.0 arm64. Production build and TypeScript
-checks passed. This is preliminary recorded-input evidence: source CFR, seek
-alignment, label correctness and held-out status have not been independently
-verified. Capture hardware and lighting are unspecified.
-
-A temporary `CV_VERIFICATION_DIR` linked the six one- through three-octave
-accuracy fixtures and original media, excluding unsupported four-octave inputs.
-`CV_RESULT_DIR=test-results/cv-verification-supported npm run test:cv-verification`
-built/started the app and completed the two one-octave accuracy reports before
-aborting on `three_octaves_1`: reference frame 0 was rejected (empty keyboard
-with all four markers required). No aggregate summary was emitted by that
-aborted run. The other three supported clips were not evaluated. Original
-fixture files were not changed by this run.
-
-| Clip | Labeled transitions | Extra edges (FP) | Missed edges (FN) | Combined error rate |
-| :--- | ---: | ---: | ---: | ---: |
-| one_octave_1 | 54 | 26 | 16 | 77.78% |
-| one_octave_2 | 46 | 15 | 17 | 69.57% |
-| Pooled completed clips | 100 | 41 | 33 | 74.00% |
-
-The metric is `(FP + FN) / labeled press-and-release transitions`, with a
-one-frame matching tolerance (33.33 ms at configured 30 FPS). Both completed
-clips failed the strictly below 3% target. These observations do not establish
-a causal detector defect without confirming source frames and annotations.
-
-A separate temporary input directory selected just the two one-octave clips.
-With the already-built server on port 3107,
-`MAKE_SHIFT_URL=http://127.0.0.1:3107 CV_RESULT_DIR=test-results/cv-verification-one-latency npm run test:cv-verification -- --suite latency`
-completed with exit code 0. Both input selections also set `CV_VERIFICATION_DIR`
-to their respective temporary directories. Latency reused accuracy media/labels.
-
-| Clip | Matched onset samples | p50 ms | p95 ms | Max ms | Processed / skipped frames |
-| :--- | ---: | ---: | ---: | ---: | :--- |
-| one_octave_1 | 23 | 41.493 | 43.778 | 44.003 | 196 / 181 |
-| one_octave_2 | 16 | 41.051 | 44.194 | 44.194 | 147 / 127 |
-
-Both 1620×1080 runs had valid clock mappings and no missing acknowledgments;
-reported mapping uncertainty was 2.902 / 2.952 ms and end-anchor drift was
-2.485 / 3.548 ms respectively. No matched samples reached 50 ms. Timing begins
-at decoded-frame callback entry and ends at first nonzero matched voice output
-in the AudioWorklet before compression. It excludes capture/decode, Home
-readiness and device/speaker output; this is not physical press-to-sound evidence.
-Frame skipping and the small matched population limit conclusions.
-
-Local raw reports (ignored artifacts):
-`frontend/test-results/cv-verification-supported/accuracy-*.json` and
-`frontend/test-results/cv-verification-one-latency/latency-*.json`, plus the
-latency directory's `summary.json`. Four-octave execution remains unsupported;
-no runner or CV implementation was changed. CI and independent label review
-remain pending. GitHub operations remain managed by the user.
+Current results are maintained in [CV measurements](../docs/cv_measurements.md).
+Four one-/two-octave clips completed accuracy and software latency on the
+original build. With automatic reference refresh now allowed, three_octaves_1
+at user-selected frame 5 completed both suites: 55% transition error and
+39.96 ms mean software latency. three_octaves_2 still fails initial capture.
+The five completed clips pool to 162/228 transition errors (71.05%) and
+40.25 ms mean frame-to-AudioWorklet latency over 100 rendered onsets.
+All completed latency runs had valid clocks and no missing receipts; no
+measured sample reached 50 ms. These are software measurements, not physical
+press-to-sound evidence. Independent source-frame and label review is pending.
+The measurements doc links original outputs and failure logs without copying
+artifacts into the test source directory. Lint, TypeScript, all 995 Vitest
+cases, 42 contrast checks and the network-enabled production build passed.
 
 ## Recorded calibration pilot (2026-12-06)
 

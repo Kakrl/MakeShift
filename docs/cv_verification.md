@@ -2,8 +2,10 @@
 
 Run `cd frontend && npm run test:cv-verification`. Inputs and examples live in
 [`tests/frontend/fixtures/cv-verification`](../tests/frontend/fixtures/cv-verification/README.md).
-Images and representative labeled recordings are not supplied yet. Empty
-directories produce a pending result; examples do not count as executed tests.
+Recorded images and labeled clips are now supplied. See
+[CV measurements](cv_measurements.md) for the latest one-, two- and
+three-octave attempts, averages and linked outputs. Empty directories produce
+a pending result; examples do not count as executed tests.
 GitHub issue, branch and PR operations are managed by the user for this work.
 
 ## Sheet discovery (1.1.1)
@@ -88,12 +90,12 @@ are introduced. At most ten onset receipts are sent per render block.
 Session/press IDs from BrowserAudio plus source-frame/key IDs join trials to
 receipts, including chords and repeated pitches. Stale/duplicate receipts are
 ignored. Reset/invalidation, backgrounding, stale worker results (500 ms),
-reference loss/refresh or failed transport abort the run. There is one frame in
-flight and at most 64 pending onset receipts. A one-second final drain reports
+reference/homography loss or failed transport abort the run. Automatic reference
+refresh is allowed while reference and homography remain ready. There is one
+frame in flight and at most 64 pending onset receipts. A one-second final drain reports
 missing receipts explicitly; it never substitutes acknowledgment arrival time.
-Keep clips below 100,000 frames and shorter than automatic reference refresh
-when capture would replace the reference. Refresh aborts rather than mixing
-trials from different references.
+Keep clips below 100,000 frames. Reference revisions may change during a run;
+timing continues through refresh using the existing session/press identities.
 
 Map audio frames to `performance.now()` using an `AudioContext.currentTime`
 read bracketed by performance-clock reads. Report the bracket, sample rate,

@@ -1,7 +1,10 @@
 # Verification inputs
 
-Place your camera data here. Examples are ignored by discovery until renamed
-without `.example`. The checked-in empty manifest is deliberately pending.
+Recorded images and labeled clips are supplied here. See the latest
+[CV measurements](../../../../docs/cv_measurements.md) for results and
+failed attempts by octave count. Examples are ignored by discovery until
+renamed without `.example`. Four-octave fixtures exceed the supported 1–3
+octave range; select supported fixtures before running the harness.
 
 | Test | Media | Labels |
 | :--- | :--- | :--- |

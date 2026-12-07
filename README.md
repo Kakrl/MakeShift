@@ -21,6 +21,7 @@ Refer to the [How To Guide](/docs/how-to.md) to get started on contributing to M
 
 ## Testing and Documentation
 
+- [CV measurements: latency, accuracy, octave counts and result files](docs/cv_measurements.md)
 - [System explanation: architecture, design decisions, and tradeoffs](docs/explanation.md)
 - [Tutorial: play and record with MakeShift](docs/tutorial.md)
 - [How-To: how-to guide on contributing to Makeshift](docs/how-to.md)

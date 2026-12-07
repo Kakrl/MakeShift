@@ -3,7 +3,7 @@
   "fps": 30,
   "octaves": 3,
   "startingNote": "C4",
-  "referenceFrame": 0,
+  "referenceFrame": 5,
   "labeledRange": [39, 379],
   "keys": {
     "C6": [[63, 116], [286, 295]],

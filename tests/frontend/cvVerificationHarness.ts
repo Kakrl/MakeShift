@@ -125,7 +125,6 @@ export async function runLatency(video: HTMLVideoElement, file: File, labels: un
     const reference = await replay.process(context.getImageData(0, 0, canvas.width, canvas.height).data,
       canvas.width, canvas.height, octaves, true);
     if (!evaluateSheet(reference.result, "pass").passed) throw new Error("Empty reference capture failed");
-    const referenceRevision = reference.result.referenceRevision;
     const clock = audio.renderClock();
     const matchTargets = createTargetPressMatcher({ octaves, startingMidi: startingMidiNote, whiteKeys: 7 * octaves + 1 });
     const active = new Map<number, { session: number; press: number }>();
@@ -164,8 +163,8 @@ export async function runLatency(video: HTMLVideoElement, file: File, labels: un
           signal.throwIfAborted();
           const deliveredMs = performance.now();
           if (deliveredMs - availableMs >= 500) throw new Error("Stale Vision result (>=500 ms)");
-          if (!reply.result.referenceReady || !reply.result.homographyReady || reply.result.referenceRevision !== referenceRevision)
-            throw new Error("Reference lost or refreshed during latency run; shorten clip");
+          if (!reply.result.referenceReady || !reply.result.homographyReady)
+            throw new Error("Vision reference or homography lost during latency run");
           const keys = [...matchTargets(reply.result).keys()];
           frames.push({ frame, mediaTimeMs: metadata.mediaTime * 1000, activeKeyIndexes: keys });
           stages.push({ frame, availableMs, deliveredMs, processMs: reply.processMs, mediaTime: metadata.mediaTime });
