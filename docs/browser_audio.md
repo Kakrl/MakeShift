@@ -343,11 +343,13 @@ independent; duplicate/stale releases cannot stop their replacement. Stop,
 release-all, reset, overload and suspension keep the existing identity and
 immediate-silence behavior. The sample preparation cap is 0.085 per channel
 before strike gain and mixing. The standalone renderer uses a 0.95 safety
-clamp. The production worklet rounds off exceptional peaks with a stereo-linked
-soft knee after master volume and before the browser compressor. It applies the
+clamp. The production worklet uses a stereo-linked soft clipper after master
+volume and before the browser compressor. Above the knee, the clipper applies
+the same instantaneous gain to both channels. It can introduce harmonic
+distortion on the loudest chord transients. See the
 [volume expression and output compressor](#piano-volume-228). The sampler
-allocates no objects in the render loop. This is not an acoustic distortion or
-intersample-peak guarantee. The native engine and count-in metronome are unchanged.
+allocates no objects in the render loop. The native engine and count-in metronome
+are unchanged.
 
 `sampledPiano.test.ts` covers normalization/bass curve, stereo, PCM validation,
 trimming, all MIDI pitches and chord bounds at six rates, velocity, transposed
@@ -437,8 +439,8 @@ pedal behavior and master gain, including on held notes.
 Versioned `makeshift:piano-volume:v2` storage validates finite 0–100 values.
 When a valid v2 value is absent, an old v1 value is mapped to the closest
 available master gain using the legacy full-velocity multiplier. Old mute and
-unity map to 0% and 50%. Missing or
-unreadable preferences use 50%. Failed writes retain the current visit's
+unity map to 0% and 50%. Positive legacy settings map to at least 1%.
+Missing or unreadable preferences use 50%. Failed writes retain the current visit's
 setting with visible feedback. Both controls share the in-memory preference.
 
 The shared live/recording-playback owner connects worklet → GainNode →

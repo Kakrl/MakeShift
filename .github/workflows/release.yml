@@ -1,0 +1,115 @@
+name: Package and publish MakeShift
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'backend/src/CV/wasm/dist/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      archive: ${{ steps.version.outputs.archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Read product version
+        id: version
+        working-directory: frontend
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          node -e 'const assert = require("node:assert/strict"); const version = require("./package.json").version; const lock = require("./package-lock.json"); assert.equal(lock.version, version); assert.equal(lock.packages[""].version, version);'
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "archive=makeshift-v$version-linux-x64.tar.gz" >> "$GITHUB_OUTPUT"
+
+      - name: Build standalone application
+        working-directory: frontend
+        env:
+          MAKESHIFT_STANDALONE: '1'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package and check the application
+        working-directory: frontend
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          ARCHIVE: ${{ steps.version.outputs.archive }}
+        run: |
+          cp -a public .next/standalone/
+          cp -a .next/static .next/standalone/.next/
+          cp ../LICENSE .next/standalone/
+          node -e 'const {GITHUB_SHA, TAG} = process.env; const metadata = {version: TAG.slice(1), tag: TAG, commit: GITHUB_SHA}; require("node:fs").writeFileSync(".next/standalone/build-info.json", JSON.stringify(metadata, null, 2) + "\n");'
+          tar -czf "$RUNNER_TEMP/$ARCHIVE" -C .next/standalone .
+
+          unpacked=$(mktemp -d)
+          tar -xzf "$RUNNER_TEMP/$ARCHIVE" -C "$unpacked"
+          HOSTNAME=127.0.0.1 PORT=3100 node "$unpacked/server.js" &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:3100/about -o "$unpacked/about.html"
+          grep -Fq "MakeShift $TAG." "$unpacked/about.html"
+          curl --fail --silent --show-error http://127.0.0.1:3100/vision/makeshift-vision-core.wasm -o /dev/null
+
+      - name: Upload versioned build
+        uses: actions/upload-artifact@v4
+        with:
+          name: makeshift-${{ steps.version.outputs.tag }}-${{ github.sha }}
+          path: ${{ runner.temp }}/${{ steps.version.outputs.archive }}
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Kakrl/MakeShift'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-makeshift
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: makeshift-${{ needs.package.outputs.tag }}-${{ github.sha }}
+      - name: Publish the build from this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.package.outputs.tag }}
+          ARCHIVE: ${{ needs.package.outputs.archive }}
+        run: |
+          main_sha=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo 'main advanced during packaging. Run the workflow again from main.' >&2
+            exit 1
+          fi
+          if ! gh api --method POST "repos/$GH_REPO/git/refs" \
+            -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null; then
+            tag_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
+            if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+              echo "$TAG already points to a different commit." >&2
+              exit 1
+            fi
+          fi
+          gh release create "$TAG" "$ARCHIVE" --verify-tag --title "MakeShift $TAG" --latest \
+            --notes "[Setup and access instructions](https://github.com/$GH_REPO/blob/$TAG/docs/deployment.md#run-a-published-build)" \
+            --generate-notes
