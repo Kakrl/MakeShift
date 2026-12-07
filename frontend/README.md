@@ -6,10 +6,11 @@ MakeShift Web Client built with Next.js
 
 ## Getting started
 
-Make sure you have [Node.js](https://nodejs.org/) installed (v18 or later). Then, from the `frontend/` directory:
+Install [Node.js 24](https://nodejs.org/), then run these commands from the
+`frontend/` directory:
 
 ```bash
-npm install   # downloads all the dependencies listed in package.json
+npm ci        # installs the locked dependencies
 npm run dev   # starts the local dev server at http://localhost:3000
 ```
 

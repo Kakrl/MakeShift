@@ -51,7 +51,7 @@ it separates existing behavior from planned work and links implementation issues
 | `frontend/src/diagnostics/` | Shared bounded metrics and explicit camera-video registry |
 | `frontend/src/events/` | Shared browser note schema, clocks, session dispatch and audio adapter |
 | `frontend/src/cv/` | ArUco marker detection, homography, keyboard geometry, falling-notes geometry, bounded home Vision camera worker owner, legacy shadow worker and per-finger contact state |
-| `frontend/src/lib/` | Shared utilities: versioned `localStorage` access, the recordings API types/validation used by client and server, the shared-name word filter, and the latest GitHub release lookup for `/about` |
+| `frontend/src/lib/` | Shared utilities: versioned `localStorage` access, the recordings API types/validation used by client and server, and the shared-name word filter |
 | `frontend/src/app/api/` | Server routes; `/api/health` checks the recordings database, `/api/recordings` lists, reads, uploads and deletes shared recordings |
 | `frontend/src/server/` | Server-only Supabase access and recordings route handlers (never import from client code) |
 | `supabase/` | Supabase CLI config and SQL migrations for shared recordings |
@@ -91,7 +91,7 @@ it separates existing behavior from planned work and links implementation issues
 | Area touched | Commands (from repo root unless noted) |
 | :--- | :--- |
 | Frontend | `cd frontend && npm run lint && npx tsc --noEmit && npx vitest run && npm run test:contrast && npm run build` |
-| Frontend browser | With `npm start` running: `npm run test:deployment`, `npm run test:keyboard-layout-browser`, `npm run test:ui-selenium` and `AUDIO_BROWSER_CHANNEL=chromium npm run test:audio-browser` (`npx playwright install chromium` once) |
+| Frontend browser | With `npm start` running: `npm run test:deployment`, `npm run test:keyboard-layout-browser`, `npm run test:ui-selenium`, `npm run test:a11y-selenium`, `npm run test:keyboard-a11y-selenium`, `npm run test:meter-browser`, `npm run test:recovery-browser`, `npm run test:my-recordings-browser` and `AUDIO_BROWSER_CHANNEL=chromium npm run test:audio-browser` (`npx playwright install chromium` once) |
 | Database | `npx supabase db push --linked` for new migrations; see `docs/supabase.md` |
 | Python | `python -m ruff check backend/src tests`, `python -m mypy backend/src --check-untyped-defs`, `python -m pytest` |
 | C++ | `cmake -B build -S backend && cmake --build build --config Release && ctest --test-dir build -C Release --output-on-failure` |
@@ -100,6 +100,7 @@ it separates existing behavior from planned work and links implementation issues
 | C++ formatting | `clang-format --dry-run --Werror` on changed files (`.clang-format`, clang-format 17) |
 | RCA automation | `node --test tests/automation/rca.test.cjs` (Node 22); CI: `rca-tests.yml` |
 | SBOM workflow | `actionlint .github/workflows/sbom.yml`; `node --test tests/automation/sbom.test.cjs`; generate with Syft v1.55.0 and run `node tests/automation/validate-sbom.cjs <SBOM.cdx.json>`; CI: `sbom.yml` |
+| Release workflow | `actionlint .github/workflows/release.yml`; verify the package smoke check in the PR Actions run and release attachment after dispatch on `main`; CI: `release.yml` |
 | Dependency review workflow | `actionlint .github/workflows/dependency-review.yml`; verify clean and known-vulnerable dependency changes through GitHub Actions; record run/job evidence in the inventory |
 
 Frontend CI also runs when the tracked Vision WASM bundle changes. For the

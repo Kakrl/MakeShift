@@ -13,16 +13,28 @@ it("uses unity at the default midpoint and doubles it at the maximum", () => {
   localStorage.setItem("makeshift:piano-volume:v1", '"loud"');
   expect(loadVolume()).toBe(50);
 });
-it("converts legacy gain and prefers the new saved scale including mute", () => {
-  for (const [legacy, expected] of [[0, 0], [50, 13], [100, 50], [120, 72], [200, 100]]) {
+it("converts legacy gain and keeps quiet settings audible", () => {
+  for (const [legacy, expected] of [[0, 0], [1, 1], [9, 1], [10, 1], [50, 13], [100, 50], [120, 72], [200, 100]]) {
     localStorage.setItem("makeshift:piano-volume:v1", String(legacy));
     expect(loadVolume()).toBe(expected);
   }
-  localStorage.setItem("makeshift:piano-volume:v2", "101");
-  expect(loadVolume()).toBe(100);
+});
+
+it("prefers a valid v2 setting over a conflicting v1 setting, including mute", () => {
+  localStorage.setItem("makeshift:piano-volume:v1", "200");
+  localStorage.setItem("makeshift:piano-volume:v2", "30");
+  expect(loadVolume()).toBe(30);
   changeVolume(0);
   expect(localStorage.getItem("makeshift:piano-volume:v2")).toBe("0");
   expect(loadVolume()).toBe(0);
+});
+
+it("ignores an invalid v2 setting and falls back to v1 or the default", () => {
+  localStorage.setItem("makeshift:piano-volume:v2", "101");
+  localStorage.setItem("makeshift:piano-volume:v1", "120");
+  expect(loadVolume()).toBe(72);
+  localStorage.removeItem("makeshift:piano-volume:v1");
+  expect(loadVolume()).toBe(50);
 });
 it("labels native keyboard sliders, synchronizes copies, saves mute and reloads it", () => {
   const view = render(<><VolumeControl /><VolumeControl /></>);

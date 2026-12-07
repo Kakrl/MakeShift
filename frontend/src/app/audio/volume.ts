@@ -21,8 +21,11 @@ export function loadVolume() {
   if (stored !== null) return stored;
 
   const legacy = readStored("piano-volume", 1, 100, (value): value is number => inVolumeRange(value, 200));
-  // Preserve the old full-velocity gain where the new slider can represent it.
-  return Math.min(MAX_VOLUME, Math.round(DEFAULT_VOLUME * (legacy / 100) ** 2));
+  if (legacy === 0) return 0;
+
+  // Use the closest audible slider position to the old full-velocity gain.
+  const migrated = Math.round(DEFAULT_VOLUME * (legacy / 100) ** 2);
+  return Math.min(MAX_VOLUME, Math.max(1, migrated));
 }
 
 export const saveVolume = (value: number) => writeStored("piano-volume", 2, value);
