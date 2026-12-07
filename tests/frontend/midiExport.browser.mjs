@@ -1,14 +1,22 @@
-/* Production library regression: seed versioned storage, reload and inspect real MIDI downloads. */
+/* Production library regression: reload/restart persistence and real MIDI downloads. */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 const require = createRequire(new URL("../../frontend/package.json", import.meta.url));
 const { chromium } = require("playwright");
-const browser = await chromium.launch({
+const tempRoot = await realpath(tmpdir());
+const profile = await mkdtemp(path.join(tempRoot, "makeshift-midi-"));
+const options = {
   channel: process.env.MIDI_BROWSER_CHANNEL || "msedge",
   headless: true,
-});
+  acceptDownloads: true,
+};
+let context;
 try {
-  const page = await browser.newPage({ acceptDownloads: true });
+  context = await chromium.launchPersistentContext(profile, options);
+  let page = context.pages()[0] ?? await context.newPage();
   // This fixture tests export, so skip the first-visit welcome overlay.
   await page.addInitScript(() => {
     localStorage.setItem("hasVisited", "true");
@@ -27,6 +35,7 @@ try {
     await page.getByRole("dialog", { name: "Songs" }).getByRole("button", { name: new RegExp(`^${name}`) }).click();
   };
   await openTake("Export regression");
+  let originalBytes;
   for (let attempt = 0; attempt < 2; attempt++) {
     const pending = page.waitForEvent("download", { timeout: 10000 });
     await page.getByRole("button", { name: "Download MIDI", exact: true }).click();
@@ -36,6 +45,8 @@ try {
     const chunks = [];
     for await (const chunk of await download.createReadStream()) chunks.push(chunk);
     const bytes = Buffer.concat(chunks);
+    if (attempt === 0) originalBytes = bytes;
+    else assert.deepEqual(bytes, originalBytes);
     assert.equal(bytes.toString("ascii", 0, 4), "MThd");
     assert.equal(bytes.readUInt32BE(4), 6);
     assert.equal(bytes.readUInt16BE(10), 1);
@@ -60,12 +71,47 @@ try {
   await page.getByLabel("Recording name", { exact: true }).press("Enter");
   await page.reload();
   await openTake("Renamed take");
+  const storedBeforeRestart = await page.evaluate(() => localStorage.getItem("makeshift:recordings:v1"));
+  assert.ok(storedBeforeRestart);
+
+  // Closing the persistent context terminates its browser process. The next
+  // process uses the same disk profile, with no storage-seeding init script.
+  const previousBrowser = context.browser();
+  const browserVersion = previousBrowser.version();
+  await context.close();
+  assert.equal(previousBrowser.isConnected(), false);
+  context = await chromium.launchPersistentContext(profile, options);
+  page = context.pages()[0] ?? await context.newPage();
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000");
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("makeshift:recordings:v1")),
+    storedBeforeRestart,
+  );
+  await openTake("Renamed take");
+  const pending = page.waitForEvent("download", { timeout: 10000 });
+  await page.getByRole("button", { name: "Download MIDI", exact: true }).click();
+  const download = await pending;
+  assert.equal(await download.failure(), null);
+  assert.equal(download.suggestedFilename(), "Renamed take.mid");
+  const chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  assert.deepEqual(Buffer.concat(chunks), originalBytes);
+  await download.delete();
+
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete recording", exact: true }).click();
   await page.reload();
   await page.getByRole("button", { name: "My recordings", exact: true }).waitFor();
   assert.deepEqual(errors, []);
-  console.log(`PASS: library reload, rename/delete, two named MIDI downloads and exact bytes (${await browser.version()})`);
+  console.log(`PASS: library reload, full browser restart without reseeding, rename/delete and three exact MIDI downloads (${browserVersion})`);
 } finally {
-  await browser.close();
+  try {
+    await context?.close();
+  } finally {
+    // Delete only the unique temporary profile created by this runner.
+    assert.equal(path.dirname(profile), tempRoot);
+    assert.ok(path.basename(profile).startsWith("makeshift-midi-"));
+    await rm(profile, { recursive: true, force: true });
+  }
 }

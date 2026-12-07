@@ -15,7 +15,7 @@ and `/api/recordings` lists, reads, uploads and deletes shared takes
 | Production | <https://make-shift-chi.vercel.app> (from `main`), the [confirmed official address](#official-address-and-impersonation-response-199) |
 | Previews | Public (Vercel Authentication off since 2026-09-30). A maintainer adds the `preview-link` label to a PR; [`preview.yml`](../.github/workflows/preview.yml) uploads the PR source to Vercel and comments the link. The label is removed after each run, so re-add it after reviewing new commits. `vercel deploy` also works locally |
 | Environment variables | Synced from Infisical `makeshift` (Production to Production, Development to Preview); see below |
-| CI | `frontend-ci.yml` builds with Node 20, starts `npm start` and runs `test:deployment` against it. It does not test the Vercel deployment itself |
+| CI | `frontend-ci.yml` builds with Node 20, starts `npm start` and runs browser checks against it. A separate read-only redirect step checks the documented public production hostname; this does not verify its database or physical workflows |
 
 ## Run a published build
 
@@ -100,6 +100,19 @@ entries only from a completed manual report in `tests/manual/`.
 | Mobile browsers | Not targeted | Not targeted | Out of scope |
 
 ## Verifying a deployment
+
+`node tests/frontend/httpsRedirect.mjs` from the repository root checks HTTP-to-HTTPS
+redirects on the public official hostname, preserving host, path and query. Set
+`MAKE_SHIFT_URL` to another HTTPS deployment to select it explicitly. Requests
+are HEAD only, and a database 502 is reported separately from transport success.
+The frontend CI workflow invokes this hosted check in addition to its local build.
+
+The deployment browser smoke test rejects observed HTTP requests and insecure
+WebSockets. Only a local HTTP server on loopback permits requests to that exact
+same host/port for CI; HTTPS deployments have no such exception. This guard
+covers exercised flows, not every physical state or real database mutation.
+Vitest separately checks that list/read/upload/delete/replay client paths resolve
+to HTTPS on the deployed origin, using intercepted fetch responses and no writes.
 
 The smoke test waits for Home Vision readiness and the initial calibration setup controls, and for
 the Audio check, Tutorial and About page controls or headings. It checks displayed

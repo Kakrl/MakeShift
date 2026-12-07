@@ -1,0 +1,139 @@
+{
+  "observedAt": "2026-12-03T05:09:22.994Z",
+  "checks": [
+    {
+      "host": "make-shift-chi.vercel.app",
+      "tls": [
+        {
+          "host": "make-shift-chi.vercel.app",
+          "requested": "default",
+          "protocol": "TLSv1.3",
+          "authorized": true,
+          "subject": {
+            "CN": "*.vercel.app"
+          },
+          "issuer": {
+            "C": "US",
+            "O": "Google Trust Services",
+            "CN": "WR1"
+          },
+          "validFrom": "Oct 31 11:46:10 2026 GMT",
+          "validTo": "Jan 29 11:46:09 2027 GMT"
+        },
+        {
+          "host": "make-shift-chi.vercel.app",
+          "requested": "TLSv1.2",
+          "protocol": "TLSv1.2",
+          "authorized": true,
+          "subject": {
+            "CN": "*.vercel.app"
+          },
+          "issuer": {
+            "C": "US",
+            "O": "Google Trust Services",
+            "CN": "WR1"
+          },
+          "validFrom": "Oct 31 11:46:10 2026 GMT",
+          "validTo": "Jan 29 11:46:09 2027 GMT"
+        }
+      ],
+      "redirects": [
+        {
+          "path": "/",
+          "status": 308,
+          "location": "https://make-shift-chi.vercel.app/"
+        },
+        {
+          "path": "/api/recordings",
+          "status": 308,
+          "location": "https://make-shift-chi.vercel.app/api/recordings"
+        }
+      ],
+      "api": [
+        {
+          "path": "/api/health",
+          "status": 200,
+          "databaseStatus": "ok"
+        },
+        {
+          "path": "/api/recordings",
+          "status": 502,
+          "error": "The recordings database could not be reached."
+        },
+        {
+          "path": "/api/recordings?sort=most-replays",
+          "status": 502,
+          "error": "The recordings database could not be reached."
+        }
+      ]
+    },
+    {
+      "host": "make-shift-seven.vercel.app",
+      "tls": [
+        {
+          "host": "make-shift-seven.vercel.app",
+          "requested": "default",
+          "protocol": "TLSv1.3",
+          "authorized": true,
+          "subject": {
+            "CN": "*.vercel.app"
+          },
+          "issuer": {
+            "C": "US",
+            "O": "Google Trust Services",
+            "CN": "WR1"
+          },
+          "validFrom": "Oct 31 11:46:10 2026 GMT",
+          "validTo": "Jan 29 11:46:09 2027 GMT"
+        },
+        {
+          "host": "make-shift-seven.vercel.app",
+          "requested": "TLSv1.2",
+          "protocol": "TLSv1.2",
+          "authorized": true,
+          "subject": {
+            "CN": "*.vercel.app"
+          },
+          "issuer": {
+            "C": "US",
+            "O": "Google Trust Services",
+            "CN": "WR1"
+          },
+          "validFrom": "Oct 31 11:46:10 2026 GMT",
+          "validTo": "Jan 29 11:46:09 2027 GMT"
+        }
+      ],
+      "redirects": [
+        {
+          "path": "/",
+          "status": 308,
+          "location": "https://make-shift-seven.vercel.app/"
+        },
+        {
+          "path": "/api/recordings",
+          "status": 308,
+          "location": "https://make-shift-seven.vercel.app/api/recordings"
+        }
+      ],
+      "api": [
+        {
+          "path": "/api/health",
+          "status": 200,
+          "databaseStatus": "ok"
+        },
+        {
+          "path": "/api/recordings",
+          "status": 200,
+          "recordingCount": 0,
+          "nextPage": false
+        },
+        {
+          "path": "/api/recordings?sort=most-replays",
+          "status": 200,
+          "recordingCount": 0,
+          "nextPage": false
+        }
+      ]
+    }
+  ]
+}

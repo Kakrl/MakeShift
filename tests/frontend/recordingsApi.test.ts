@@ -545,6 +545,43 @@ describe("DELETE /api/recordings/:id", () => {
 });
 
 describe("share API client", () => {
+  it.each(["list", "read", "upload", "delete", "replay"] as const)(
+    "%s resolves to HTTPS on the production origin without a real request",
+    async operation => {
+      const origin = "https://make-shift-chi.vercel.app";
+      const response = {
+        list: { recordings: [], nextCursor: null },
+        read: { id: ID, notes: upload.notes },
+        upload: { id: ID, deleteToken: "fixture-token" },
+        delete: { deleted: true },
+        replay: { counted: true },
+      }[operation];
+      const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
+        const raw = String(input);
+        expect(raw.startsWith("/api/recordings")).toBe(true);
+        const resolved = new URL(raw, origin);
+        expect(resolved.protocol).toBe("https:");
+        expect(resolved.origin).toBe(origin);
+        expect(init?.method ?? "GET").toBe(
+          operation === "delete" ? "DELETE" :
+            operation === "upload" || operation === "replay" ? "POST" : "GET",
+        );
+        expect(resolved.pathname).toBe(
+          operation === "read" || operation === "delete" ? `/api/recordings/${ID}` :
+            operation === "replay" ? `/api/recordings/${ID}/replays` : "/api/recordings",
+        );
+        return Response.json(response);
+      });
+      const api = createShareApi(fetchImpl);
+      if (operation === "list") await api.list();
+      else if (operation === "read") await api.get(ID);
+      else if (operation === "upload") await api.upload(upload);
+      else if (operation === "delete") await api.remove(ID, "fixture-token");
+      else await api.replay(ID, 30000);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    },
+  );
+
   function client(response: Response) {
     const fetchImpl = vi.fn(async () => response);
     return { api: createShareApi(fetchImpl as unknown as typeof fetch), fetchImpl };

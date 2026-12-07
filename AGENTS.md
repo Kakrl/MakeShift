@@ -91,7 +91,11 @@ it separates existing behavior from planned work and links implementation issues
 | Area touched | Commands (from repo root unless noted) |
 | :--- | :--- |
 | Frontend | `cd frontend && npm run lint && npx tsc --noEmit && npx vitest run && npm run test:contrast && npm run build` |
-| Frontend browser | With `npm start` running: `npm run test:deployment`, `npm run test:keyboard-layout-browser`, `npm run test:ui-selenium`, `npm run test:a11y-selenium`, `npm run test:keyboard-a11y-selenium`, `npm run test:meter-browser`, `npm run test:recovery-browser`, `npm run test:my-recordings-browser` and `AUDIO_BROWSER_CHANNEL=chromium npm run test:audio-browser` (`npx playwright install chromium` once) |
+| Frontend browser | With `npm start` running: `npm run test:deployment`, `npm run test:keyboard-layout-browser`, `MIDI_BROWSER_CHANNEL=chromium npm run test:midi-browser`, `npm run test:ui-selenium`, `npm run test:a11y-selenium`, `npm run test:keyboard-a11y-selenium`, `npm run test:meter-browser`, `npm run test:recovery-browser`, `npm run test:my-recordings-browser` and `AUDIO_BROWSER_CHANNEL=chromium npm run test:audio-browser` (`npx playwright install chromium` once) |
+| Hosted recordings | After explicit target selection, set `MAKE_SHIFT_URL` and run `node tests/frontend/recordingsHosted.mjs`; creates/deletes one fixture and consumes an upload slot; never run against an unspecified site |
+| Hosted pagination | Set HTTPS `MAKE_SHIFT_URL` and seven visible UUIDs in `RECORDING_IDS`; run `node tests/frontend/recordingsPagination.mjs`; read-only, manual invocation |
+| Hosted rate limit | Coordinate a quiet ten-minute upload window, set HTTPS `MAKE_SHIFT_URL`, then run `node tests/frontend/recordingsRateLimit.mjs`; creates/deletes fixtures and consumes five upload slots; manual invocation only |
+| Hosted redirects | `node tests/frontend/httpsRedirect.mjs` (public official hostname by default; `MAKE_SHIFT_URL` may select an HTTPS test deployment); read-only HEAD requests |
 | Database | `npx supabase db push --linked` for new migrations; see `docs/supabase.md` |
 | Python | `python -m ruff check backend/src tests`, `python -m mypy backend/src --check-untyped-defs`, `python -m pytest` |
 | C++ | `cmake -B build -S backend && cmake --build build --config Release && ctest --test-dir build -C Release --output-on-failure` |
