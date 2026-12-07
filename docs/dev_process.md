@@ -355,6 +355,11 @@ GitHub Release. The tag points to the verified build commit. Take the
 version, tag and commit from the archive's `build-info.json` when checking
 release evidence. See [setup and access instructions](deployment.md#run-a-published-build).
 
+The repository-wide Turbopack root emits the standalone app under `frontend/`.
+Packaging retains that layout and its traced dependencies, copies public and
+static assets beside the generated frontend server, and adds a root `server.js`
+launcher. The extracted-archive smoke check uses that root launcher.
+
 ### Software Bill of Materials (SBOM)
 
 `Generate SBOM` (`.github/workflows/sbom.yml`, issue #229) runs on PRs targeting

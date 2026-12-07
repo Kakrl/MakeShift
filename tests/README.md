@@ -2445,6 +2445,7 @@ defect report is filed.
 | D32 | Medium | Audio | (VOL-1) UAT reported weak piano output from Windows laptop speakers; model and volume settings were not recorded. | `frontend/src/app/audio/volume.ts`, `frontend/public/audio/sampled-piano.js` | [#315](https://github.com/Kakrl/MakeShift/issues/315) | [Local digital verification passed](#piano-volume-and-strike-dynamics-issue-315); Windows laptop listening and review/merge pending |
 
 | D33 | High | CV / contact | (Req 2.1, 3.2) Native manual trials falsely highlight hovering fingers, intermittently miss/flicker during taps/holds and miss a chord key. Release cleanup, intended-key edge placements, slow/fast detection and post-occlusion fresh contact passed in reported trials. | Native Vision contact pipeline; cause unconfirmed | Pending; tester will file | Open; [manual evidence](manual/2026-12-06_REC-04.md), 2026-12-06. No fix attempted; RCA required when fixed under standard High severity policy |
+| D34 | Medium | Release packaging | Repo-wide Turbopack root emits standalone frontend/server.js, but packaging copied assets to the standalone root and attempted to start an absent root server.js. The extracted-package CI smoke check fails before serving requests. | `.github/workflows/release.yml` | Pending; user manages GitHub | Fixed locally: retain nested frontend/dependencies, copy assets beside its server and add a root launcher; [exact packaging regression passed locally](#standalone-release-layout-regression-2026-12-06). Linux CI rerun pending. |
 
 ## Root Cause Analysis Log
 
@@ -3970,3 +3971,29 @@ Physical printing, camera alignment,
 paired false/missed/wrong-note counts and onset timing remain pending. The
 [paired verification procedure](../docs/cv_video_tests.md#compare-contact-targets)
 records the required conditions and measurement limits.
+
+## Standalone release layout regression (2026-12-06)
+
+The #320 repo-wide Turbopack root produces
+`.next/standalone/frontend/server.js`. The release workflow assumed a flat
+standalone layout, so its extracted archive lacked the root entry point (D34).
+Packaging now retains traced dependencies and the nested frontend server,
+places public assets and `.next/static` beside that server, and writes a root
+`server.js` launcher. The documented `node server.js` command stays valid.
+
+Local verification on macOS arm64 / Apple M2, Node 24.2.0:
+
+- `MAKESHIFT_STANDALONE=1 npm run build` passed with network access for existing
+  Google Fonts. The first restricted attempt could not fetch those fonts.
+- actionlint 1.7.7 passed `.github/workflows/release.yml`.
+- Executed the exact updated workflow packaging block with temporary tag/archive
+  variables: copied assets, wrote metadata and launcher, archived/extracted to
+  a fresh temporary directory, started the extracted root `server.js`, checked
+  the expected About version and fetched the Vision WASM successfully (exit 0).
+  The restricted smoke attempt could not connect to its local server; the
+  network-enabled rerun passed. An initial curl retry before server startup is
+  expected and did not fail the completed check.
+
+This is local macOS packaging evidence; Linux x64 Actions execution, uploaded
+artifact review and release attachment verification remain pending for the fix.
+No frontend application source or CV detection behavior changed.
