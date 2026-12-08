@@ -6,8 +6,8 @@ export const DEBUG_FLAGS = {
 } as const;
 
 /**
- * `?dev=1` skips saved calibration so live marker geometry alone gates
- * playing. Local and preview builds only; production ignores it.
+ * `?dev=1` shows tracking debug, skips the welcome screen and lets the
+ * tutorial skip its scan and sound waits. Local and preview builds only.
  */
 export function isDevMode(): boolean {
   if (process.env.NEXT_PUBLIC_VERCEL_ENV === "production") return false;

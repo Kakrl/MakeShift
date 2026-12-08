@@ -2,7 +2,7 @@
 
 Vercel hosts MakeShift (#89). Vercel serves pages, the AudioWorklets, the
 DSP modules, 19 piano MP3 recordings and the verified Vision WASM bundle.
-Home, calibration and replay load CV assets from the same origin.
+Home and replay load CV assets from the same origin.
 Once loaded, camera, CV, audio and MIDI run on the device: playing makes no
 network requests (checked by `npm run test:deployment`). Server routes only
 back shared recordings: `/api/health` verifies hosted database configuration
@@ -117,8 +117,9 @@ covers exercised flows, not every physical state or real database mutation.
 Vitest separately checks that list/read/upload/delete/replay client paths resolve
 to HTTPS on the deployed origin, using intercepted fetch responses and no writes.
 
-The smoke test waits for Home Vision readiness and the initial calibration setup controls, and for
-the Audio check, Tutorial and About page controls or headings. It checks displayed
+The smoke test waits for Home Vision readiness and the Scan keyboard button, checks that
+`/calibration` lands on Home, and waits for the Audio check and About page controls or
+headings, and the Tutorial dialog. It checks displayed
 and uncaught errors after those signals instead of waiting for all network traffic
 to stop. Audio checks still require successful initialization before asserting
 that playing notes makes no requests.
@@ -130,9 +131,10 @@ npm run test:deployment                          # MAKE_SHIFT_URL=<url> for remo
 EXPECT_DATABASE=ok MAKE_SHIFT_URL=<preview-url> npm run test:deployment
 ```
 
-The script checks the pages `/`, `/calibration`, `/audio`, `/tutorial` and
-`/about`, runtime asset types, camera denial and recovery, that playing makes
-no network requests, and `/api/health`.
+The script checks the pages `/`, `/audio`, `/tutorial` and `/about`, that
+`/calibration` redirects to `/` (#312), runtime asset types, piano sheet
+downloads from Home, About and the Tutorial, camera denial and recovery on
+Home, that playing makes no network requests, and `/api/health`.
 
 Previews are public so reviewers can open them. They use the Preview
 environment secrets server-side only; no secret reaches the browser.

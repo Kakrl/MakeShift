@@ -8,7 +8,11 @@ const nextConfig: NextConfig = {
     root: path.resolve(__dirname, ".."),
   },
   async redirects() {
-    return [{ source: "/documentation", destination: "/tutorial", permanent: true }];
+    return [
+      { source: "/documentation", destination: "/tutorial", permanent: true },
+      // Calibration happens on Home now (#312).
+      { source: "/calibration", destination: "/", permanent: true },
+    ];
   },
 };
 

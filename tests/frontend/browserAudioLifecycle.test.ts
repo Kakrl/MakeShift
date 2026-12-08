@@ -628,22 +628,15 @@ it("live gate survives startup reset, retires on real audio suspension and requi
   const audio = new BrowserAudio();
   const gate = new LiveSession(audio, () => 100);
   const detach = gate.attach();
-  const saved = {
-    version: 2,
-    coordinates: "unmirrored-frame-pixels/marker-unit-square",
-    sheet: "aruco-0-3-white-keys-v1",
-    camera: { deviceId: "camera", width: 1000, height: 1000, facingMode: "" },
-    layout: { octaves: 1, startingMidi: 48, whiteKeys: 8 },
-    corners: [
-      { x: 100, y: 100 },
-      { x: 900, y: 100 },
-      { x: 900, y: 900 },
-      { x: 100, y: 900 },
-    ],
-    detector: "vision-reference-v1",
-  };
+  const camera = { deviceId: "camera", width: 1000, height: 1000, facingMode: "" };
+  const corners = [
+    { x: 100, y: 100 },
+    { x: 900, y: 100 },
+    { x: 900, y: 900 },
+    { x: 100, y: 900 },
+  ];
   try {
-    gate.observeCalibration(saved, saved.camera, saved.corners);
+    gate.observeSheet(camera, corners);
     gate.observeTracking();
     expect(await gate.prepare()).toBe(true);
     const id = gate.play()!;

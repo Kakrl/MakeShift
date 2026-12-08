@@ -27,7 +27,7 @@ const corners = [
   { x: 100, y: 900 },
 ];
 function observe() {
-  session.observeUncalibratedSheet(camera, corners);
+  session.observeSheet(camera, corners);
   session.observeTracking();
 }
 beforeEach(async () => {

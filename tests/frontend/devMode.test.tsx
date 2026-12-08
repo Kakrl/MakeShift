@@ -25,9 +25,8 @@ it("enables dev mode only for ?dev=1 outside production", () => {
   expect(isDevMode()).toBe(false);
 });
 
-it("disables the home calibration tab in dev mode", () => {
-  const html = (calibrationDisabled: boolean) =>
-    renderToStaticMarkup(createElement(SideNav, { onCalibrationClick: () => {}, calibrationDisabled }));
-  expect(html(true)).toMatch(/<button[^>]*disabled[^>]*>.*Calibration/);
-  expect(html(false)).not.toMatch(/<button[^>]*disabled/);
+it("has no Calibration tab now that scanning calibrates on Home (#312)", () => {
+  const html = renderToStaticMarkup(createElement(SideNav, { onTutorialClick: () => {} }));
+  expect(html).not.toMatch(/Calibration/);
+  expect(html).not.toMatch(/<button[^>]*disabled/);
 });

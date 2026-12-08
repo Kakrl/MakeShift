@@ -4,11 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DEBUG_FLAGS, isDevMode } from "../debugFlags";
 import type { LiveSession } from "../events/liveSession";
 import { createChromaticKeyProducer } from "../events/chromaticKeyProducer";
-import {
-  cameraSignature,
-  loadCalibration,
-  type CameraSignature,
-} from "../cv/calibration";
+import { cameraSignature } from "../cv/calibration";
 import {
   VisionCameraPipeline,
   type VisionFrame,
@@ -20,20 +16,17 @@ import { useVisionLayout } from "./useKeyboardLayout";
 import { useCamera } from "./CameraContext";
 import FallingNotesLayer from "./cv/FallingNotesLayer";
 import VisionKeyHighlights from "./cv/VisionKeyHighlights";
-import SheetAlignment, { type AlignmentScan } from "./SheetAlignment";
 
 export default function CVOverlayCoordinator({
   videoRef,
   session,
   enabled = false,
   activePitches,
-  showControls = true,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   session: LiveSession;
   enabled?: boolean;
   activePitches: ReadonlySet<number>;
-  showControls?: boolean;
 }) {
   const layout = session.layout;
   const visionLayout = useVisionLayout(layout);
@@ -46,17 +39,12 @@ export default function CVOverlayCoordinator({
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [observedCamera, setObservedCamera] = useState<CameraSignature | null>(
-    null,
-  );
-  const [scan, setScan] = useState<AlignmentScan | null>(null);
   const [scanBlocked, setScanBlocked] = useState(false);
   const [devMode] = useState(isDevMode);
   const producer = useMemo(
     () => createChromaticKeyProducer(session),
     [session],
   );
-  const [saved, setSaved] = useState(loadCalibration);
 
   useEffect(() => {
     let revision: number | null = null;
@@ -67,13 +55,11 @@ export default function CVOverlayCoordinator({
     const unavailable = () => {
       homographyRef.current = null;
       revision = null;
-      session.observeCalibration(loadCalibration(), camera(), null);
+      session.observeSheet(camera(), null);
       if (!disposed) {
         setResult(null);
         setContacts(null);
-        setScan(null);
         setScanBlocked(false);
-        setObservedCamera(null);
       }
     };
     const pipeline = new VisionCameraPipeline({
@@ -101,11 +87,8 @@ export default function CVOverlayCoordinator({
         if (revision !== null && next.referenceRevision !== revision)
           producer([], timestampMs, sessionId);
         revision = next.referenceRevision;
-        const calibration = loadCalibration();
         const corners = next.geometry?.markerCenters ?? null;
-        const valid = devMode
-          ? session.observeUncalibratedSheet(observedCamera, corners)
-          : session.observeCalibration(calibration, observedCamera, corners);
+        const valid = session.observeSheet(observedCamera, corners);
         if (valid && next.referenceReady && next.homographyReady) {
           session.observeTracking();
           // Frame observation time and session identity were captured before worker processing.
@@ -116,16 +99,9 @@ export default function CVOverlayCoordinator({
         setResult(next);
         setContacts(valid && next.referenceReady && next.homographyReady &&
           sessionId === session.sessionId ? contacts : null);
-        setObservedCamera(observedCamera);
-        setSaved(calibration);
         if (next.referenceScan.status === "captured") {
           setMessage("Keyboard scanned. Tracking your keys.");
           setScanBlocked(false);
-          setScan(
-            corners
-              ? { camera: observedCamera, corners, at: Date.now() }
-              : null,
-          );
         } else if (next.referenceScan.status === "blocked") {
           const reasons = {
             "markers-missing-or-invalid": "Show all four markers.",
@@ -153,7 +129,7 @@ export default function CVOverlayCoordinator({
     animation = requestAnimationFrame(tick);
     const visibility = () => {
       if (document.hidden) {
-        // Preserve playing recovery before reset invalidates live calibration.
+        // Preserve playing recovery before reset invalidates the live scan.
         session.setHidden(true);
         pipeline.reset();
       }
@@ -174,11 +150,10 @@ export default function CVOverlayCoordinator({
     cameraReady,
     visionLayout,
     producer,
-    devMode,
     attempt,
   ]);
 
-  const tracking = showControls && ready && !failed && result?.referenceReady === true;
+  const tracking = ready && !failed && result?.referenceReady === true;
   const compact = tracking && !scanBlocked;
   return (
     <>
@@ -213,14 +188,8 @@ export default function CVOverlayCoordinator({
         videoRef={videoRef}
         layout={layout}
       />
-      <SheetAlignment
-        saved={saved}
-        camera={observedCamera}
-        scan={scan}
-        reason={session.status.reason}
-      />
       <div
-        hidden={!showControls}
+        data-tour="scan"
         className={`absolute bottom-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 text-xs ${compact ? "ms-pill py-1 pl-3 pr-1" : "right-3 rounded-lg bg-surface px-3 py-2 text-ink"}`}
         data-vision-state={failed ? "error" : ready ? "ready" : "loading"}
       >
@@ -230,6 +199,7 @@ export default function CVOverlayCoordinator({
             type="button"
             className="ms-key shrink-0"
             disabled={!ready || !cameraReady || failed}
+            data-tour-run
             onClick={() => pipelineRef.current?.setReference()}
           >
             Scan keyboard
@@ -251,6 +221,7 @@ export default function CVOverlayCoordinator({
             <button
               type="button"
               className={`ms-key shrink-0 ${compact ? "ms-key-glass px-2.5 py-1 text-xs" : ""}`}
+              data-tour-run
               onClick={() => pipelineRef.current?.setReference()}
             >
               Scan keyboard

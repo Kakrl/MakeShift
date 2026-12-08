@@ -26,19 +26,20 @@ const PAGES = {
     const status = page.locator('[data-vision-state]:not([data-vision-state="loading"])');
     await status.waitFor({ state: "attached", timeout: INIT_TIMEOUT });
     assert.equal(await status.getAttribute("data-vision-state"), "ready");
-    // Uncalibrated home hides reference controls until calibration exists.
-    assert.equal(await page.getByRole("button", { name: "Scan keyboard", exact: true }).count(), 0);
+    // Scanning on Home is the only setup step (#312).
+    assert.equal(await page.getByRole("button", { name: "Scan keyboard", exact: true }).count(), 1);
   },
   "/calibration": async (page) => {
-    await page.getByRole("progressbar", { name: "Calibration progress" }).waitFor();
-    await page.getByText("Step 1: Pick your keyboard", { exact: true }).waitFor();
+    // The calibration page is gone; its URL lands on Home (#312).
+    assert.equal(page.url(), base + "/");
   },
   "/audio": async (page) => {
     await page.getByRole("heading", { name: "Audio check", exact: true }).waitFor();
     await page.getByRole("button", { name: "Turn on sound", exact: true }).waitFor();
   },
   "/tutorial": async (page) => {
-    await page.getByRole("heading", { name: "Tutorial", exact: true }).waitFor();
+    await page.getByRole("dialog", { name: "Tutorial", exact: true }).waitFor();
+    assert.equal(page.url(), base + "/");
   },
   "/about": async (page) => {
     await page.getByRole("heading", { name: "About MakeShift", exact: true }).waitFor();
@@ -55,6 +56,7 @@ const ASSETS = [
   [base + "/audio/piano-samples/manifest.json", /application\/json/],
   [base + "/audio/piano-samples/C2.mp3", /audio\/mpeg/],
   [base + "/piano-sheets.zip", /^application\/zip/],
+  [base + "/piano-sheet-starter.svg", /^image\/svg/],
 ];
 
 const results = {};
@@ -115,13 +117,17 @@ async function checkPianoSheetDownloads(context) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addInitScript(() => localStorage.setItem("hasVisited", "true"));
-  for (const path of ["/", "/calibration", "/tutorial"]) {
+  for (const path of ["/", "/about", "/tutorial"]) {
     await page.goto(base + path);
     const label = "Print piano sheets";
-    const link = page.getByRole("link", { name: label, exact: true });
+    const onTour = path === "/tutorial";
+    if (onTour) await page.getByRole("button", { name: "Set up", exact: true }).click();
+    const link = onTour
+      ? page.getByRole("button", { name: "Download piano sheets", exact: true })
+      : page.getByRole("link", { name: label, exact: true });
     await link.waitFor();
     assert.equal(await link.isVisible(), true);
-    assert.equal(await link.innerText(), label);
+    if (!onTour) assert.equal(await link.innerText(), label);
     const bounds = await link.boundingBox();
     assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320);
     const [download] = await Promise.all([
@@ -130,10 +136,10 @@ async function checkPianoSheetDownloads(context) {
     ]);
     assert.equal(download.suggestedFilename(), "piano-sheets.zip");
     assert.deepEqual(await readFile(await download.path()), archive);
-    assert.equal(page.url(), base + path);
+    assert.equal(page.url(), base + (onTour ? "/" : path));
   }
   await page.close();
-  results.pianoSheets = "matching ZIP downloads from home, calibration and tutorial at 320px";
+  results.pianoSheets = "matching ZIP downloads from home, about and tutorial at 320px";
 }
 
 // Recovery means the overlay is gone and the preview shows the new stream's
@@ -173,9 +179,10 @@ async function checkCameraRecovery(browser) {
       });
     };
   });
+  await context.addInitScript(() => localStorage.setItem("hasVisited", "true"));
   const page = await context.newPage();
-  // Calibration renders the camera status overlay (home overlays: #112).
-  await page.goto(base + "/calibration");
+  // Home renders the camera status overlay (#112).
+  await page.goto(base + "/");
   const status = page.getByRole("status");
   await status.filter({ hasText: "Camera access blocked" }).waitFor();
   await page.getByRole("button", { name: "Try again" }).click();

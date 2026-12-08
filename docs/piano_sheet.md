@@ -1,6 +1,7 @@
 # Printable piano sheets (#36)
 
-Select **Print piano sheets** on Home, Calibration or the Tutorial. The ZIP
+Select **Print piano sheets** on Home or About, or the highlighted button
+in the first step of the Tutorial. The ZIP
 downloads immediately and contains both PDFs.
 
 - [Starter sheet: four markers](piano-sheet-starter.pdf)
@@ -124,6 +125,13 @@ Install the pinned generator dependency and run from the repo root:
 ```sh
 python -m pip install -r docs/piano_sheet_requirements.txt
 python docs/generate_piano_sheets.py
+```
+
+The Tutorial shows `frontend/public/piano-sheet-starter.svg`, a copy of the
+starter PDF. Remake it when the PDF changes (`pip install pymupdf`):
+
+```sh
+python -c "import fitz; open('frontend/public/piano-sheet-starter.svg', 'w').write(fitz.open('docs/piano-sheet-starter.pdf')[0].get_svg_image(text_as_path=True))"
 ```
 
 [The source](generate_piano_sheets.py) writes deterministic, single-page PDFs
