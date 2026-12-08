@@ -26,7 +26,7 @@ function KeyChip({ code }: { code: string }) {
   return code ? <kbd aria-hidden="true" className="ms-pedal-kbd">{keyName(code)}</kbd> : null;
 }
 
-export default function PedalControls({ active, locked = false, clearRef, onTransition }: { onTransition?: (state: PedalState) => void; active: boolean; locked?: boolean; clearRef?: { current: (() => void) | null } }) {
+export default function PedalControls({ active, locked = false, clearRef, onTransition, onHelp }: { onTransition?: (state: PedalState) => void; active: boolean; locked?: boolean; clearRef?: { current: (() => void) | null }; onHelp?: () => void }) {
   const [state, setState] = useState<PedalState>({ sustain: false, sostenuto: false, soft: false });
   const [bindings, setBindings] = useState(defaultBindings);
   const [capture, setCapture] = useState<Pedal | null>(null);
@@ -80,7 +80,7 @@ export default function PedalControls({ active, locked = false, clearRef, onTran
       }
       if (!active || browserAudio.isInputPaused) { owner?.suppressKey(e.code); return; }
       if (!active || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
-          (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=dialog]"))) return;
+          (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=dialog]:not(.ms-tour)"))) return;
       if (owner?.keydown(e.code, e.repeat)) e.preventDefault();
     };
     const up = (e: KeyboardEvent) => owner?.keyup(e.code);
@@ -143,7 +143,7 @@ export default function PedalControls({ active, locked = false, clearRef, onTran
     </div>
     {loadNote && <p role="status" className="basis-full text-[13px] text-ink-muted">{loadNote}</p>}
     {open && <PedalSettingsDialog bindings={bindings} capture={capture} note={note} onCapture={startCapture}
-      onMode={setMode} onClearKey={clearKey} onReset={reset} onClose={close} />}
+      onMode={setMode} onClearKey={clearKey} onReset={reset} onClose={close} onHelp={onHelp && (() => { close(); onHelp(); })} />}
   </div>;
 }
 

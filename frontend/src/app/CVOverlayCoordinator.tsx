@@ -221,6 +221,7 @@ export default function CVOverlayCoordinator({
       />
       <div
         hidden={!showControls}
+        data-tour="scan"
         className={`absolute bottom-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 text-xs ${compact ? "ms-pill py-1 pl-3 pr-1" : "right-3 rounded-lg bg-surface px-3 py-2 text-ink"}`}
         data-vision-state={failed ? "error" : ready ? "ready" : "loading"}
       >
@@ -230,6 +231,7 @@ export default function CVOverlayCoordinator({
             type="button"
             className="ms-key shrink-0"
             disabled={!ready || !cameraReady || failed}
+            data-tour-run
             onClick={() => pipelineRef.current?.setReference()}
           >
             Scan keyboard
@@ -251,6 +253,7 @@ export default function CVOverlayCoordinator({
             <button
               type="button"
               className={`ms-key shrink-0 ${compact ? "ms-key-glass px-2.5 py-1 text-xs" : ""}`}
+              data-tour-run
               onClick={() => pipelineRef.current?.setReference()}
             >
               Scan keyboard

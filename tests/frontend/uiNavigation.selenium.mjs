@@ -217,7 +217,7 @@ async function checkCalibrationNav(viewport) {
 
 const TOUR_DIALOG = '[role="dialog"][aria-label="Tutorial"]';
 const TOUR = [
-  ["setup", ["print", "camera", "calibration", "sound"]],
+  ["setup", ["print", "camera", "calibration", "scan", "sound"]],
   ["record", ["record", "stop", "recordings"]],
   ["pedals", ["pedals", "pedal-keys", "camera"]],
 ];
@@ -467,11 +467,17 @@ async function checkDocumentationContent(viewport) {
     assert(page.images > 0, "the print step shows no sheet picture");
     assert.deepEqual(page.brokenImages, [], "broken images");
     assert(page.scrollWidth <= page.viewport + 1, `scrolls sideways: ${page.scrollWidth} > ${page.viewport}`);
-    // The Pedal keys help link opens the pedal flow.
-    await driver.get(base + "/?tutorial=pedals");
+    // Pedal help in the Pedal keys dialog opens the pedal flow.
+    await open(driver, "/?dev=1");
+    await driver.findElement(By.css('[role="group"][aria-label="Piano pedals"] button[aria-label="Pedal keys"]')).click();
+    const pedalKeys = await driver.wait(
+      until.elementLocated(By.css('[role="dialog"][aria-labelledby="pedal-settings-title"]')),
+      TIMEOUT,
+    );
+    await pedalKeys.findElement(By.xpath('.//button[normalize-space(.)="Pedal help"]')).click();
     tour = await driver.wait(until.elementLocated(By.css(TOUR_DIALOG)), TIMEOUT);
     await driver.wait(async () => (await tour.findElement(By.css("h2")).getText()) === "Use the pedals", TIMEOUT,
-      "/?tutorial=pedals did not open the pedal flow");
+      "Pedal help did not open the pedal flow");
     return page;
   } finally {
     await driver.quit();
@@ -518,7 +524,7 @@ for (const viewport of LAYOUT_VIEWPORTS) {
 await record("6.1.1", viewportName(VIEWPORTS[1]), () => checkDocumentationNav(VIEWPORTS[1]), () =>
   "Tutorial tab on Home and About opens the tutorial over Home");
 await record("6.1.2", viewportName(VIEWPORTS[1]), () => checkDocumentationContent(VIEWPORTS[1]), (page) =>
-  `${page.flows} flows, ${page.steps} steps, sheet picture loads, /documentation and /?tutorial=pedals open the tutorial, no starter content, no sideways scroll`);
+  `${page.flows} flows, ${page.steps} steps, sheet picture loads, /documentation opens the tutorial, Pedal help opens the pedal flow, no starter content, no sideways scroll`);
 await record("6.2.1", viewportName(VIEWPORTS[1]), () => checkCalibrationNav(VIEWPORTS[1]), () =>
   "home tab → intro → Begin calibration and About tab both reach /calibration");
 

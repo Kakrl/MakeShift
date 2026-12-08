@@ -50,7 +50,7 @@ addresses are not run by the MakeShift team.
    The first tour starts with **Set up**. Later, choose **Set up**, **Record** or
    **Use pedals**, or press **1**, **2** or **3**.
    Open the tour again at any time with the **Tutorial** tab. Set up waits at
-   **Calibrate** until you have calibrated. Steps where you look down at the paper
+   **Calibrate**, **Scan the keyboard** and **Turn on sound** until each is done. Steps where you look down at the paper
    are read aloud; press **T** there to turn the voice off or on. On a touch
    screen, tap **Next** instead of pressing keys. Press **Enter** or the right arrow for the next step, the left
    arrow to go back, **D** to download the piano sheet, and **Escape** to close.
@@ -127,7 +127,8 @@ While sound is on, select **Sustain**, **Sostenuto** or **Soft** under the
 camera, or press its key. The up-arrow button releases every pedal.
 Sostenuto holds only notes that are already pressed. Soft affects new notes.
 
-Select the gear to change pedal keys and choose **Hold** or **Toggle**.
+Select the gear to change pedal keys and choose **Hold** or **Toggle**. Select
+**Pedal help** there to open the pedal tutorial.
 Foot pedals that type a key work too. New recordings and MIDI downloads
 include pedal changes.
 

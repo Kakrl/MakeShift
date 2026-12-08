@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "r
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useDialogFocus } from "../useDialogFocus";
-import { FLOWS, type FlowId, type TourStart } from "./flows";
+import { FLOWS, type FlowId, type TourStart, type TourWait } from "./flows";
 import TiltVisual from "./TiltVisual";
 import { readStored, writeStored } from "../../lib/storage";
 import { canSpeak, speak } from "./speech";
@@ -15,6 +15,12 @@ const MENU_TITLE = "Learn how to";
 
 const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
+const LOCKED_HINT: Record<TourWait, string> = {
+  calibration: "to calibrate",
+  scan: "to scan",
+  sound: "to turn on sound",
+};
+
 // Clicks must not steal Enter from Next.
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
@@ -23,7 +29,8 @@ const isTouch = () => window.matchMedia?.("(hover: none) and (pointer: coarse)")
 type Props = {
   onClose: () => void;
   firstVisit?: boolean;
-  calibrated: boolean;
+  /** What each waiting step waits for is done. */
+  ready: Record<TourWait, boolean>;
   /** Leaves for calibration; missing in dev mode. */
   onCalibrate?: (at: TourStart) => void;
   /** Turns on piano sound if it is ready. */
@@ -32,7 +39,7 @@ type Props = {
 };
 
 // Previews controls; only steps with an `action` run one.
-export default function Walkthrough({ onClose, firstVisit = false, calibrated, onCalibrate, onTurnOnSound, start = null }: Props) {
+export default function Walkthrough({ onClose, firstVisit = false, ready, onCalibrate, onTurnOnSound, start = null }: Props) {
   // null shows the menu.
   const [flowId, setFlowId] = useState<FlowId | null>(start?.flowId ?? null);
   const [index, setIndex] = useState(start?.index ?? 0);
@@ -47,12 +54,13 @@ export default function Walkthrough({ onClose, firstVisit = false, calibrated, o
   const steps = FLOWS.find((flow) => flow.id === flowId)?.steps ?? [];
   const step = steps.at(index) ?? null;
   const last = index === steps.length - 1;
-  const locked = !!step?.needsCalibration && !calibrated;
-  const action = step?.needsCalibration && !onCalibrate ? undefined : step?.action;
-  const enterHint = locked ? "to calibrate" : last ? "to finish" : "to go to the next step";
-  const prompt = !touch ? `Press Enter ${enterHint}` : locked ? "Tap the highlight to calibrate" : `Tap ${last ? "Done" : "Next"} ${enterHint}`;
+  const locked = !!step?.waitsFor && !ready[step.waitsFor];
+  const action = step?.waitsFor === "calibration" && !onCalibrate ? undefined : step?.action;
+  const enterHint = locked ? LOCKED_HINT[step!.waitsFor!] : last ? "to finish" : "to go to the next step";
+  const prompt = !touch ? `Press Enter ${enterHint}` : locked ? `Tap the highlight ${enterHint}` : `Tap ${last ? "Done" : "Next"} ${enterHint}`;
   const narration = step?.lookDown ? `${step.title}. ${step.body} ${prompt}.` : null;
 
+  const waiting = useRef<string | null>(null);
   const focusedStep = useRef(`${flowId}-${index}`);
   useEffect(() => {
     const here = `${flowId}-${index}`;
@@ -148,6 +156,7 @@ export default function Walkthrough({ onClose, firstVisit = false, calibrated, o
   }, [step]);
 
   function go(to: number) {
+    waiting.current = null;
     if (to > index && locked) return;
     if (to >= steps.length) return onClose();
     if (to < 0) return pickFlow(null);
@@ -159,11 +168,22 @@ export default function Walkthrough({ onClose, firstVisit = false, calibrated, o
     setIndex(0);
   }
 
-  function runTarget() {
-    if (step?.needsCalibration && flowId) return onCalibrate?.({ flowId, index });
-    if (step?.target === "sound") onTurnOnSound?.();
-    else document.querySelector<HTMLElement>(`[data-tour="${step?.target}"]`)?.click();
+  // A step whose action is still running moves on once it is done.
+  useEffect(() => {
+    if (locked || waiting.current !== `${flowId}-${index}`) return;
+    waiting.current = null;
     go(index + 1);
+  });
+
+  function runTarget() {
+    if (step?.waitsFor === "calibration" && flowId) return onCalibrate?.({ flowId, index });
+    if (step?.target === "sound") onTurnOnSound?.();
+    else {
+      const target = document.querySelector<HTMLElement>(`[data-tour="${step?.target}"]`);
+      (target?.querySelector<HTMLElement>("[data-tour-run]") ?? target)?.click();
+    }
+    if (locked) waiting.current = `${flowId}-${index}`;
+    else go(index + 1);
   }
 
   function toggleVoice() {

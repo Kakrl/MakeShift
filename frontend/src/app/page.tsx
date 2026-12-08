@@ -12,7 +12,7 @@ import PlayAlongBar from "./midi/PlayAlongBar";
 import { scorePlayAlongPress, startPlayAlong, stopPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
 import Walkthrough from "./tutorial/Walkthrough";
-import { FLOWS, isTourStart, resumeAt, type TourStart } from "./tutorial/flows";
+import { isTourStart, resumeAt, type TourStart } from "./tutorial/flows";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
 import Popover from "./Popover";
@@ -359,15 +359,13 @@ export default function Home() {
       // welcome waits for the next visit rather than stacking under it.
       const url = new URL(window.location.href);
       if (url.searchParams.has("tutorial")) {
-        const flow = FLOWS.find(({ id }) => id === url.searchParams.get("tutorial"));
         setShowTutorial(true);
-        if (flow) setTutorialStart({ flowId: flow.id, index: 0 });
         url.searchParams.delete("tutorial");
         window.history.replaceState(window.history.state, "", url);
         try {
           const first = !localStorage.getItem("hasVisited");
           setFirstVisit(first);
-          if (first && !flow) setTutorialStart(SETUP_START);
+          if (first) setTutorialStart(SETUP_START);
           localStorage.setItem("hasVisited", "true");
         } catch { /* Storage blocked. */ }
       }
@@ -730,7 +728,11 @@ export default function Home() {
       {showTutorial && (
         <Walkthrough
           firstVisit={firstVisit}
-          calibrated={hasCalibration === true}
+          ready={{
+            calibration: hasCalibration === true,
+            scan: devMode || liveStatus.canStart,
+            sound: devMode || liveStatus.state === "playing",
+          }}
           start={tutorialStart}
           onCalibrate={devMode ? undefined : (at) => {
             writeStored("tutorial-resume", 1, at, tutorialStorage);
@@ -1030,7 +1032,7 @@ export default function Home() {
                 </div>
               </Popover>
             </div>
-            <PedalControls locked={needsCalibration} active={liveStatus.state === "playing" && countInBeat === null && !audioPreparing} clearRef={pedalClearRef} onTransition={state => { session.flushNotes(); recorder.pedals(state); }} />
+            <PedalControls locked={needsCalibration} active={liveStatus.state === "playing" && countInBeat === null && !audioPreparing} clearRef={pedalClearRef} onTransition={state => { session.flushNotes(); recorder.pedals(state); }} onHelp={() => { setTutorialStart({ flowId: "pedals", index: 0 }); setShowTutorial(true); }} />
             {pitchError && <p role="alert" className="w-full text-[14px] text-danger">Could not save the starting note. Enable browser storage and retry.</p>}
             {metronomeError && <p role="alert" className="w-full text-center text-[14px] text-danger lg:text-left">{metronomeError}</p>}
           </div>

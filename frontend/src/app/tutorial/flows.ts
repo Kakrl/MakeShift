@@ -1,5 +1,5 @@
 export type TourTarget =
-  | "print" | "calibration" | "sound" | "camera"
+  | "print" | "calibration" | "scan" | "sound" | "camera"
   | "record" | "stop" | "recordings"
   | "pedals" | "pedal-keys";
 
@@ -9,12 +9,14 @@ export type TourStep = {
   body: string;
   /** Names the highlight when it runs the real control. */
   action?: string;
-  /** Next stays off until calibration is saved. */
-  needsCalibration?: boolean;
+  /** Next stays off until this is done. */
+  waitsFor?: TourWait;
   /** Read aloud and drawn, since the screen faces down. */
   lookDown?: boolean;
   image?: { src: string; alt: string; width: number; height: number };
 };
+
+export type TourWait = "calibration" | "scan" | "sound";
 
 export type FlowId = "setup" | "record" | "pedals";
 
@@ -46,13 +48,21 @@ export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
         title: "Calibrate",
         body: "Click here to calibrate.",
         action: "Start calibration",
-        needsCalibration: true,
+        waitsFor: "calibration",
+      },
+      {
+        target: "scan",
+        title: "Scan the keyboard",
+        body: "Move your hands off the paper, then click here to scan.",
+        action: "Scan keyboard",
+        waitsFor: "scan",
       },
       {
         target: "sound",
         title: "Turn on sound",
-        body: "After you scan the keyboard, click here or press A to turn on audio. Tap the striped rectangles to play.",
+        body: "Click here or press A to turn on audio. Tap the striped rectangles to play.",
         action: "Turn on sound",
+        waitsFor: "sound",
       },
     ],
   },

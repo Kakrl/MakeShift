@@ -55,7 +55,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, back: vi.fn() }) }
 const calibration = vi.hoisted(() => ({ valid: false }));
 vi.mock("next/dynamic", async () => {
   const { default: LibraryPanel } = await import("../../frontend/src/app/midi/RecordingsLibraryPanel");
-  const { useEffect } = await import("react");
+  const { createElement: h, useEffect } = await import("react");
   return {
     default: (loader: () => unknown) =>
       loader.toString().includes("RecordingsLibraryPanel") ? LibraryPanel :
@@ -75,7 +75,7 @@ vi.mock("next/dynamic", async () => {
             clearInterval(timer);
           };
         }, [session]);
-        return null;
+        return h("div", { "data-tour": "scan" });
       },
   };
 });
@@ -376,7 +376,7 @@ describe("home page", () => {
     fireEvent.click(screen.getByText("Go to Tutorial"));
     expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
     const tour = screen.getByRole("dialog", { name: "Tutorial" });
-    expect(within(tour).getByText("Step 1 of 4")).toBeTruthy();
+    expect(within(tour).getByText("Step 1 of 5")).toBeTruthy();
     fireEvent.click(within(tour).getByText("Back"));
     expect(within(tour).getByRole("button", { name: "Set up" }).classList.contains("ms-key-primary")).toBe(true);
     expect(push).not.toHaveBeenCalled();
@@ -398,7 +398,7 @@ describe("home page", () => {
   it("opens the tutorial instead of the welcome screen for ?tutorial=1", () => {
     window.history.replaceState(null, "", "/?tutorial=1");
     renderHome();
-    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
     expect(window.location.search).toBe("");
     expect(localStorage.getItem("hasVisited")).toBe("true");
@@ -410,21 +410,32 @@ describe("home page", () => {
   });
 
   it.each([
-    ["Set up", ["print", "camera", "calibration", "sound"]],
+    ["Set up", ["print", "camera", "calibration", "scan", "sound"]],
     ["Record", ["record", "stop", "recordings"]],
     ["Use pedals", ["pedals", "pedal-keys", "camera"]],
-  ])("highlights every %s tutorial target on Home, then closes", (flow, targets) => {
+  ])("highlights every %s tutorial target on Home, then closes", async (flow, targets) => {
     localStorage.setItem("hasVisited", "true");
+    calibration.valid = true;
     saveCalibration();
     renderHome();
+    act(() => vi.advanceTimersByTime(0));
     fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
     const tour = screen.getByRole("dialog", { name: "Tutorial" });
     fireEvent.click(within(tour).getByRole("button", { name: flow }));
     targets.forEach((target, i) => {
       const lit = [...document.querySelectorAll("[data-tour-active]")];
       expect(lit.map((el) => el.getAttribute("data-tour"))).toEqual([target]);
-      fireEvent.click(within(tour).getByText(i === targets.length - 1 ? "Done" : "Next"));
+      if (i < targets.length - 1) fireEvent.click(within(tour).getByText("Next"));
     });
+    // Set up finishes only once sound is on (#325 review).
+    if (flow === "Set up") {
+      expect(within(tour).getByText("Done")).toHaveProperty("disabled", true);
+      await act(async () => {
+        fireEvent.click(within(tour).getByRole("button", { name: "Turn on sound" }));
+      });
+    } else {
+      fireEvent.click(within(tour).getByText("Done"));
+    }
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.querySelector("[data-tour-active]")).toBeNull();
   });
@@ -449,7 +460,7 @@ describe("home page", () => {
     cleanup();
     saveCalibration();
     renderHome();
-    expect(screen.getByText("Step 4 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 4 of 5")).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
 
     // Resumes once only.
