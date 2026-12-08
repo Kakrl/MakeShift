@@ -90,6 +90,56 @@ it("exports zero gated onsets and excludes start/resume count-in time", () => {
   expect(readMidi(link.href).notes.map(n => [n.tick, n.on])).toEqual([[0, true], [128, false], [128, true], [192, false]]);
 });
 
+it("exports seeded random notes across pause and resume", () => {
+  let seed = 42;
+  const random = (limit: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed % limit;
+  };
+
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  const link = { href: "", download: "", click: vi.fn() };
+  vi.stubGlobal("document", { createElement: () => link });
+
+  const recorder = createRecorder();
+  const pitches = [["C4", 60], ["D4", 62], ["E4", 64], ["G4", 67]] as const;
+  const expected: ReturnType<typeof readMidi>["notes"] = [];
+  const tick = (ms: number) => Math.round(ms * 128 / 500);
+  let recordedMs = 0;
+
+  recorder.startRecording(120);
+  for (let group = 0; group < 2; group++) {
+    for (let index = 0; index < 4; index++) {
+      const [name, pitch] = pitches[random(pitches.length)];
+      const velocity = 1 + random(100);
+      const duration = 100 + random(900);
+      const midiVelocity = Math.round(velocity * 127 / 100);
+      recorder.noteOn(name, velocity);
+      expected.push({ tick: tick(recordedMs), on: true, pitch, velocity: midiVelocity });
+      now += duration;
+      recordedMs += duration;
+      recorder.noteOff(name);
+      expected.push({ tick: tick(recordedMs), on: false, pitch, velocity: midiVelocity });
+    }
+    if (group === 0) {
+      recorder.pauseRecording();
+      recorder.noteOn("C5", 100);
+      now += 5000;
+      recorder.noteOff("C5");
+      recorder.resumeRecording();
+    }
+  }
+
+  const take = recorder.stopRecording()!;
+  recorder.noteOn("C5", 100);
+  now += 250;
+  recorder.noteOff("C5");
+  downloadMidi(recorder.stopRecording()!);
+  expect(recorder.stopRecording()).toEqual(take);
+  expect(readMidi(link.href).notes).toEqual(expected);
+});
+
 it("exports chords, split held notes and stop boundaries with the real writer", () => {
   let now = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => now);

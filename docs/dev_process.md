@@ -315,9 +315,14 @@ owner. These alerts do not guarantee detection of unknown malicious releases.
 On 2026-11-07, PR #269's clean comparison passed at revision
 `b103a9f2329e43292631597e711a21778a7746f3`
 ([job log](https://github.com/Kakrl/MakeShift/actions/runs/42398149038/job/128479890167)).
-Harry elected to skip the controlled known-vulnerable update test. Rejection
-behavior remains unverified and that acceptance criterion of #197 remains
-unmet. The procedure below is retained for future verification.
+The initially skipped rejection test was completed on 2026-12-05. Disposable
+[PR #332](https://github.com/Kakrl/MakeShift/pull/332) added development dependency
+lodash@4.17.20; the [Dependency Review job](https://github.com/Kakrl/MakeShift/actions/runs/47610279112/job/145958129882)
+failed specifically on its High-severity advisories. The draft was closed
+without merging and its remote fixture branch deleted. See the
+[DEP-01 execution report](../tests/manual/2026-12-05_DEP-01.md) for revisions,
+advisories, the clean comparison and limits. The procedure below is retained
+for future reruns.
 
 Verification before claiming the gate works:
 

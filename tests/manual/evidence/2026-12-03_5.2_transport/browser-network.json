@@ -1,0 +1,534 @@
+{
+  "observedAt": "2026-12-03T05:09:24.501Z",
+  "browser": "151.0.7922.34",
+  "hosts": [
+    {
+      "host": "make-shift-chi.vercel.app",
+      "requests": [
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-chi.vercel.app/"
+        },
+        {
+          "method": "GET",
+          "type": "font",
+          "url": "https://make-shift-chi.vercel.app/_next/static/media/5d52bd6c4cb3f315-s.p.04niyqph9_pxk.woff2"
+        },
+        {
+          "method": "GET",
+          "type": "font",
+          "url": "https://make-shift-chi.vercel.app/_next/static/media/797e433ab948586e-s.p.08e28id.o-okb.woff2"
+        },
+        {
+          "method": "GET",
+          "type": "image",
+          "url": "https://make-shift-chi.vercel.app/makeshift-logo.svg"
+        },
+        {
+          "method": "GET",
+          "type": "stylesheet",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0c6-wen0i5ifm.css"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0sur~ccmg786l.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0juz81yhqc95w.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0c5zbmuqni2uc.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0dc6jegzlm78n.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0oec_e9red.k1.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/turbopack-0q8go88p3t4lt.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0xk9hlh.7sfoo.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0nz2qlxv3r.27.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/14shxg22czn8q.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/09muhvdz3t1sr.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/067.fh~mvz2s_.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/1341-64j2lm65.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0i~44ep4c4jpe.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/17a-dque1fo4i.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0qkv29tx74qnz.js"
+        },
+        {
+          "method": "GET",
+          "type": "other",
+          "url": "https://make-shift-chi.vercel.app/icon.svg"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/vision/vision.worker.mjs"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/about"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/tutorial"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/vision/makeshift-vision.mjs"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/vision/makeshift-vision-core.mjs"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/vision/makeshift-vision-core.wasm"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0pc0hkl9ywak..js"
+        },
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-chi.vercel.app/tutorial"
+        },
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-chi.vercel.app/calibration"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0qprl2nmpn3-g.js"
+        },
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-chi.vercel.app/about"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/calibration"
+        },
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-chi.vercel.app/audio"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-chi.vercel.app/_next/static/chunks/0vv98t5a_74g..js"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/audio/piano-samples/C1.mp3"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/audio/piano-samples/C2.mp3"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/audio/piano-samples/Ds2.mp3"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/audio/piano-samples/Fs2.mp3"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-chi.vercel.app/api/recordings"
+        }
+      ],
+      "webSockets": [],
+      "responses": [
+        {
+          "url": "https://make-shift-chi.vercel.app/api/recordings",
+          "status": 502
+        }
+      ],
+      "pageErrors": [],
+      "flows": [
+        {
+          "route": "/",
+          "status": 200
+        },
+        {
+          "route": "/tutorial",
+          "status": 200
+        },
+        {
+          "route": "/calibration",
+          "status": 200
+        },
+        {
+          "route": "/about",
+          "status": 200
+        },
+        {
+          "route": "/audio",
+          "status": 200
+        },
+        {
+          "action": "audio initialization clicked; no physical listening measured"
+        },
+        {
+          "action": "open Shared songs",
+          "status": 502
+        }
+      ],
+      "insecureRequests": [],
+      "insecureSockets": []
+    },
+    {
+      "host": "make-shift-seven.vercel.app",
+      "requests": [
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-seven.vercel.app/"
+        },
+        {
+          "method": "GET",
+          "type": "font",
+          "url": "https://make-shift-seven.vercel.app/_next/static/media/5d52bd6c4cb3f315-s.p.04niyqph9_pxk.woff2"
+        },
+        {
+          "method": "GET",
+          "type": "font",
+          "url": "https://make-shift-seven.vercel.app/_next/static/media/797e433ab948586e-s.p.08e28id.o-okb.woff2"
+        },
+        {
+          "method": "GET",
+          "type": "image",
+          "url": "https://make-shift-seven.vercel.app/makeshift-logo.svg"
+        },
+        {
+          "method": "GET",
+          "type": "stylesheet",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0-apn4uiy8dz0.css"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0sur~ccmg786l.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0qp8j-xu8z.8b.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0dc6jegzlm78n.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0c5zbmuqni2uc.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0_vqp6kiqy51c.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/turbopack-0_ntkf9qqx5~0.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/06u4gfxc-cv37.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0nz2qlxv3r.27.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0b4n-zng0osdp.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/10dcp8xusku35.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/11y2~o~i-r.75.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/17b0tb442pq.l.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/13._q-ek15y0o.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0h~i9rzb4l692.js"
+        },
+        {
+          "method": "GET",
+          "type": "other",
+          "url": "https://make-shift-seven.vercel.app/icon.svg"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/about"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/tutorial"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/audio"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0fl8s-h_.0~ll.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0zg.2qqyr9k-4.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/09t7ar1.it0dc.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0cle~-fc9fa.8.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0b7-2.bmi-0fs.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34/wasm/vision_wasm_internal.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/02paclh9f29p7.js"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34/wasm/vision_wasm_internal.wasm"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/models/hand_landmarker.task"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/13yvy7r4sfmpd.js"
+        },
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-seven.vercel.app/tutorial"
+        },
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-seven.vercel.app/calibration"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/16jq.ccvw2plv.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0laa5.8el7axl.js"
+        },
+        {
+          "method": "GET",
+          "type": "script",
+          "url": "https://make-shift-seven.vercel.app/_next/static/chunks/0cn~3oy6nhe4a.js"
+        },
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-seven.vercel.app/about"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/calibration"
+        },
+        {
+          "method": "GET",
+          "type": "document",
+          "url": "https://make-shift-seven.vercel.app/audio"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/audio/piano-samples/C1.mp3"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/audio/piano-samples/C2.mp3"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/audio/piano-samples/Ds2.mp3"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/audio/piano-samples/Fs2.mp3"
+        },
+        {
+          "method": "GET",
+          "type": "fetch",
+          "url": "https://make-shift-seven.vercel.app/api/recordings"
+        }
+      ],
+      "webSockets": [],
+      "responses": [
+        {
+          "url": "https://make-shift-seven.vercel.app/api/recordings",
+          "status": 200
+        }
+      ],
+      "pageErrors": [],
+      "flows": [
+        {
+          "route": "/",
+          "status": 200
+        },
+        {
+          "route": "/tutorial",
+          "status": 200
+        },
+        {
+          "route": "/calibration",
+          "status": 200
+        },
+        {
+          "route": "/about",
+          "status": 200
+        },
+        {
+          "route": "/audio",
+          "status": 200
+        },
+        {
+          "action": "audio initialization clicked; no physical listening measured"
+        },
+        {
+          "action": "open Shared songs",
+          "status": 200
+        }
+      ],
+      "insecureRequests": [],
+      "insecureSockets": []
+    }
+  ]
+}
