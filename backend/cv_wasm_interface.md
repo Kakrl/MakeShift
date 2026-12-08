@@ -127,8 +127,10 @@ Saved setup cannot seed a new Vision instance; Home requires its own empty-piano
 for the last ready detection frame. These use **analysis pixels**, index
 `y*width+x`. Mask/valid are copied `Uint8Array` planes of 0/1; raw/score are copied
 `Float32Array` planes. Raw drop is reference-minus-current encoded luma; effective
-score is luma drop on white and percentage loss inside black regions after the
-existing inset/noise rules. Invalid samples are not clear-paper evidence.
+score is the same absolute luma drop on every key type, with no black-region
+normalization or side inset. Validity requires nonzero alpha in both images and
+reference luma at least 40. Invalid samples, including unavailable dark ink,
+are not clear-paper evidence.
 These large arrays are allocated/copied only when requested, supporting parity
 and an optional future browser shadow-class display.
 

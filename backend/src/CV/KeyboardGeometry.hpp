@@ -17,6 +17,4 @@ struct KeyboardGeometry {
     int keyAt(Point nativePoint) const; // White-strip eligibility only, not MIDI pitch.
     std::vector<std::vector<cv::Point>> polygons(double scaleX, double scaleY) const;
 };
-std::vector<uint8_t> projectBlackKeys(const KeyboardGeometry &geometry, cv::Size nativeSize,
-                                      cv::Size analysisSize);
 } // namespace makeshift::vision

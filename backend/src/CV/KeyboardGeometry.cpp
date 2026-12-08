@@ -86,32 +86,3 @@ std::vector<std::vector<cv::Point>> KeyboardGeometry::polygons(double sx, double
     return keys;
 }
 } // namespace makeshift::vision
-
-namespace makeshift::vision {
-std::vector<uint8_t> projectBlackKeys(const KeyboardGeometry &g, cv::Size native,
-                                      cv::Size analysis) {
-    if (native.width < 1 || native.height < 1 || analysis.width < 1 || analysis.height < 1 ||
-        analysis.width > constants::analysisSide || analysis.height > constants::analysisSide ||
-        g.octaves < constants::minimumOctaves || g.octaves > constants::maximumOctaves ||
-        !invertHomography(g.frameToSheet))
-        throw std::invalid_argument("Invalid keyboard geometry or image size");
-    std::vector<uint8_t> black(analysis.area());
-    const double span = markerSpan(g.octaves);
-    for (int y = 0; y < analysis.height; ++y) {
-        for (int x = 0; x < analysis.width; ++x) {
-            const auto p =
-                projectPoint(g.frameToSheet, {(x + 0.5) * native.width / analysis.width - 0.5,
-                                              (y + 0.5) * native.height / analysis.height - 0.5});
-            if (!p || p->y < constants::keyTop || p->y > constants::blackBottom)
-                continue;
-            const double mm = p->x * span + constants::markerInsetMm;
-            for (int octave = 0; octave < g.octaves; ++octave)
-                for (int boundary : constants::blackBoundaries)
-                    if (std::abs(mm - (constants::whiteKeysPerOctave * octave + boundary) *
-                                          constants::whitePitchMm) <= constants::blackWidthMm / 2)
-                        black[y * analysis.width + x] = 1;
-        }
-    }
-    return black;
-}
-} // namespace makeshift::vision

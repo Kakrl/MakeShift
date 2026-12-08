@@ -31,7 +31,6 @@ class Pipeline {
     cv::Mat reference_;
     cv::Size nativeSize_;
     std::optional<KeyboardGeometry> geometry_;
-    std::vector<uint8_t> blackRegion_;
     uint64_t revision_ = 0;
 };
 } // namespace makeshift::vision

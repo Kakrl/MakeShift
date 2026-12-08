@@ -10,6 +10,5 @@ struct ShadowMeasurements {
     std::vector<uint8_t> valid;
 };
 void validateImages(const cv::Mat &current, const cv::Mat &reference);
-ShadowMeasurements measureShadows(const cv::Mat &current, const cv::Mat &reference,
-                                  const std::vector<uint8_t> &blackRegion);
+ShadowMeasurements measureShadows(const cv::Mat &current, const cv::Mat &reference);
 } // namespace makeshift::vision

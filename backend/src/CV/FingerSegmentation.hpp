@@ -12,8 +12,7 @@ inline bool rgbDropsAreFinger(int r, int g, int b) {
                    int(b < constants::rgbLowChannel) <
                2;
 }
-std::vector<uint8_t> seedFingers(const cv::Mat &current, const cv::Mat &reference,
-                                 const std::vector<uint8_t> &blackRegion);
+std::vector<uint8_t> seedFingers(const cv::Mat &current, const cv::Mat &reference);
 // One frozen exterior ring; does not recursively grow newly added pixels.
 std::vector<uint8_t> refineFingerMask(const cv::Mat &current, const FingertipEstimate &initial);
 std::optional<double> normalizedLinearRgbGap(const cv::Vec4b &pixel);

@@ -102,11 +102,8 @@ std::vector<uint8_t> refineFingerMask(const cv::Mat &current, const FingertipEst
 } // namespace makeshift::vision
 
 namespace makeshift::vision {
-std::vector<uint8_t> seedFingers(const cv::Mat &current, const cv::Mat &reference,
-                                 const std::vector<uint8_t> &black) {
+std::vector<uint8_t> seedFingers(const cv::Mat &current, const cv::Mat &reference) {
     validateImages(current, reference);
-    if (black.size() != current.total())
-        throw std::invalid_argument("Black-key mask size mismatch");
     std::vector<uint8_t> mask(current.total());
     for (int y = 0; y < current.rows; ++y) {
         for (int x = 0; x < current.cols; ++x) {
@@ -115,10 +112,6 @@ std::vector<uint8_t> seedFingers(const cv::Mat &current, const cv::Mat &referenc
             mask[i] =
                 rgbDropsAreFinger(std::max(int(r[0]) - c[0], 0), std::max(int(r[1]) - c[1], 0),
                                   std::max(int(r[2]) - c[2], 0));
-            if (black[i])
-                mask[i] |=
-                    rgbDropsAreFinger(std::max(int(c[0]) - r[0], 0), std::max(int(c[1]) - r[1], 0),
-                                      std::max(int(c[2]) - r[2], 0));
         }
     }
     return mask;

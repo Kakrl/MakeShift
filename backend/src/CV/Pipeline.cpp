@@ -10,13 +10,14 @@ void Pipeline::setReference(const cv::Mat &image, cv::Size native,
     validateImages(image, image);
     if (native.width < image.cols || native.height < image.rows)
         throw std::invalid_argument("Native frame cannot be smaller than analysis frame");
-    auto black = geometry ? projectBlackKeys(*geometry, native, image.size())
-                          : std::vector<uint8_t>(image.total());
+    if (geometry && (geometry->octaves < constants::minimumOctaves ||
+                     geometry->octaves > constants::maximumOctaves ||
+                     !invertHomography(geometry->frameToSheet)))
+        throw std::invalid_argument("Invalid keyboard geometry");
     auto reference = image.clone();
     reference_ = std::move(reference);
     nativeSize_ = native;
     geometry_ = std::move(geometry);
-    blackRegion_ = std::move(black);
     prevPressed_.clear();
     nextPressed_.clear();
     ++revision_;
@@ -24,7 +25,6 @@ void Pipeline::setReference(const cv::Mat &image, cv::Size native,
 void Pipeline::reset() {
     reference_.release();
     geometry_.reset();
-    blackRegion_.clear();
     nativeSize_ = {};
     prevPressed_.clear();
     nextPressed_.clear();
@@ -50,8 +50,8 @@ FrameResult Pipeline::processFrame(const cv::Mat &current, cv::Size native) {
         return result;
     validateImages(current, reference_);
 
-    // 1. RGB seeds, including localized brightening recovery over black ink.
-    auto seeds = seedFingers(current, reference_, blackRegion_);
+    // 1. Uniform reference-minus-current RGB seeds on every key.
+    auto seeds = seedFingers(current, reference_);
     auto initial = identifyFingertipsFromMask(current.cols, current.rows, std::move(seeds));
 
     // 2. Refine only tips inside the calibrated keyboard. Keep the full seed mask
@@ -68,8 +68,8 @@ FrameResult Pipeline::processFrame(const cv::Mat &current, cv::Size native) {
         initial.candidates.empty() ? std::move(initial.mask) : refineFingerMask(current, initial);
     auto fingers = identifyFingertipsFromMask(current.cols, current.rows, std::move(grown));
 
-    // 3. Measure raw drops and effective white/black shadow scores.
-    result.shadows = measureShadows(current, reference_, blackRegion_);
+    // 3. Measure absolute luma drops uniformly on every key.
+    result.shadows = measureShadows(current, reference_);
 
     // 4. Keep matched press anchors; only unmatched eligible tips need shadow checks.
     nextPressed_.clear();
