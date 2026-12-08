@@ -217,7 +217,7 @@ async function checkCalibrationNav(viewport) {
 
 const TOUR_DIALOG = '[role="dialog"][aria-label="Tutorial"]';
 const TOUR = [
-  ["setup", ["print", "camera", "calibration", "scan", "sound"]],
+  ["setup", ["print", "camera", "scan", "sound"]],
   ["record", ["record", "stop", "recordings"]],
   ["pedals", ["pedals", "pedal-keys", "camera"]],
 ];
@@ -253,7 +253,7 @@ async function checkTutorial(viewport) {
     await press("Next");
     await cardStill();
     const next = tour.findElement(By.xpath('.//button[normalize-space(.)="Next"]'));
-    assert.equal(await next.isEnabled(), false, "Next must wait for calibration");
+    assert.equal(await next.isEnabled(), false, "Next must wait for the scan");
 
     // Dev mode counts as calibrated, so every step is reachable.
     await openTour("/?dev=1&tutorial=1");

@@ -3,9 +3,11 @@
 ## Tutorial walkthrough and welcome screen (issues #310 and #311)
 
 The tutorial page is now a walkthrough over Home (TOUR-01 to TOUR-03). Only the
-print and calibrate steps run their control; other steps preview theirs. Set up
-waits at Calibrate until calibration is saved, then resumes after the trip to
-the calibration page. Dev mode (`?dev=1`) skips the wait. The full-page welcome screen has a
+print, scan and sound steps run their control; other steps preview theirs. Set up
+waits at Scan the keyboard and Turn on sound until each is done. The #325 review
+removed the separate Calibrate step: without a saved calibration, the scan step
+opens the calibration page and resumes at the scan step after the trip. Dev mode
+(`?dev=1`) counts as calibrated. The full-page welcome screen has a
 greeting, subhead, camera access note and two buttons (3.1.3). `/tutorial` redirects to `/?tutorial=1`.
 A first visit starts in Set up; Back reaches the menu. Touch screens are told to
 tap Next instead of pressing Enter. The highlight now moves on layout, resize and

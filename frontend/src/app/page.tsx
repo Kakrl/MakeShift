@@ -12,7 +12,7 @@ import PlayAlongBar from "./midi/PlayAlongBar";
 import { scorePlayAlongPress, startPlayAlong, stopPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
 import Walkthrough from "./tutorial/Walkthrough";
-import { isTourStart, resumeAt, type TourStart } from "./tutorial/flows";
+import { isTourStart, type TourStart } from "./tutorial/flows";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
 import Popover from "./Popover";
@@ -372,7 +372,7 @@ export default function Home() {
       const resume = readStored("tutorial-resume", 1, null, isTourStartOrNull, tutorialStorage);
       removeStored("tutorial-resume", 1, tutorialStorage);
       if (resume) {
-        setTutorialStart(resumeAt(resume, calibrated));
+        setTutorialStart(resume);
         setShowTutorial(true);
       }
       const openingSharedSongs = new URLSearchParams(window.location.search).get("song") !== null;
@@ -729,12 +729,11 @@ export default function Home() {
         <Walkthrough
           firstVisit={firstVisit}
           ready={{
-            calibration: hasCalibration === true,
             scan: devMode || liveStatus.canStart,
             sound: devMode || liveStatus.state === "playing",
           }}
           start={tutorialStart}
-          onCalibrate={devMode ? undefined : (at) => {
+          onCalibrate={hasCalibration !== false ? undefined : (at) => {
             writeStored("tutorial-resume", 1, at, tutorialStorage);
             goToCalibration();
           }}

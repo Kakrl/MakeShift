@@ -50,7 +50,8 @@ addresses are not run by the MakeShift team.
    The first tour starts with **Set up**. Later, choose **Set up**, **Record** or
    **Use pedals**, or press **1**, **2** or **3**.
    Open the tour again at any time with the **Tutorial** tab. Set up waits at
-   **Calibrate**, **Scan the keyboard** and **Turn on sound** until each is done. Steps where you look down at the paper
+   **Scan the keyboard** and **Turn on sound** until each is done. Without a saved
+   calibration, **Scan the keyboard** opens calibration first and returns to the scan. Steps where you look down at the paper
    are read aloud; press **T** there to turn the voice off or on. On a touch
    screen, tap **Next** instead of pressing keys. Press **Enter** or the right arrow for the next step, the left
    arrow to go back, **D** to download the piano sheet, and **Escape** to close.

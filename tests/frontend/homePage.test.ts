@@ -376,7 +376,7 @@ describe("home page", () => {
     fireEvent.click(screen.getByText("Go to Tutorial"));
     expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
     const tour = screen.getByRole("dialog", { name: "Tutorial" });
-    expect(within(tour).getByText("Step 1 of 5")).toBeTruthy();
+    expect(within(tour).getByText("Step 1 of 4")).toBeTruthy();
     fireEvent.click(within(tour).getByText("Back"));
     expect(within(tour).getByRole("button", { name: "Set up" }).classList.contains("ms-key-primary")).toBe(true);
     expect(push).not.toHaveBeenCalled();
@@ -398,7 +398,7 @@ describe("home page", () => {
   it("opens the tutorial instead of the welcome screen for ?tutorial=1", () => {
     window.history.replaceState(null, "", "/?tutorial=1");
     renderHome();
-    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
     expect(window.location.search).toBe("");
     expect(localStorage.getItem("hasVisited")).toBe("true");
@@ -410,7 +410,7 @@ describe("home page", () => {
   });
 
   it.each([
-    ["Set up", ["print", "camera", "calibration", "scan", "sound"]],
+    ["Set up", ["print", "camera", "scan", "sound"]],
     ["Record", ["record", "stop", "recordings"]],
     ["Use pedals", ["pedals", "pedal-keys", "camera"]],
   ])("highlights every %s tutorial target on Home, then closes", async (flow, targets) => {
@@ -440,27 +440,28 @@ describe("home page", () => {
     expect(document.querySelector("[data-tour-active]")).toBeNull();
   });
 
-  it("leaves the tutorial to calibrate and resumes after the trip", () => {
+  it("leaves the scan step to calibrate and resumes there after the trip", () => {
     localStorage.setItem("hasVisited", "true");
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
     fireEvent.click(screen.getByRole("button", { name: "Set up" }));
     for (let i = 0; i < 2; i++) fireEvent.click(screen.getByText("Next"));
     expect(screen.getByText("Next")).toHaveProperty("disabled", true);
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Start calibration" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Scan keyboard" }));
     expect(push).toHaveBeenCalledWith("/calibration");
 
     // Back without calibrating: same step, still locked.
     cleanup();
     renderHome();
-    expect(screen.getByRole("heading", { name: "Calibrate" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Scan the keyboard" })).toBeTruthy();
     expect(screen.getByText("Next")).toHaveProperty("disabled", true);
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Start calibration" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Scan keyboard" }));
 
     cleanup();
     saveCalibration();
     renderHome();
-    expect(screen.getByText("Step 4 of 5")).toBeTruthy();
+    expect(screen.getByText("Step 3 of 4")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Scan the keyboard" })).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
 
     // Resumes once only.

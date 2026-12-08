@@ -1,5 +1,5 @@
 export type TourTarget =
-  | "print" | "calibration" | "scan" | "sound" | "camera"
+  | "print" | "scan" | "sound" | "camera"
   | "record" | "stop" | "recordings"
   | "pedals" | "pedal-keys";
 
@@ -16,7 +16,7 @@ export type TourStep = {
   image?: { src: string; alt: string; width: number; height: number };
 };
 
-export type TourWait = "calibration" | "scan" | "sound";
+export type TourWait = "scan" | "sound";
 
 export type FlowId = "setup" | "record" | "pedals";
 
@@ -42,13 +42,6 @@ export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
         title: "Position the paper in camera view",
         body: "Tilt your screen down until all four markers show.",
         lookDown: true,
-      },
-      {
-        target: "calibration",
-        title: "Calibrate",
-        body: "Click here to calibrate.",
-        action: "Start calibration",
-        waitsFor: "calibration",
       },
       {
         target: "scan",
@@ -118,11 +111,4 @@ export function isTourStart(value: unknown): value is TourStart {
   const { flowId, index } = value as Record<string, unknown>;
   const flow = FLOWS.find(({ id }) => id === flowId);
   return !!flow && Number.isInteger(index) && flow.steps[index as number] !== undefined;
-}
-
-/** Where to pick up after the calibration page; a last step stays put. */
-export function resumeAt(left: TourStart, calibrated: boolean): TourStart {
-  if (!calibrated) return left;
-  const count = FLOWS.find(({ id }) => id === left.flowId)?.steps.length ?? 1;
-  return { ...left, index: Math.min(left.index + 1, count - 1) };
 }

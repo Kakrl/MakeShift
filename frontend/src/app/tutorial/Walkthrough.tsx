@@ -16,7 +16,6 @@ const MENU_TITLE = "Learn how to";
 const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 const LOCKED_HINT: Record<TourWait, string> = {
-  calibration: "to calibrate",
   scan: "to scan",
   sound: "to turn on sound",
 };
@@ -31,7 +30,7 @@ type Props = {
   firstVisit?: boolean;
   /** What each waiting step waits for is done. */
   ready: Record<TourWait, boolean>;
-  /** Leaves for calibration; missing in dev mode. */
+  /** Set while scanning needs a saved calibration first. */
   onCalibrate?: (at: TourStart) => void;
   /** Turns on piano sound if it is ready. */
   onTurnOnSound?: () => void;
@@ -55,7 +54,10 @@ export default function Walkthrough({ onClose, firstVisit = false, ready, onCali
   const step = steps.at(index) ?? null;
   const last = index === steps.length - 1;
   const locked = !!step?.waitsFor && !ready[step.waitsFor];
-  const action = step?.waitsFor === "calibration" && !onCalibrate ? undefined : step?.action;
+  const action = step?.action;
+  // Scan stays hidden until calibrated, so light the camera instead.
+  const calibrateFirst = step?.waitsFor === "scan" && !!onCalibrate;
+  const targetName = calibrateFirst ? "camera" : step?.target;
   const enterHint = locked ? LOCKED_HINT[step!.waitsFor!] : last ? "to finish" : "to go to the next step";
   const prompt = !touch ? `Press Enter ${enterHint}` : locked ? `Tap the highlight ${enterHint}` : `Tap ${last ? "Done" : "Next"} ${enterHint}`;
   const narration = step?.lookDown ? `${step.title}. ${step.body} ${prompt}.` : null;
@@ -88,7 +90,7 @@ export default function Walkthrough({ onClose, firstVisit = false, ready, onCali
   }, []);
 
   useLayoutEffect(() => {
-    const find = () => step && document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
+    const find = () => targetName ? document.querySelector<HTMLElement>(`[data-tour="${targetName}"]`) : null;
     let target: HTMLElement | null = null;
     let frame = 0;
     let placed = "";
@@ -153,7 +155,7 @@ export default function Walkthrough({ onClose, firstVisit = false, ready, onCali
       window.removeEventListener("scroll", schedule, true);
       target?.removeAttribute("data-tour-active");
     };
-  }, [step]);
+  }, [step, targetName]);
 
   function go(to: number) {
     waiting.current = null;
@@ -176,7 +178,7 @@ export default function Walkthrough({ onClose, firstVisit = false, ready, onCali
   });
 
   function runTarget() {
-    if (step?.waitsFor === "calibration" && flowId) return onCalibrate?.({ flowId, index });
+    if (calibrateFirst && flowId) return onCalibrate?.({ flowId, index });
     if (step?.target === "sound") onTurnOnSound?.();
     else {
       const target = document.querySelector<HTMLElement>(`[data-tour="${step?.target}"]`);
