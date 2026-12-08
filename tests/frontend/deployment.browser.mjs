@@ -61,6 +61,23 @@ const ASSETS = [
 
 const results = {};
 
+function observeSecureTraffic(context) {
+  const insecure = [];
+  const origin = new URL(base);
+  const localHttp = origin.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
+  const check = raw => {
+    const url = new URL(raw);
+    if (!["http:", "ws:"].includes(url.protocol)) return;
+    // The CI production server uses HTTP on loopback. No other HTTP origin
+    // is allowed, and deployed HTTPS runs have no loopback exception.
+    if (!(localHttp && url.host === origin.host)) insecure.push(url.origin + url.pathname);
+  };
+  context.on("request", request => check(request.url()));
+  context.on("page", page => page.on("websocket", socket => check(socket.url())));
+  return () => assert.deepEqual(insecure, [], "No insecure frontend requests or WebSockets");
+}
+
 async function checkAssets(request) {
   for (const [url, type] of ASSETS) {
     const response = await request.get(url);
@@ -145,6 +162,7 @@ async function expectLivePreview(page, status, message) {
 
 async function checkCameraRecovery(browser) {
   const context = await browser.newContext({ permissions: ["camera"] });
+  const assertSecureTraffic = observeSecureTraffic(context);
   // Deterministic denial: the first request rejects like a blocked prompt.
   await context.addInitScript(() => {
     const devices = navigator.mediaDevices;
@@ -179,6 +197,7 @@ async function checkCameraRecovery(browser) {
   await page.getByRole("button", { name: "Try again" }).click();
   await expectLivePreview(page, status, "Camera disconnected");
   await context.close();
+  assertSecureTraffic();
   results.camera = "denial, retry, loss and recovery handled";
 }
 
@@ -250,13 +269,16 @@ async function checkHealth(request) {
   });
   try {
     const context = await browser.newContext();
+    const assertSecureTraffic = observeSecureTraffic(context);
     await checkPianoSheetDownloads(context);
     await checkAssets(context.request);
     await checkPages(context);
     await checkLocalPlaying(context);
     await checkHealth(context.request);
     await context.close();
+    assertSecureTraffic();
     await checkCameraRecovery(browser);
+    results.transport = "No insecure frontend requests/WebSockets in exercised flows; same-origin loopback HTTP allowed only for local CI";
     console.log(
       JSON.stringify(
         { url: base, browser: browser.version(), ...results },

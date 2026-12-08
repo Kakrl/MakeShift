@@ -79,11 +79,21 @@ jobs:
           cat next-start.log
           exit 1
 
+      - name: Hosted HTTP to HTTPS redirects
+        env:
+          MAKE_SHIFT_URL: https://make-shift-chi.vercel.app
+        run: node ../tests/frontend/httpsRedirect.mjs
+
       - name: Deployment smoke test
         run: npm run test:deployment
 
       - name: Keyboard layout workflow
         run: npm run test:keyboard-layout-browser
+
+      - name: MIDI export and browser restart persistence
+        env:
+          MIDI_BROWSER_CHANNEL: chromium
+        run: npm run test:midi-browser
 
       # Uses the runner's preinstalled Chrome and chromedriver.
       - name: Selenium UI navigation

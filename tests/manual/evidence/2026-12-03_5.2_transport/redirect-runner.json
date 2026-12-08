@@ -1,0 +1,18 @@
+{
+  "result": "PASS",
+  "check": "HTTP-to-HTTPS redirects",
+  "results": [
+    {
+      "url": "http://make-shift-chi.vercel.app/",
+      "redirectStatus": 308,
+      "location": "https://make-shift-chi.vercel.app/",
+      "httpsStatus": 200
+    },
+    {
+      "url": "http://make-shift-chi.vercel.app/api/recordings?sort=newest",
+      "redirectStatus": 308,
+      "location": "https://make-shift-chi.vercel.app/api/recordings?sort=newest",
+      "httpsStatus": 502
+    }
+  ]
+}
