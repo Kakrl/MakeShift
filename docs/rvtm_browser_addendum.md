@@ -295,6 +295,18 @@ are preserved. Counts are best effort with no automatic retries or claim of
 fraud resistance. See [the contract](supabase.md#qualifying-replays-and-recommendations-290)
 and inventory REPLAY-01 through REPLAY-05 for simulated, SQL and browser
 coverage; hosted database execution remains separate from local verification.
+
+## Inactive shared recording cleanup (#289)
+
+RETAIN-1: delete a shared recording once its latest qualifying replay
+(REPLAY-1), or its upload when it has none, is more than 30 days old.
+Recordings that existed before the policy get a full 30 days from its
+introduction. Cleanup is scheduled, safe to rerun, rechecks eligibility while
+deleting so a concurrent replay keeps the recording, and logs each run.
+Browser-local takes are untouched. RETAIN-2: both share forms state the 30-day
+rule before sharing, and a removed song's link shows "Song not found" with
+that rule. See [the contract](supabase.md#inactive-recording-cleanup-289) and
+inventory RETAIN-01 and RETAIN-02; hosted scheduling remains unverified.
 ## Vision-only frontend calibration and replay (#297)
 
 Requirements 1.1/6.2 retain validated calibration and recovery, now using a

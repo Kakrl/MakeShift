@@ -49,6 +49,8 @@ export function replayThresholdMs(durationMs: number): number {
   const storedDurationMs = Math.round(durationMs);
   return storedDurationMs >= 30000 ? 30000 : Math.ceil(storedDurationMs / 2);
 }
+/** Matches `delete_inactive_recordings` in the #289 migration. */
+export const SHARED_RETENTION_DAYS = 30;
 /** Sheets come in one, two and three octaves. */
 export const OCTAVE_CHOICES = [1, 2, 3] as const;
 export const MAX_QUERY_IDS = 100;

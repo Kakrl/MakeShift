@@ -3813,6 +3813,49 @@ stress and physical listening remain unverified. GitHub Actions evidence for
 this change remains pending. The metric intentionally has no retries or
 server-enforced deduplication; see [the contract](../docs/supabase.md#qualifying-replays-and-recommendations-290).
 
+## Inactive recording cleanup verification (issue #289)
+
+Added the disposable `database/recording_retention.sql` regression and
+`frontend/sharedRetention.test.tsx`, and extended `sharedSongLink.test.tsx`.
+Inventory RETAIN-01 and RETAIN-02 cover the database cleanup and the user
+notice. [The contract](../docs/supabase.md#inactive-recording-cleanup-289)
+describes the rule, schedule and deployment.
+
+Local execution on macOS (Darwin 27.0.0, Apple silicon), 2026-12-08:
+
+- SQL: `recording_retention.sql` and the existing `recording_replays.sql`
+  passed on real PostgreSQL 17.12 from the `embedded-postgres`
+  17.12.0-beta.19 npm package, installed in a temporary directory outside the
+  repository (not a product dependency). A local Node harness created the
+  Supabase roles (`service_role` with BYPASSRLS), expanded the scripts' psql
+  relative includes and ran each in a fresh database. The retention script
+  covers never-replayed and replayed rows on both sides of the 30-day boundary
+  (exactly 30 days kept, 30 days plus 1 ms deleted), legacy rows getting a
+  full window, hidden rows, a replay before cleanup, a replay after deletion,
+  a rerun deleting nothing, the run log, role privileges and refused windows.
+  The harness printed the expected notice that pg_cron is unavailable.
+- Mutation check: changing the rule to `<=` failed with "Expected 3
+  deletions, got 5"; backdating `retention_started_at` for existing rows
+  failed the full-window assertion. Both were reverted.
+- Concurrency: the same harness ran two real sessions against the committed
+  migrations. An uncommitted replay kept its row while cleanup ran (cleanup
+  skipped the locked row without waiting); a replay waiting on an uncommitted
+  cleanup returned false once cleanup committed; a committed replay kept an
+  expired row; a rolled-back replay left the row for the next run. This
+  harness is not in the repository because it needs a second connection and
+  the `pg` package; the committed SQL script covers the single-session cases.
+- Frontend under Node 24.21.0 (CI uses Node 20): `npm run lint`,
+  `npx tsc --noEmit`, `npx vitest run` (1000 passed, 53 files),
+  `npm run test:contrast` and `npm run build` passed. Under the machine's
+  default Node 25.9.0, `volume.test.tsx` and `pedalControls.test.tsx` fail
+  with `localStorage.clear is not a function` because Node's built-in
+  `localStorage` shadows jsdom's; this is unrelated to #289.
+- Production server on port 3289: `npm run test:my-recordings-browser`,
+  `npm run test:ui-selenium` and `npm run test:a11y-selenium` passed.
+
+Hosted migration, pg_cron scheduling, a scheduled run on Supabase and GitHub
+Actions evidence remain pending. No SQL check runs in CI.
+
 ## PR #302 Play again review fix (2026-12-01)
 
 Review [comment 1](https://github.com/Kakrl/MakeShift/pull/302#discussion_r4743447381)
