@@ -1,0 +1,17 @@
+[
+  { "image": "pass_calibration1_1.jpg", "expected": "pass", "octaves": 1 },
+  { "image": "pass_calibration1_2.jpg", "expected": "pass", "octaves": 1 },
+  { "image": "pass_calibration1_3.jpg", "expected": "pass", "octaves": 1 },
+  { "image": "fail_calibration1_4.jpg", "expected": "fail", "octaves": 1, "reason": "A marker is covered" },
+  
+  { "image": "pass_calibration2_1.jpg", "expected": "pass", "octaves": 2 },
+  { "image": "fail_calibration2_2.jpg", "expected": "fail", "octaves": 2, "reason": "A marker is covered" },
+  { "image": "fail_calibration2_3.jpg", "expected": "fail", "octaves": 2, "reason": "Multiple extension markers found" },
+
+
+  { "image": "pass_calibration3_1.jpg", "expected": "pass", "octaves": 3 },
+  { "image": "pass_calibration3_2.jpg", "expected": "pass", "octaves": 3 },
+  
+  { "image": "pass_calibration4_1.jpg", "expected": "pass", "octaves": 4 },
+  { "image": "pass_calibration4_2.jpg", "expected": "pass", "octaves": 4 }
+]

@@ -125,8 +125,9 @@ export function preparePianoSample(note, buffer) {
 
 /** Fixed ten-voice stereo sampler using the existing session/press contract. */
 export class SampledPiano extends LegacySynth {
-  constructor(rate, bank) {
+  constructor(rate, bank, measureOutput = false) {
     super(rate, { attack: 0.002, decay: 0, sustain: 1, release: 0.2 });
+    this.measureOutput = measureOutput;
     if (!Array.isArray(bank) || bank.length !== PIANO_SAMPLES.length)
       throw new Error("Incomplete piano recordings");
     const peaks = new Map();
@@ -217,6 +218,8 @@ export class SampledPiano extends LegacySynth {
       oldL: 0,
       oldR: 0,
       fadeLeft: 0,
+      outputFrame: -1,
+      outputReported: true,
     }));
   }
 
@@ -227,6 +230,8 @@ export class SampledPiano extends LegacySynth {
     for (const v of this.voices) {
       v.lastL = v.lastR = v.oldL = v.oldR = v.fadeLeft = 0;
       v.held = v.captured = false;
+      v.outputFrame = -1;
+      v.outputReported = true;
     }
   }
 
@@ -295,9 +300,11 @@ export class SampledPiano extends LegacySynth {
     selected.oldL = oldL;
     selected.oldR = oldR;
     selected.fadeLeft = this.fade;
+    selected.outputFrame = -1;
+    selected.outputReported = false;
   }
 
-  render(left, right = left, volume) {
+  render(left, right = left, volume, blockFrame = 0) {
     for (let i = 0; i < left.length; i++) {
       const amount = volume ? volume[volume.length === 1 ? 0 : i] : 1;
       let l = 0,
@@ -346,6 +353,12 @@ export class SampledPiano extends LegacySynth {
           v.lastL = old * v.oldL + (1 - old) * v.lastL;
           v.lastR = old * v.oldR + (1 - old) * v.lastR;
         }
+        // Verification records the first nonzero contribution of this strike,
+        // including sample-bank leading silence, attack and volume. Fixed fields;
+        // no per-sample messages or allocations. Old stolen-voice tails do not count.
+        if (this.measureOutput && v.outputFrame < 0 && amount > 0 &&
+            (voiceL * envelope !== 0 || voiceR * envelope !== 0) &&
+            (v.lastL !== 0 || v.lastR !== 0)) v.outputFrame = blockFrame + i;
         l += v.lastL;
         r += v.lastR;
       }

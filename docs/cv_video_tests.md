@@ -3,6 +3,13 @@
 The replay tool sends decoded RGBA frames through the production Vision module
 worker. It does not load a separate hand model or marker detector.
 
+For the sheet discovery, accuracy and software latency suite, use
+[`npm run test:cv-verification`](cv_verification.md) and the
+[fixture folders and compact key-interval examples](../tests/frontend/fixtures/cv-verification/README.md).
+The replay page also accepts those compact labels. Existing v2 sidecars remain
+supported. The older automatic clip command below still scans its historical
+directory and requires version 2 sidecars.
+
 ## Make a test case
 
 1. Record constant-frame-rate footage with all four markers visible. Include

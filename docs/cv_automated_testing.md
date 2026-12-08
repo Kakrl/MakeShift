@@ -1,5 +1,11 @@
 # Automated CV performance testing
 
+The current production Vision implementation, compact inputs and three-test
+runner are documented in [CV verification](cv_verification.md). The depth/hand
+calibration discussion below is historical planning; it does not describe the
+current Vision reference capture or label format. Use the current guide for
+new recordings.
+
 This is a working plan for repeatable tests of key contact detection. It records
 the current decisions for review; it does not claim measured accuracy or
 latency.
