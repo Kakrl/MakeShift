@@ -36,6 +36,9 @@ HOSTNAME=127.0.0.1 PORT=3000 node server.js
 
 Replace `vX.Y.Z` with the release tag and open <http://localhost:3000>.
 `build-info.json` records the package version, release tag and Git commit.
+The archive keeps Next.js's repository-relative `frontend/` directory and its
+traced dependencies. The root `server.js` launches `frontend/server.js`;
+public assets and `.next/static` sit beside that generated frontend server.
 Shared recordings require the [database configuration](supabase.md).
 If the release predates packaged builds, download its tagged source and follow
 the [frontend setup guide](../frontend/README.md).

@@ -23,6 +23,7 @@ See [playback, licensing and limits](docs/browser_audio.md#sampled-production-pi
 
 ## Project documentation
 
+- [CV measurements: latency, accuracy, octave counts and result files](docs/cv_measurements.md)
 - [Complete documentation directory](docs/)
 - [System explanation: architecture, design decisions, and tradeoffs](docs/explanation.md)
 - [Tutorial: play and record with MakeShift](docs/tutorial.md)

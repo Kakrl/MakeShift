@@ -30,12 +30,16 @@ full-size playing surface, not an exact replica of every piano. For comparison,
 give approximate white/black widths of 23.5/14 mm. Key length and black-key
 positioning vary between instruments; this sheet uses centered black keys.
 
-Tap inside the diagonal hatching at the player-facing ends of the keys.
-White contact rectangles are **23.5 × 32 mm** and black contact rectangles
-are **13.7 × 22.4 mm**. Each spans the key width and starts at the tip.
-The PDF generator and browser use the depths and **4 mm** hatch spacing from
+Tap below the horizontal guide at the player-facing end of each white key,
+or inside the solid white patch in each black key. Printed hatching is removed
+to leave the contact interiors clear for shadow detection. White contact
+rectangles remain **23.5 × 32 mm**. Black contact rectangles remain
+**13.7 × 22.4 mm**; their white patches are **11.7 × 20.4 mm**, leaving
+1 mm black side rails and a 2 mm black strip at the player-facing tip.
+The PDF generator and browser use the target depths from
 [`keyTargets.json`](../frontend/src/cv/keyTargets.json). The camera overlay
-projects the same borders and strokes with the key outlines' marker transform.
+still shows its existing hatched targets; this print change does not change
+the detector's target geometry or black-key reference thresholds.
 A confirmed press fills the visible key blue and marks the fingertip in yellow.
 
 ## Assemble one, two or three octaves
@@ -50,7 +54,7 @@ A confirmed press fills the visible key blue and marks the fingertip in yellow.
    cover old markers. Cutting flush to the right key edge clips the markers.
 3. Place an extension **on top** of the preceding sheet. Align its leftmost C
    exactly over the preceding sheet's rightmost C. Match top/bottom key edges.
-   Both hatched C targets should coincide. The keyboard overlap is one white
+   Both C press-area guides should coincide. The keyboard overlap is one white
    key, **23.5 mm**. Each extension adds
    **164.5 mm**. The retained right margin makes paper overlap **27.5 mm**.
    Align key edges, not the previous sheet's paper edge.
@@ -158,7 +162,9 @@ Install Poppler (`pdftoppm`) on PATH. Missing optional tools explicitly skip
 the PDF tests; the existing CI has no dedicated PDF tool installation, so
 this coverage is manual automation and no CI execution is claimed.
 
-Issues #278 and #322 add raster checks of target borders, hatch and dimensions
-on both PDFs, the target at every shared C on assembled sheets, and the ZIP.
+Issues #278 and #322 added raster checks of printed targets on both PDFs,
+the target at every shared C on assembled sheets, and the ZIP. Issue #340
+updates these checks for plain white interiors, white-key top guides and
+black-key white patches with retained black side and bottom strips.
 The [paired replay and webcam procedure](cv_video_tests.md#compare-contact-targets)
 covers physical alignment and detection accuracy.
