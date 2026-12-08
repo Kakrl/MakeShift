@@ -3997,3 +3997,63 @@ Local verification on macOS arm64 / Apple M2, Node 24.2.0:
 This is local macOS packaging evidence; Linux x64 Actions execution, uploaded
 artifact review and release attachment verification remain pending for the fix.
 No frontend application source or CV detection behavior changed.
+
+## Interactive CV replay inspector 2026-12-06
+
+Under the existing #320 recorded-input work, the replay page now offers
+pause/resume, single-frame advance, cancellation/restart, detection overlays,
+and same-frame native shadow classification/heatmap panels. Save picture writes
+three grouped PNGs to a browser-selected project folder's `images_test_cases/`
+child directory. See [interactive usage](../docs/cv_video_tests.md).
+
+Local macOS arm64 / Chrome verification against the production app at
+`http://127.0.0.1:3107`, using the supplied `one_octave_1.mov` and compact labels:
+
+- `npm run test:cv-video`: passed stable pause, exact one-frame stepping,
+  overlay pixel changes, bounded native diagnostic panel dimensions and matching
+  source-frame IDs, three PNG signatures/names, chosen child-directory writes,
+  cancel and restart; all 379 frames completed. The OS directory picker and
+  file writer were stubbed; no native folder permission dialog or disk write
+  through that dialog is claimed. This tests inspection plumbing, not detector
+  accuracy. The clip's existing accuracy target remains failed.
+- `npx vitest run --maxWorkers=2`: 994 tests passed across 53 files. This includes
+  the two new shadow-display tests and the additional replay diagnostic contract
+  case. After the display-loop allocation cleanup, the two directly affected
+  test files passed again (12 cases).
+- `npm run lint`, TypeScript (production build), `npm run build` and all
+  42 `npm run test:contrast` pairs passed. No palette tokens were introduced.
+- Local outputs (ignored): `frontend/test-results/replay-controls.log` and
+  `frontend/test-results/replay-controls.json`. Browser regression suite results
+  are recorded separately below. New CI execution remains pending.
+
+Required browser regression follow-up on the same production server: deployment,
+keyboard layout, Selenium UI navigation, Selenium accessibility, Selenium keyboard
+accessibility, meter, recovery, and My recordings all passed. Playwright tests
+used installed Chrome; deployment reported database `unconfigured`, so no live
+database coverage is claimed. `AUDIO_BROWSER_CHANNEL=chromium` could not launch
+because its Playwright executable was absent; the installed-Chrome audio fallback
+passed (offline register controls, suspension recovery and navigation cleanup;
+audible hardware not measured). Logs and the eight-pass/one-unavailable initial
+summary are in `frontend/test-results/replay-test-*.log`,
+`replay-browser-summary.json` and `replay-audio-chrome.log`. Standalone
+`npx tsc --noEmit` also passed. No new CI result is claimed.
+
+## Plain printed contact areas (issue #340)
+
+Local verification, 2026-12-08: regenerated both PDFs and the download ZIP
+with plain white-key contact interiors, horizontal white-key top guides and
+white black-key contact patches retaining 1 mm side rails and 2 mm bottom
+strips. Both published PDFs match the user-approved preview bytes exactly.
+
+`python -m pytest tests/python/test_piano_sheets.py -q -rs` reported **1 passed,
+7 skipped** because Poppler `pdftoppm` is unavailable. A separate local check
+rendered both PDFs at 254 dpi using PyMuPDF 1.28.2 and called all eight existing
+case assertions with those raster images: **all passed**. This verified plain
+contact interiors and guides, canonical OpenCV marker detection, bounds and
+quiet zones, key spacing, two-/three-octave overlap and ZIP contents. It also
+checked deterministic regeneration and single-page Letter dimensions. This
+supplemental check does not exercise the Poppler pytest fixture.
+
+Ruff passed for the generator and sheet test file. No browser code changed.
+Physical printing, shadow-detection improvements, latency and new CI execution
+remain unverified.

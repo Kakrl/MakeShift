@@ -61,19 +61,18 @@ def label(pdf, x, y, text, size=8):
 
 
 def target(pdf, center, width, key_length, depth, *, black=False):
-    """Hatch the full-width contact region in physical sheet coordinates."""
+    """Mark a plain contact region without printed hatching."""
     left = center - width / 2
     top = KEY_TOP + key_length - depth
     pdf.saveState()
-    pdf.setStrokeGray(1 if black else 0)
-    rectangle(pdf, left, top, width, depth)
-    pdf.setStrokeGray(0.8 if black else 0.35)
-    pdf.setLineWidth(0.25 * mm)
-    offset = TARGETS["hatchSpacingMm"]
-    while offset < width + depth:
-        line(pdf, left + max(0, offset - depth), top + min(depth, offset),
-             left + min(width, offset), top + max(0, offset - width))
-        offset += TARGETS["hatchSpacingMm"]
+    if black:
+        # White contact patch with 1 mm side rails and a 2 mm bottom strip.
+        pdf.setFillColorRGB(1, 1, 1)
+        rectangle(pdf, left + 1, top, width - 2, depth - 2, fill=True)
+    else:
+        # Press below this line; leave the interior free of printed strokes.
+        pdf.setStrokeGray(0)
+        line(pdf, left, top, left + width, top)
     pdf.restoreState()
 
 
