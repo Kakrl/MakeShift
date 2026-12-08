@@ -110,22 +110,24 @@ def test_download_contains_both_current_pdfs():
 
 
 def assert_target(image, center, key_length, width, depth, *, black=False):
-    """Check four edges and the diagonal hatch at 10 pixels per mm."""
+    """Check plain interiors and printed guides at 10 pixels per mm."""
     left = round((center - width / 2) * 10)
     right = round((center + width / 2) * 10)
     bottom = round((sheets.KEY_TOP + key_length) * 10)
     top = round((sheets.KEY_TOP + key_length - depth) * 10)
     patch = np.array(image.crop((left - 2, top - 2, right + 3, bottom + 3)))
     if black:
-        patch = 255 - patch
-    for strip in (patch[:5, 5:-5], patch[-5:, 5:-5]):
-        assert strip.min(axis=0).max() < 128
-    for strip in (patch[5:-5, :5], patch[5:-5, -5:]):
-        assert strip.min(axis=1).max() < 128
-    # Along x+y=12 mm the hatch is visible; x+y=14 mm is a clear gap.
-    for x, y in ((50, 70), (70, 50)):
-        assert patch[y:y + 5, x:x + 5].min() < 160
-        assert patch[y + 20:y + 25, x:x + 5].min() > 200
+        # The white patch starts at the old target top, leaving black rails
+        # 1 mm wide on both sides and a 2 mm strip at the bottom.
+        assert patch[5:-25, 15:-15].min() > 250
+        for strip in (patch[5:-5, 4:9], patch[5:-5, -9:-4],
+                      patch[-19:-5, 5:-5], patch[:1, 15:-15]):
+            assert strip.max() < 80
+    else:
+        # Keep the full-width top guide and key edges, with no hatch inside.
+        assert patch[:5, 5:-5].min(axis=0).max() < 128
+        assert patch[-5:, 5:-5].min(axis=0).max() < 128
+        assert patch[5:-5, 5:-5].min() > 250
 
 
 @pytest.mark.parametrize("extension", [0, 1])
