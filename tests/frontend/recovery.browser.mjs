@@ -9,7 +9,15 @@ const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 
 try {
   const page = await browser.newPage();
   const origin = process.env.MAKE_SHIFT_URL ?? "http://127.0.0.1:3000";
-  await page.addInitScript(() => localStorage.setItem("hasVisited", "true"));
+  await page.addInitScript(() => {
+    localStorage.setItem("hasVisited", "true");
+    // Chromium regenerates fake camera IDs on every load.
+    const settings = MediaStreamTrack.prototype.getSettings;
+    MediaStreamTrack.prototype.getSettings = function () {
+      const value = settings.call(this);
+      return this.kind === "video" ? { ...value, deviceId: "fake-camera" } : value;
+    };
+  });
   await page.goto(origin);
   await page.waitForFunction(() => {
     const video = document.querySelector("video");
@@ -57,6 +65,7 @@ try {
   const calibrate = page.getByRole("link", { name: "Calibrate", exact: true });
   await calibrate.waitFor({ timeout: 60_000 });
   const status = page.getByRole("status").filter({ hasText: "Camera resolution changed" });
+  await status.first().waitFor({ timeout: 10_000 });
   assert.equal(await status.count(), 1);
   assert.equal(await legend.count(), 0);
   assert.equal(await page.getByText(/Saved data is checked before playing/).count(), 0);

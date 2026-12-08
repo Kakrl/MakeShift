@@ -53,8 +53,8 @@ File locations: [repository map in `AGENTS.md`](../AGENTS.md#repository-map).
 | `/` | Main play screen: camera, overlays, recording, pedals |
 | `/calibration` | Keyboard setup, lighting and empty-reference calibration |
 | `/audio` | Sound check |
-| `/tutorial` | Redirects to `/?tutorial=1`, which opens the tutorial on Home |
-| `/documentation` | In-app docs |
+| `/tutorial` | Redirects to `/?tutorial=1`, which opens the tutorial and in-app docs over Home (requirement 6.1) |
+| `/documentation` | Redirects to `/tutorial` |
 | `/about` | About |
 | `/cv-video-replay` | Runs recorded video through the CV pipeline (testing) |
 | `/play/[id]` | Redirects to `/?song=<id>`, which opens the song in the Songs dialog: title, author, playback, MIDI download; a missing or hidden ID shows "Song not found" |

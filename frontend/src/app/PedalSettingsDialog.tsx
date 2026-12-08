@@ -106,7 +106,7 @@ export default function PedalSettingsDialog({ bindings, capture, note, onCapture
         </ul>
 
         <p className="px-5 pt-2 text-[14px] text-ink-muted sm:px-7">
-          Pedals are included in new recordings and MIDI exports. <a className="underline" href="/documentation#pedal-recording">Pedal help</a>
+          Pedals are included in new recordings and MIDI exports. <a className="underline" href="/?tutorial=pedals">Pedal help</a>
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-4 pb-5 sm:px-7 sm:pb-6">
           <button type="button" className="ms-key ms-key-ghost -ml-3 px-3 py-2 text-[15px]" onClick={onReset}>Reset to defaults</button>

@@ -54,8 +54,11 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           ARCHIVE: ${{ steps.version.outputs.archive }}
         run: |
-          cp -a public .next/standalone/
-          cp -a .next/static .next/standalone/.next/
+          # The repository-wide Turbopack root nests the app under frontend/.
+          test -f .next/standalone/frontend/server.js
+          cp -a public .next/standalone/frontend/
+          cp -a .next/static .next/standalone/frontend/.next/
+          printf '%s\n' 'require("./frontend/server.js");' > .next/standalone/server.js
           cp ../LICENSE .next/standalone/
           node -e 'const {GITHUB_SHA, TAG} = process.env; const metadata = {version: TAG.slice(1), tag: TAG, commit: GITHUB_SHA}; require("node:fs").writeFileSync(".next/standalone/build-info.json", JSON.stringify(metadata, null, 2) + "\n");'
           tar -czf "$RUNNER_TEMP/$ARCHIVE" -C .next/standalone .

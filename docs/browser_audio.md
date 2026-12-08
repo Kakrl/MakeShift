@@ -1,5 +1,12 @@
 # Browser AudioWorklet Piano
 
+The [CV verification runner](cv_verification.md) supplies a render observer to
+`BrowserAudio`. It automatically enables per-voice first-nonzero-sample receipts
+from the production processor for latency runs. Session/press identities and
+absolute render frames are retained; numeric transport acknowledgments keep
+their existing queue-accounting role. Ordinary playback does not emit render
+receipts. Sample timing is before the output compressor and device buffering.
+
 Issue [#35](https://github.com/Kakrl/MakeShift/issues/35). The native
 [voice allocator](audio.md) and [hit queue](audio_events.md) remain unchanged.
 

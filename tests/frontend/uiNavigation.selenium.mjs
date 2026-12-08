@@ -1,17 +1,18 @@
-/* Selenium UI navigation checks (3.1.1, 3.1.2, 6.2.1, TOUR-03). Run against
+/* Selenium UI navigation and layout checks (3.1.1, 3.1.2, 3.3.2, 6.1.1,
+ * 6.1.2, 6.2.1, TOUR-03). Run against
  * `npm run build && npm start` or a Vercel URL:
  *   MAKE_SHIFT_URL=https://make-shift-chi.vercel.app npm run test:ui-selenium
  * MAKE_SHIFT_URL defaults to http://127.0.0.1:3000. Uses headless Chrome with
  * fake media devices; Selenium Manager finds or downloads Chrome and
- * chromedriver. Desktop viewports only: below lg the tabs move under the
- * camera.
+ * chromedriver. Navigation uses desktop viewports only: below lg the tabs
+ * move under the camera.
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const requireFromFrontend = createRequire(
   new URL("../../frontend/package.json", import.meta.url),
 );
-const { Builder, By, until } = requireFromFrontend("selenium-webdriver");
+const { Builder, By, Key, until } = requireFromFrontend("selenium-webdriver");
 const chrome = requireFromFrontend("selenium-webdriver/chrome");
 
 const base = (process.env.MAKE_SHIFT_URL || "http://127.0.0.1:3000").replace(
@@ -26,6 +27,7 @@ const VIEWPORTS = [
 const TABS = ["Calibration", "Tutorial", "About"];
 // Pages that render the shared side nav; /tutorial opens over Home.
 const NAV_PAGES = ["/", "/?dev=1", "/calibration", "/about"];
+const LAYOUT_VIEWPORTS = [[375, 812], [768, 1024], ...VIEWPORTS];
 const TIMEOUT = 30_000;
 const TOLERANCE_PX = 1;
 
@@ -213,6 +215,7 @@ async function checkCalibrationNav(viewport) {
   }
 }
 
+const TOUR_DIALOG = '[role="dialog"][aria-label="Tutorial"]';
 const TOUR = [
   ["setup", ["print", "camera", "calibration", "sound"]],
   ["record", ["record", "stop", "recordings"]],
@@ -226,7 +229,7 @@ async function checkTutorial(viewport) {
     const openTour = async (path) => {
       await driver.get(base + path);
       tour = await driver.wait(
-        until.elementLocated(By.css('[role="dialog"][aria-label="Tutorial"]')),
+        until.elementLocated(By.css(TOUR_DIALOG)),
         TIMEOUT,
       );
     };
@@ -303,6 +306,178 @@ async function checkTutorial(viewport) {
   }
 }
 
+// The printed keyboard can sit anywhere in the camera frame, so the whole
+// stage counts as keyboard area. Overlays inside it are only measured.
+async function checkKeyboardClear(viewport) {
+  const driver = await newDriver(viewport);
+  try {
+    await open(driver, "/");
+    await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
+    await open(driver, "/?dev=1");
+    await driver.wait(until.elementLocated(By.css(".ms-stage")), TIMEOUT);
+    await driver.wait(
+      until.elementLocated(By.css('button[aria-label="Start recording"]')),
+      TIMEOUT,
+    );
+    await driver.wait(
+      () => driver.executeScript(() => !document.querySelector(".ms-stage").innerText.includes("Starting camera")),
+      TIMEOUT,
+      "fake camera did not start",
+    );
+    const states = {};
+    for (const state of ["closed", "pedal keys open"]) {
+      if (state === "pedal keys open") {
+        await driver.findElement(By.css('[role="group"][aria-label="Piano pedals"] button[aria-label="Pedal keys"]')).click();
+        await driver.wait(
+          until.elementLocated(By.css('[role="dialog"][aria-labelledby="pedal-settings-title"]')),
+          TIMEOUT,
+        );
+      }
+      states[state] = await driver.executeScript(() => {
+        const stage = document.querySelector(".ms-stage").getBoundingClientRect();
+        const box = (el) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        };
+        const visible = (el) => {
+          const r = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return r.width > 0 && r.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+        };
+        const overlaps = (r) =>
+          r.left < stage.right - 0.5 && r.right > stage.left + 0.5 &&
+          r.top < stage.bottom - 0.5 && r.bottom > stage.top + 0.5;
+        const name = (el) =>
+          (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
+        const controls = [...document.querySelectorAll(
+          'button, a, input, select, summary, [role="status"], [role="alert"], details',
+        )].filter((el) => visible(el) && !el.closest(".ms-stage") && !el.closest('[role="dialog"]'));
+        const intruders = controls
+          .filter((el) => overlaps(box(el)))
+          .map((el) => `${name(el)} ${JSON.stringify(box(el), (_, v) => typeof v === "number" ? Math.round(v) : v)}`);
+        const stageArea = stage.width * stage.height;
+        const overlays = [...document.querySelectorAll(".ms-stage > *")]
+          .filter((el) => visible(el) && !["VIDEO", "svg", "CANVAS"].includes(el.tagName) && el.textContent.trim())
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return `${name(el)} ${Math.round((r.width * r.height * 100) / stageArea)}%`;
+          });
+        // The modal pedal dialog may cover the stage but must fit the viewport.
+        const dialog = document.querySelector('[role="dialog"][aria-labelledby="pedal-settings-title"]');
+        let modal = null;
+        if (dialog) {
+          const r = dialog.getBoundingClientRect();
+          modal = {
+            fits: r.left >= -0.5 && r.top >= -0.5 &&
+              r.right <= document.documentElement.clientWidth + 0.5 && r.bottom <= window.innerHeight + 0.5,
+            sideways: dialog.scrollWidth > dialog.clientWidth + 1,
+            covers: `${Math.round((Math.max(0, Math.min(r.right, stage.right) - Math.max(r.left, stage.left)) *
+              Math.max(0, Math.min(r.bottom, stage.bottom) - Math.max(r.top, stage.top)) * 100) / stageArea)}%`,
+          };
+        }
+        return {
+          stage: [stage.left, stage.top, stage.width, stage.height].map(Math.round),
+          checked: controls.length,
+          intruders,
+          overlays,
+          modal,
+        };
+      });
+    }
+    for (const [state, result] of Object.entries(states)) {
+      assert(result.checked > 0, `${state}: no controls found`);
+      assert.deepEqual(result.intruders, [], `${state}: controls over the keyboard area`);
+    }
+    const { modal } = states["pedal keys open"];
+    assert(modal, "pedal keys dialog missing");
+    assert(modal.fits, "pedal keys dialog extends past the viewport");
+    assert(!modal.sideways, "pedal keys dialog scrolls sideways");
+    await driver.actions().sendKeys(Key.ESCAPE).perform();
+    await driver.wait(
+      async () => (await driver.findElements(By.css('[role="dialog"][aria-labelledby="pedal-settings-title"]'))).length === 0,
+      TIMEOUT,
+      "Escape did not close pedal keys",
+    );
+    return states;
+  } finally {
+    await driver.quit();
+  }
+}
+
+// The Tutorial is the in-app documentation (6.1).
+async function checkDocumentationNav(viewport) {
+  const driver = await newDriver(viewport);
+  try {
+    await open(driver, "/");
+    await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
+    for (const path of ["/", "/about"]) {
+      await open(driver, path);
+      await navTab(driver, "Tutorial").click();
+      await driver.wait(until.elementLocated(By.css(TOUR_DIALOG)), TIMEOUT,
+        `Tutorial tab on ${path} did not open the tutorial`);
+      await waitForPath(driver, "/", path);
+    }
+  } finally {
+    await driver.quit();
+  }
+}
+
+// Starter-template copy means content was never written.
+const UNFINISHED_TEXT = ["To get started, edit the page.tsx file", "Deploy Now"];
+
+async function checkDocumentationContent(viewport) {
+  const driver = await newDriver(viewport);
+  try {
+    await open(driver, "/");
+    await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
+    // Old /documentation bookmarks land on the Tutorial.
+    await driver.get(base + "/documentation");
+    let tour = await driver.wait(until.elementLocated(By.css(TOUR_DIALOG)), TIMEOUT);
+    await waitForPath(driver, "/", "/documentation");
+    const flowCount = (await tour.findElements(By.css("[data-flow]"))).length;
+    const steps = [];
+    for (let i = 0; i < flowCount; i++) {
+      await (await tour.findElements(By.css("[data-flow]")))[i].click();
+      steps.push((await tour.findElements(By.css(".ms-tour-dot"))).length);
+      // Left on a first step returns to the menu.
+      await driver.actions().sendKeys(Key.ARROW_LEFT).perform();
+      await driver.wait(async () => (await tour.findElements(By.css("[data-flow]"))).length > 0, TIMEOUT);
+    }
+    await tour.findElements(By.css("[data-flow]")).then((all) => all[0].click());
+    await driver.wait(until.elementLocated(By.css(".ms-tour-image")), TIMEOUT);
+    const page = await driver.executeAsyncScript((unfinished, done) => {
+      const dialog = document.querySelector('[role="dialog"][aria-label="Tutorial"]');
+      const text = dialog.innerText;
+      const images = [...dialog.querySelectorAll("img")];
+      Promise.all(images.map((img) => img.decode().catch(() => null))).then(() =>
+        done({
+          unfinished: unfinished.filter((t) => text.toLowerCase().includes(t.toLowerCase())),
+          images: images.length,
+          brokenImages: images.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.src),
+          scrollWidth: document.documentElement.scrollWidth,
+          viewport: document.documentElement.clientWidth,
+        }),
+      );
+    }, UNFINISHED_TEXT);
+    page.flows = flowCount;
+    page.steps = steps.reduce((a, b) => a + b, 0);
+    assert.equal(page.flows, 3, "tutorial menu must offer three flows");
+    assert(steps.every((n) => n > 0), `a flow has no steps: ${steps}`);
+    assert.deepEqual(page.unfinished, [], "unfinished content");
+    assert(page.images > 0, "the print step shows no sheet picture");
+    assert.deepEqual(page.brokenImages, [], "broken images");
+    assert(page.scrollWidth <= page.viewport + 1, `scrolls sideways: ${page.scrollWidth} > ${page.viewport}`);
+    // The Pedal keys help link opens the pedal flow.
+    await driver.get(base + "/?tutorial=pedals");
+    tour = await driver.wait(until.elementLocated(By.css(TOUR_DIALOG)), TIMEOUT);
+    await driver.wait(async () => (await tour.findElement(By.css("h2")).getText()) === "Use the pedals", TIMEOUT,
+      "/?tutorial=pedals did not open the pedal flow");
+    return page;
+  } finally {
+    await driver.quit();
+  }
+}
+
 const viewportName = ([w, h]) => `${w}x${h}`;
 let failed = false;
 
@@ -332,6 +507,18 @@ for (const viewport of [[320, 700], ...VIEWPORTS]) {
   await record("TOUR-03", viewportName(viewport), () => checkTutorial(viewport), () =>
     "all three flows highlight their controls with the card on screen");
 }
+for (const viewport of LAYOUT_VIEWPORTS) {
+  await record("3.3.2", viewportName(viewport), () => checkKeyboardClear(viewport), (states) =>
+    Object.entries(states)
+      .map(([state, r]) => `${state}: ${r.checked} controls clear of stage ${r.stage.join(",")}; ` +
+        `in-stage overlays ${r.overlays.join(", ") || "none"}` +
+        (r.modal ? `; pedal keys dialog fits the viewport, covers ${r.modal.covers} of stage` : ""))
+      .join(" | "));
+}
+await record("6.1.1", viewportName(VIEWPORTS[1]), () => checkDocumentationNav(VIEWPORTS[1]), () =>
+  "Tutorial tab on Home and About opens the tutorial over Home");
+await record("6.1.2", viewportName(VIEWPORTS[1]), () => checkDocumentationContent(VIEWPORTS[1]), (page) =>
+  `${page.flows} flows, ${page.steps} steps, sheet picture loads, /documentation and /?tutorial=pedals open the tutorial, no starter content, no sideways scroll`);
 await record("6.2.1", viewportName(VIEWPORTS[1]), () => checkCalibrationNav(VIEWPORTS[1]), () =>
   "home tab → intro → Begin calibration and About tab both reach /calibration");
 

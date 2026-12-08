@@ -12,7 +12,7 @@ import PlayAlongBar from "./midi/PlayAlongBar";
 import { scorePlayAlongPress, startPlayAlong, stopPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
 import Walkthrough from "./tutorial/Walkthrough";
-import { isTourStart, resumeAt, type TourStart } from "./tutorial/flows";
+import { FLOWS, isTourStart, resumeAt, type TourStart } from "./tutorial/flows";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
 import Popover from "./Popover";
@@ -359,13 +359,15 @@ export default function Home() {
       // welcome waits for the next visit rather than stacking under it.
       const url = new URL(window.location.href);
       if (url.searchParams.has("tutorial")) {
+        const flow = FLOWS.find(({ id }) => id === url.searchParams.get("tutorial"));
         setShowTutorial(true);
+        if (flow) setTutorialStart({ flowId: flow.id, index: 0 });
         url.searchParams.delete("tutorial");
         window.history.replaceState(window.history.state, "", url);
         try {
           const first = !localStorage.getItem("hasVisited");
           setFirstVisit(first);
-          if (first) setTutorialStart(SETUP_START);
+          if (first && !flow) setTutorialStart(SETUP_START);
           localStorage.setItem("hasVisited", "true");
         } catch { /* Storage blocked. */ }
       }

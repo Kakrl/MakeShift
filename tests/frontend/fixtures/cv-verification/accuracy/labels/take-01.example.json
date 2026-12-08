@@ -1,0 +1,13 @@
+{
+  "video": "take-01.mp4",
+  "fps": 30,
+  "octaves": 1,
+  "startingNote": "C4",
+  "referenceFrame": 0,
+  "labeledRange": [30, 300],
+  "keys": {
+    "C4": [[40, 55], [100, 120]],
+    "C#4": [[70, 85]],
+    "E4": [[40, 55]]
+  }
+}
