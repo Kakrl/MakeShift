@@ -457,26 +457,6 @@ body {
     box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--color-danger) 30%, transparent);
   }
 
-  /* "Calibrate first!" pill laid over locked controls. Red reads as a
-     requirement; it shakes on hover and press (see CalibrateFirstLock). */
-  .ms-lock-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    border-radius: 999px;
-    padding: 7px 14px;
-    font-size: 15px;
-    font-weight: 600;
-    white-space: nowrap;
-    color: var(--color-white);
-    background: var(--color-red);
-    box-shadow: var(--key-lit), var(--shadow-2);
-    transition: box-shadow 160ms var(--ease-out);
-  }
-  .group:focus-visible > .ms-lock-pill {
-    box-shadow: var(--key-lit), var(--shadow-2), var(--halo);
-  }
-
   /* ── Transport: Turn on sound / Record / Stop ────────────────────────── */
 
   /* Same white key as everywhere else; equal widths so the row never jumps

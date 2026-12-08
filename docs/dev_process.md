@@ -85,7 +85,6 @@ MakeShift/
 │   │   │   ├── api/recordings/      # shared recordings list/read/upload/delete routes
 │   │   │   ├── audio/               # browser owner, countIn.ts scheduler, pianoSamples.ts loader and Audio check page
 │   │   │   ├── about/
-│   │   │   ├── calibration/
 │   │   │   ├── cv/                  # Vision key highlights and falling-note drawing
 │   │   │   ├── cv-verification/     # local file entry for sheet and paced latency runners
 │   │   │   ├── documentation/
@@ -96,16 +95,17 @@ MakeShift/
 │   │   │   ├── PipelineDiagnostics.tsx # opt-in metrics and report export
 │   │   │   ├── CameraContext.tsx
 │   │   │   ├── CameraStatusOverlay.tsx
-│   │   │   ├── SheetAlignment.tsx        # saved/current sheet-reference comparison and legend
 │   │   │   ├── CVOverlayCoordinator.tsx # Vision snapshot/session coordinator
 │   │   │   ├── globals.css          # --color-* theme tokens
+│   │   │   ├── KeyboardSettings.tsx # Home Keyboard popover: octaves, paper count, saved profiles
 │   │   │   ├── layout.tsx
-│   │   │   ├── lighting.ts
+│   │   │   ├── lighting.ts          # mean-luminance brightness guidance
 │   │   │   ├── page.tsx
 │   │   │   ├── SideNav.tsx          # shared responsive nav tabs
-│   │   │   └── useKeyboardLayout.ts # shared layout subscription
+│   │   │   ├── useKeyboardLayout.ts # shared layout subscription
+│   │   │   └── useLighting.ts       # Home too bright / too dark alert
 │   │   ├── cv/                      # Vision workers and shared geometry
-│   │   │   ├── calibration.ts       # version 2 setup validation/storage
+│   │   │   ├── calibration.ts       # camera signature and marker-corner geometry checks
 │   │   │   ├── keyboardLayout.ts    # octave/start/paper dimensions and validation
 │   │   │   ├── visionCameraPipeline.ts # bounded fresh-camera scheduler
 │   │   │   ├── visionFingerSpeed.ts # projected approach speed for onset velocity
@@ -113,7 +113,7 @@ MakeShift/
 │   │   │   └── videoEvaluation.ts   # version 2 sidecar validation and scoring
 │   │   ├── events/                  # shared schema, clocks, session, chromatic snapshot producer and audio adapter
 │   │   ├── lib/                     # shared utilities (versioned storage, recordings API schema)
-│   │   │   ├── calibrationProfiles.ts # named step 1 calibration profiles
+│   │   │   ├── calibrationProfiles.ts # named keyboard profiles
 │   │   │   └── keyboardSettings.ts  # persisted layout and synchronous invalidation
 │   │   │   ├── blockedNameWords.json # CMU blocked words for shared names (#280)
 │   │   │   ├── keyboardSettings.ts  # persisted layout and synchronous invalidation
@@ -169,7 +169,6 @@ MakeShift/
 │   │   ├── sharedSongLink.test.tsx   # /play/<id> redirect, playback, MIDI and missing song
 │   │   ├── pianoIntegration.test.ts # deterministic note-to-audio/MIDI/feedback
 │   │   ├── fingerVelocity.test.ts   # motion estimator, lifecycle and DSP response
-│   │   ├── sheetAlignment.test.tsx     # saved/current outline freshness and camera compatibility
 │   │   ├── recovery.browser.mjs       # production recovery keyboard/status/responsive checks
 │   │   ├── liveSession.test.ts       # readiness transitions and stale-input safety
 │   │   ├── noteEvents.test.ts        # shared events, lifecycle, clocks and MessagePort
@@ -182,7 +181,7 @@ MakeShift/
 │   │   ├── visionFingerSpeed.test.ts # onset motion, matching and fallback
 │   │   ├── keyBoundary.test.ts      # projected key interior and gray-band geometry
 │   │   ├── keyboardLayout.browser.mjs # production layout/override/persistence controls
-│   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, keyboard clearance, tutorial highlights, docs and calibration nav
+│   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, keyboard clearance, tutorial highlights, docs nav and /calibration redirect
 │   │   ├── accessibility.selenium.mjs # Selenium axe-core contrast, viewport and 200% zoom checks
 │   │   ├── midiUtils.test.ts
 │   │   ├── storage.test.ts           # versioned localStorage module

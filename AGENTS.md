@@ -43,11 +43,11 @@ it separates existing behavior from planned work and links implementation issues
 
 | Path | Contents |
 | :--- | :--- |
-| `frontend/` | Next.js web client: camera, calibration, CV overlays, MIDI utils and local library operations |
+| `frontend/` | Next.js web client: camera, Home keyboard scan and settings, CV overlays, MIDI utils and local library operations |
 | `frontend/public/vision/`, `frontend/scripts/prepare-vision.mjs` | Home Vision module worker and verified build-time WASM asset copy |
 | `frontend/public/audio/` | Static AudioWorklet and shared fixed-voice DSP |
 | `frontend/src/app/audio/` | Browser audio owner and user-triggered sound check |
-| `frontend/src/app/tutorial/` | Tutorial walkthrough over Home (menu; setup, record and pedals flows; calibration gate, look-down voice, keyboard controls). It highlights controls marked `data-tour`; `/tutorial` redirects to it |
+| `frontend/src/app/tutorial/` | Tutorial walkthrough over Home (menu; setup, record and pedals flows; look-down voice, keyboard controls). It highlights controls marked `data-tour`; `/tutorial` redirects to it |
 | `frontend/src/app/share/` | Shared recordings UI: API client, store (mock fixtures with `?mock=`), post-recording save dialog, songs dialog (Shared and My recordings tabs), piano roll; `play/[id]/` share links open the song (or a not-found message) in the shared-songs dialog |
 | `frontend/src/diagnostics/` | Shared bounded metrics and explicit camera-video registry |
 | `frontend/src/events/` | Shared browser note schema, clocks, session dispatch and audio adapter |

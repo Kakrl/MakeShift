@@ -136,7 +136,7 @@ try {
   }, { volume, audio });
   const { defaultLevel, maxLevel, maxGain } = result.scale;
   const stepBelowMax = String(maxLevel - 1);
-  // Dev mode skips calibration, which unlocks the Sound menu.
+  // Mock recordings keep the page quiet; the Sound menu needs no setup.
   await page.goto(`${base}/?dev=1&mock=1`);
   const openSound = () => page.getByRole("button", { name: "Volume", exact: true }).click();
   const slider = page.getByRole("slider", { name: "Volume" });

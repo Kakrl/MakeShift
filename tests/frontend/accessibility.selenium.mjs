@@ -34,7 +34,11 @@ const VIEWPORTS = [
 const PAGES = [
   { path: "/", ready: 'nav[aria-label="Main"]' },
   { path: "/", ready: '[role="dialog"][aria-labelledby="welcome-title"]', firstVisit: true },
-  { path: "/calibration", ready: 'nav[aria-label="Main"]' },
+  {
+    path: "/",
+    ready: 'nav[aria-label="Main"]',
+    popover: 'button[aria-label^="Keyboard: "]',
+  },
   { path: "/about", ready: 'nav[aria-label="Main"]' },
   { path: "/tutorial", ready: '[role="dialog"][aria-label="Tutorial"]' },
   { path: "/audio", ready: "main, h1" },
@@ -73,6 +77,11 @@ async function open(driver, page) {
   }, page.firstVisit === true);
   await driver.get(base + page.path);
   await driver.wait(until.elementLocated(By.css(page.ready)), TIMEOUT);
+  if (page.popover) {
+    const trigger = await driver.findElement(By.css(page.popover));
+    await trigger.click();
+    await driver.wait(async () => (await trigger.getAttribute("aria-expanded")) === "true", TIMEOUT);
+  }
   await driver.executeAsyncScript((settle, done) => {
     document.fonts.ready.then(() => setTimeout(done, settle));
   }, SETTLE_MS);
@@ -137,7 +146,8 @@ for (const viewport of VIEWPORTS) {
     const driver = await newDriver();
     try {
       await setViewport(driver, viewport);
-      const key = `${viewport.name} ${page.path}${page.firstVisit ? " (welcome)" : ""}`;
+      const key = `${viewport.name} ${page.path}${page.firstVisit ? " (welcome)" : ""}` +
+        `${page.popover ? " (Keyboard popover)" : ""}`;
       try {
         await open(driver, page);
         const contrast = await contrastViolations(driver);

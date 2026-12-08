@@ -31,7 +31,7 @@ describe("About page (#313)", () => {
     expect(link.getAttribute("target")).toBe("_blank");
   });
 
-  it("offers the piano sheet download, like Home and Calibration", () => {
+  it("offers the piano sheet download, like Home", () => {
     render(<About />);
     expect(screen.getByRole("link", { name: "Print piano sheets" }).getAttribute("href")).toBe("/piano-sheets.zip");
   });

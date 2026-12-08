@@ -1,6 +1,6 @@
 # Printable piano sheets (#36)
 
-Select **Print piano sheets** on Home or Calibration, or the highlighted button
+Select **Print piano sheets** on Home or About, or the highlighted button
 in the first step of the Tutorial. The ZIP
 downloads immediately and contains both PDFs.
 

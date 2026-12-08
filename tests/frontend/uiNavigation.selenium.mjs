@@ -24,9 +24,9 @@ const VIEWPORTS = [
   [1440, 900],
   [1920, 1080],
 ];
-const TABS = ["Calibration", "Tutorial", "About"];
+const TABS = ["Tutorial", "About"];
 // Pages that render the shared side nav; /tutorial opens over Home.
-const NAV_PAGES = ["/", "/?dev=1", "/calibration", "/about"];
+const NAV_PAGES = ["/", "/?dev=1", "/about"];
 const LAYOUT_VIEWPORTS = [[375, 812], [768, 1024], ...VIEWPORTS];
 const TIMEOUT = 30_000;
 const TOLERANCE_PX = 1;
@@ -75,16 +75,13 @@ function navTab(driver, label) {
 }
 
 // Fully inside the viewport, page not scrolled, and the top element at its
-// centre is the control itself (or, when locked, its "Calibrate first" cover).
-async function visibility(driver, element, coverLabel) {
+// centre is the control itself.
+async function visibility(driver, element) {
   return driver.executeScript(
-    (el, cover) => {
+    (el) => {
       const r = el.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      const hitOk =
-        !!hit &&
-        (el.contains(hit) ||
-          (cover !== null && hit.closest(`[aria-label="${cover}"]`) !== null));
+      const hitOk = !!hit && el.contains(hit);
       return {
         rect: [r.left, r.top, r.width, r.height].map(Math.round),
         inViewport:
@@ -99,12 +96,11 @@ async function visibility(driver, element, coverLabel) {
       };
     },
     element,
-    coverLabel ?? null,
   );
 }
 
-async function assertVisible(driver, element, name, coverLabel) {
-  const v = await visibility(driver, element, coverLabel);
+async function assertVisible(driver, element, name) {
+  const v = await visibility(driver, element);
   assert(v.inViewport, `${name} must be inside the viewport: ${JSON.stringify(v)}`);
   assert.equal(v.scrollY, 0, `${name}: page must not be scrolled`);
   assert(v.hitOk, `${name} must not be covered: ${JSON.stringify(v)}`);
@@ -125,23 +121,10 @@ async function checkFirstLoadControls(viewport) {
     for (const label of TABS) {
       await assertVisible(driver, await navTab(driver, label), `${label} tab`);
     }
-    // Uncalibrated first visit: Record shows behind its "Calibrate first" cover.
     await assertVisible(
       driver,
       await driver.findElement(By.css('button[aria-label="Start recording"]')),
       "Record control",
-      "Calibrate first to play",
-    );
-
-    // Dev mode counts as calibrated, so Record itself must be on top.
-    await open(driver, "/?dev=1");
-    await assertVisible(
-      driver,
-      await driver.wait(
-        until.elementLocated(By.css('button[aria-label="Start recording"]')),
-        TIMEOUT,
-      ),
-      "Record control (dev mode)",
     );
   } finally {
     await driver.quit();
@@ -188,28 +171,41 @@ async function waitForPath(driver, path, from) {
   );
 }
 
+// Calibration moved onto Home (#312).
 async function checkCalibrationNav(viewport) {
   const driver = await newDriver(viewport);
   try {
     await open(driver, "/");
     await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
+    await driver.get(base + "/calibration");
+    await waitForPath(driver, "/", "/calibration");
+    await driver.wait(until.elementLocated(By.css('nav[aria-label="Main"]')), TIMEOUT);
+    for (const path of ["/", "/about"]) {
+      if (path !== "/") await open(driver, path);
+      const stale = await driver.findElements(
+        By.xpath('//nav[@aria-label="Main"]/*[normalize-space(.)="Calibration"]'),
+      );
+      assert.equal(stale.length, 0, `${path} still shows a Calibration tab`);
+    }
+
     await open(driver, "/");
-    // A slow CPU stalled this navigation behind home CV work (#260).
-    await driver.sendDevToolsCommand("Emulation.setCPUThrottlingRate", { rate: 6 });
-    await navTab(driver, "Calibration").click();
-    await driver.wait(
-      until.elementLocated(By.css('[role="dialog"][aria-labelledby="calibration-intro-title"]')),
+    const scan = await driver.wait(
+      until.elementLocated(By.xpath('//*[@data-tour="scan"]//button[normalize-space(.)="Scan keyboard"]')),
       TIMEOUT,
     );
-    await driver.findElement(By.xpath('//button[normalize-space(.)="Begin calibration"]')).click();
-    await waitForPath(driver, "/calibration", "Begin calibration");
-    await driver.sendDevToolsCommand("Emulation.setCPUThrottlingRate", { rate: 1 });
-    const active = await navTab(driver, "Calibration");
-    assert.equal(await active.getAttribute("aria-current"), "page");
+    // The camera status overlay covers the stage until the camera is ready.
+    await driver.wait(until.elementLocated(By.css('[data-vision-state="ready"]')), TIMEOUT);
+    await assertVisible(driver, scan, "Scan keyboard");
 
-    await open(driver, "/about");
-    await navTab(driver, "Calibration").click();
-    await waitForPath(driver, "/calibration", "the About tab");
+    const trigger = await driver.findElement(By.css('button[aria-label^="Keyboard: "]'));
+    await assertVisible(driver, trigger, "Keyboard popover trigger");
+    await trigger.click();
+    await driver.wait(async () => (await trigger.getAttribute("aria-expanded")) === "true", TIMEOUT,
+      "Keyboard popover did not open");
+    const panel = await driver.findElement(By.css('[role="group"][aria-label="Keyboard"]'));
+    for (const id of ["keyboard-profile", "octave-count", "paper-octaves"]) {
+      assert(await panel.findElement(By.id(id)).isDisplayed(), `#${id} hidden in the Keyboard popover`);
+    }
   } finally {
     await driver.quit();
   }
@@ -252,10 +248,11 @@ async function checkTutorial(viewport) {
     await press("Next");
     await press("Next");
     await cardStill();
+    assert.equal(await tour.findElement(By.css("h2")).getText(), "Scan the keyboard");
     const next = tour.findElement(By.xpath('.//button[normalize-space(.)="Next"]'));
-    assert.equal(await next.isEnabled(), false, "Next must wait for the scan");
+    assert.equal(await next.isEnabled(), false, "Next must wait for the keyboard scan");
 
-    // Dev mode counts as calibrated, so every step is reachable.
+    // Dev mode skips the scan and sound waits, so every step is reachable.
     await openTour("/?dev=1&tutorial=1");
     for (const [flow, targets] of TOUR) {
       await cardStill();
@@ -504,7 +501,7 @@ async function record(id, key, check, describe) {
 for (const viewport of VIEWPORTS) {
   const name = viewportName(viewport);
   await record("3.1.1", name, () => checkFirstLoadControls(viewport), () =>
-    "Calibration, Tutorial, About and Record visible without scrolling");
+    "Tutorial, About and Record visible without scrolling");
   await record("3.1.2", name, () => checkStableTabs(viewport), (tabs) =>
     `tabs fixed across ${NAV_PAGES.join(", ")}: ` +
     TABS.map((label) => `${label} ${tabs[label].join(",")}`).join("; "));
@@ -526,7 +523,7 @@ await record("6.1.1", viewportName(VIEWPORTS[1]), () => checkDocumentationNav(VI
 await record("6.1.2", viewportName(VIEWPORTS[1]), () => checkDocumentationContent(VIEWPORTS[1]), (page) =>
   `${page.flows} flows, ${page.steps} steps, sheet picture loads, /documentation opens the tutorial, Pedal help opens the pedal flow, no starter content, no sideways scroll`);
 await record("6.2.1", viewportName(VIEWPORTS[1]), () => checkCalibrationNav(VIEWPORTS[1]), () =>
-  "home tab → intro → Begin calibration and About tab both reach /calibration");
+  "/calibration redirects to /, no Calibration tab, Scan keyboard and the Keyboard popover are reachable on Home");
 
 console.log(JSON.stringify(results, null, 2));
 if (failed) process.exit(1);

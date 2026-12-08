@@ -26,12 +26,12 @@ const PAGES = {
     const status = page.locator('[data-vision-state]:not([data-vision-state="loading"])');
     await status.waitFor({ state: "attached", timeout: INIT_TIMEOUT });
     assert.equal(await status.getAttribute("data-vision-state"), "ready");
-    // Uncalibrated home hides reference controls until calibration exists.
-    assert.equal(await page.getByRole("button", { name: "Scan keyboard", exact: true }).count(), 0);
+    // Scanning on Home is the only setup step (#312).
+    assert.equal(await page.getByRole("button", { name: "Scan keyboard", exact: true }).count(), 1);
   },
   "/calibration": async (page) => {
-    await page.getByRole("progressbar", { name: "Calibration progress" }).waitFor();
-    await page.getByText("Step 1: Pick your keyboard", { exact: true }).waitFor();
+    // The calibration page is gone; its URL lands on Home (#312).
+    assert.equal(page.url(), base + "/");
   },
   "/audio": async (page) => {
     await page.getByRole("heading", { name: "Audio check", exact: true }).waitFor();
@@ -117,7 +117,7 @@ async function checkPianoSheetDownloads(context) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addInitScript(() => localStorage.setItem("hasVisited", "true"));
-  for (const path of ["/", "/calibration", "/tutorial"]) {
+  for (const path of ["/", "/about", "/tutorial"]) {
     await page.goto(base + path);
     const label = "Print piano sheets";
     const onTour = path === "/tutorial";
@@ -139,7 +139,7 @@ async function checkPianoSheetDownloads(context) {
     assert.equal(page.url(), base + (onTour ? "/" : path));
   }
   await page.close();
-  results.pianoSheets = "matching ZIP downloads from home, calibration and tutorial at 320px";
+  results.pianoSheets = "matching ZIP downloads from home, about and tutorial at 320px";
 }
 
 // Recovery means the overlay is gone and the preview shows the new stream's
@@ -179,9 +179,10 @@ async function checkCameraRecovery(browser) {
       });
     };
   });
+  await context.addInitScript(() => localStorage.setItem("hasVisited", "true"));
   const page = await context.newPage();
-  // Calibration renders the camera status overlay (home overlays: #112).
-  await page.goto(base + "/calibration");
+  // Home renders the camera status overlay (#112).
+  await page.goto(base + "/");
   const status = page.getByRole("status");
   await status.filter({ hasText: "Camera access blocked" }).waitFor();
   await page.getByRole("button", { name: "Try again" }).click();

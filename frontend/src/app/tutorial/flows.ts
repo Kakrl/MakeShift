@@ -40,7 +40,7 @@ export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
       {
         target: "camera",
         title: "Position the paper in camera view",
-        body: "Tilt your screen down until all four markers show.",
+        body: "Tape down loose edges without covering the markers. Tilt your screen down until all four markers show.",
         lookDown: true,
       },
       {
@@ -105,10 +105,3 @@ export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
 ];
 
 export type TourStart = { flowId: FlowId; index: number };
-
-export function isTourStart(value: unknown): value is TourStart {
-  if (typeof value !== "object" || value === null) return false;
-  const { flowId, index } = value as Record<string, unknown>;
-  const flow = FLOWS.find(({ id }) => id === flowId);
-  return !!flow && Number.isInteger(index) && flow.steps[index as number] !== undefined;
-}

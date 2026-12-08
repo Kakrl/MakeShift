@@ -1,90 +1,90 @@
-# Vision setup calibration (#87, #297)
+# Sheet setup on Home (#87, #297, #312)
 
-Calibration has three guided steps: keyboard setup, lighting, and an explicit
-empty-keyboard reference capture. The page uses `VisionCameraPipeline` and the
-same module worker as Home. MediaPipe, OpenCV.js, hand poses and hand-depth
-calibration are no longer part of the frontend.
+There is no separate calibration page or saved calibration. #312 removed the
+three-step `/calibration` flow, the `makeshift.calibration.v2` record and the
+sheet-alignment legend. `/calibration` now permanently redirects to `/`.
 
-## Guided flow
+## Setup on Home
 
-1. Select 1–3 playable octaves and assembled paper coverage. Home's **Lowest C**
-   control sets the starting pitch. Named profiles keep their stored pitch and
-   physical settings. Profile
-   corners are reference information and never bypass a new capture.
-2. Check lighting against the existing mean-luminance guidance. This is image
-   brightness, not a lux measurement or a guarantee of detector accuracy.
-3. Show all four markers, remove hands and other objects, and select **Capture
-   reference**. Advance only after Vision accepts the capture and the frontend
-   validates its camera, layout and ordered marker geometry. A blocked request
-   offers retry; a worker failure offers **Reload tracker**.
+1. Pick the keyboard in Home's **Keyboard** popover
+   ([`KeyboardSettings.tsx`](../frontend/src/app/KeyboardSettings.tsx)):
+   1 to 3 playable octaves, assembled paper coverage and named profiles. The
+   **Lowest C** control sets the starting pitch. Profiles still use
+   `makeshift:calibration-profiles:v1` through
+   [`calibrationProfiles.ts`](../frontend/src/lib/calibrationProfiles.ts).
+2. Home shows a too bright or too dark alert over the camera
+   ([`useLighting.ts`](../frontend/src/app/useLighting.ts),
+   [`lighting.ts`](../frontend/src/app/lighting.ts)). It samples mean frame
+   luminance once a second. This is image brightness, not a lux measurement or
+   a guarantee of detector accuracy.
+3. Show all four markers, clear the keyboard, and select **Scan keyboard**.
+   Vision blocks the scan if a marker is missing or invalid, a key is held, or a
+   fingertip is on the keyboard. The status then says what to fix.
+4. Select **Turn on sound** once tracking is ready.
 
-The first reference relies on the user's empty-keyboard confirmation. Vision
-cannot independently prove that its first reference contains no fingers.
-Capture, reference updates and processing follow the [WASM contract](../backend/cv_wasm_interface.md).
-Vision currently accepts one octave parameter, so paper and playable octave
-counts must match. An overridden paper mismatch can still be represented in
-layout preferences, but Vision rejects capture for that configuration.
+The scan relies on the user's empty-keyboard confirmation. Vision cannot
+independently prove that its reference contains no fingers. Capture, reference
+updates and processing follow the [WASM contract](../backend/cv_wasm_interface.md).
+Vision accepts one octave parameter, so paper and playable octave counts must
+match. An overridden paper mismatch can still be stored in layout preferences.
 
-Select **Next Step** to review, then **Start Playing** to save and return Home.
-The review screen says setup is validated, not that it has already been saved.
+## Readiness
 
-## Saved setup versus live reference
+[`CVOverlayCoordinator.tsx`](../frontend/src/app/CVOverlayCoordinator.tsx)
+passes each Vision frame's camera signature and reference marker centers to
+`LiveSession.observeSheet(camera, corners)`
+([`liveSession.ts`](../frontend/src/events/liveSession.ts)). A complete live
+marker scan of the selected layout readies the sheet. Notes still need fresh
+tracking and a separate **Turn on sound** gesture.
 
-`frontend/src/cv/calibration.ts` validates `CalibrationResult` version 2, stored
-under `makeshift.calibration.v2`:
+`observeSheet` reports one sheet reason when the checks fail:
 
-- Coordinate convention: `unmirrored-frame-pixels/marker-unit-square`.
-- Sheet revision `aruco-0-3-white-keys-v1` and marker centers ordered 0/1/2/3
-  (top-left, top-right, bottom-right, bottom-left).
-- Camera device ID, decoded frame dimensions and facing mode.
-- Keyboard layout and paper configuration, including the starting MIDI note
-  at save time for compatibility with existing records.
-- Detector revision `vision-reference-v1`.
+- `camera-unavailable`: no live camera signature.
+- `layout-changed`: a physical layout change, or a layout that is not usable.
+- `markers-unavailable`: no valid marker corners yet, or they were lost.
 
-The record contains no hand landmarks, depth models or reference-image bytes.
-Validation checks finite in-frame corners, positive convex winding, minimum
-area, a usable transform, camera identity and supported layout. Only recognized
-fields are retained. Storage and parse failures return an unavailable result.
+Each reason asks the user to clear the keyboard and select **Scan keyboard**,
+or to reconnect the camera. No message sends the user to a calibration step.
 
-A reference image and press anchors belong to one Vision instance. Leaving
-calibration destroys that worker. **Home must capture its own reference:** clear
-the keyboard, select **Scan keyboard**, then **Turn on sound**. Reload, camera
-loss/change, reset and geometry changes also require a new live reference.
-Persisted setup alone never makes tracking or audio ready.
+## What `cv/calibration.ts` still does
 
-## Compatibility and recovery
+[`calibration.ts`](../frontend/src/cv/calibration.ts) only holds camera and
+marker geometry checks:
 
-Home compares the saved camera, physical layout and marker geometry against the accepted
-Vision geometry. The existing 1% frame-diagonal corner tolerance remains a
-provisional jitter allowance, not a physical accuracy claim. Vision retains
-its old reference/geometry on a blocked periodic refresh; returned geometry is
-the accepted reference geometry, not a fresh independent marker observation.
-Automatic checks run on Vision's monotonic clock every ten seconds. Sheet
-movement may therefore remain undetected between successful checks.
+- `PAGE_CORNERS`: the marker unit square, ordered top-left, top-right,
+  bottom-right, bottom-left.
+- `CameraSignature`, `cameraSignature` and `validCamera`: device ID, decoded
+  frame size and facing mode, read only from a live track with decoded video.
+- `validCorners`: four finite in-frame corners, positive convex winding,
+  minimum area and a finite homography onto `PAGE_CORNERS`.
+
+It stores nothing.
+
+## Recovery
+
+A reference image and press anchors belong to one Vision instance. Reload,
+camera loss, backgrounding, reset and physical layout changes need a new scan.
+Pitch-only changes keep the scan and the live reference. Vision retains its
+old reference on a blocked periodic refresh. Returned geometry is the accepted
+reference geometry, not a fresh independent marker observation.
 
 A successful reference revision clears the producer's old key snapshot.
-Camera/source loss, stale results, worker errors and configuration invalidation
-release held notes and reject old-session input. Audio activation remains a
-separate user action. MIDI and feedback consume the accepted events after audio.
-
-Returning to an earlier calibration step drops the captured setup. Camera and
-layout are revalidated before saving; backgrounding clears the pending result.
-Physical layout changes discard pending captures and restart setup. Pitch
-changes preserve captures, saved calibration and the live reference.
-Storage failure keeps the review screen open with retry and restart actions.
+Camera loss, stale results, worker errors and layout invalidation release held
+notes and reject old-session input. MIDI and feedback consume accepted events
+after audio.
 
 ## Older browser data
 
-Version 1 landmark records and `depthCalibrationLines` cannot seed Vision and
-are not migrated into a ready state. Users calibrate again. Geometry changes
-remove both old keys and the current setup record; no global storage clear is
-performed. Named profiles and recordings retain their existing formats.
+Old `makeshift.calibration.v2`, `makeshift.calibration.v1` and
+`depthCalibrationLines` keys are ignored. Nothing reads, writes or clears them.
+Named profiles and recordings keep their existing formats.
 
 ## Verification
 
-The workflow tests cover explicit capture/retry, invalid geometry, persistence
-failure, camera/configuration changes, stale callbacks, background invalidation,
-worker reload and profiles. Geometry/storage and live-session tests retain
-compatibility and note-release coverage. See the [inventory](../tests/verification_test_inventory.md)
-and [current execution record](../tests/README.md#frontend-cv-cleanup-297).
+`calibration.test.ts` covers camera signatures and marker corners.
+`liveSession.test.ts` covers `observeSheet` readiness, reasons and note
+release. Home, recording, tutorial and browser suites cover the scan control
+and the `/calibration` redirect. See the
+[inventory](../tests/verification_test_inventory.md) and the
+[#312 record](../tests/README.md#automatic-sheet-setup-on-home-issue-312).
 Synthetic tests do not establish physical contact accuracy or acoustic latency.

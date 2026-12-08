@@ -51,7 +51,7 @@ File locations: [repository map in `AGENTS.md`](../AGENTS.md#repository-map).
 | Route | Page |
 | :--- | :--- |
 | `/` | Main play screen: camera, overlays, recording, pedals |
-| `/calibration` | Keyboard setup, lighting and empty-reference calibration |
+| `/calibration` | Permanently redirects to `/`; the calibration page was removed in #312 |
 | `/audio` | Sound check |
 | `/tutorial` | Redirects to `/?tutorial=1`, which opens the tutorial and in-app docs over Home (requirement 6.1) |
 | `/documentation` | Redirects to `/tutorial` |
@@ -151,7 +151,7 @@ Source: [`events/liveSession.ts`](../frontend/src/events/liveSession.ts).
 | :--- | :--- |
 | `stopped` | No session (initial state) |
 | `starting` | Audio starting up |
-| `ready` | Calibration, tracking and audio all good; `play()` works |
+| `ready` | Sheet scan, tracking and audio all good; `play()` works |
 | `playing` | Session open, taking notes |
 | `interrupted` | Lost readiness, layout changed, or audio invalidated |
 | `error` | Audio failed to start |
@@ -174,7 +174,7 @@ Tracking older than 500 ms (`TRACKING_TIMEOUT_MS`) counts as stale.
 | `setHidden` | `(hidden: boolean)` | Page visibility |
 | `stop` | `()` | Ends session → `stopped` |
 | `interrupt` | `(message: string)` | Ends session → `interrupted` |
-| `observeCalibration`, `observeUncalibratedSheet`, `observeTracking`, `trackingFailed` | | CV inputs that move it in and out of `ready` |
+| `observeSheet`, `observeTracking`, `trackingFailed` | `observeSheet(camera, corners)` | CV inputs that move it in and out of `ready` |
 
 #### Chromatic key producer
 
@@ -376,7 +376,7 @@ infisical run --env=dev -- npm run dev
 
 | Parameter | Effect | Works in |
 | :--- | :--- | :--- |
-| `?dev=1` | Skips saved calibration; live marker geometry alone decides if you can play | Local and preview, not production |
+| `?dev=1` | Shows tracking debug, skips the welcome screen and lets the tutorial skip its scan and sound waits | Local and preview, not production |
 | `?mock=1` (or any value) | Shared recordings UI loads sample songs instead of the API | All builds |
 | `?mock=empty` | Empty list | All builds |
 | `?mock=error` | Error state | All builds |
@@ -466,7 +466,7 @@ interface KeyboardLayout {
 | Default | `{ octaves: 1, startingMidi: 48, whiteKeys: 8 }` (C3–C4) |
 | Valid | `startingMidi + 12 * octaves ≤ 127` |
 | Usable | Valid, and `octaves ≤ paperOctaves` or `paperFitOverride` |
-| On change | Clears saved and depth calibration; interrupts the live session |
+| On change | Physical changes interrupt the live session and need a new scan; pitch-only changes keep it |
 
 ### Sheet dimensions
 
@@ -519,51 +519,35 @@ Black keys:
 
 ## Calibration
 
-Calibration validates camera/layout/sheet geometry through an explicit empty-keyboard
-Vision capture. Home owns a separate worker and captures its own playing reference.
+There is no separate calibration step or saved calibration (#312). On Home,
+**Scan keyboard** asks Vision to capture an empty-keyboard reference. Vision
+blocks the scan if a marker is missing, a key is held, or a fingertip is on the
+keyboard. Each accepted Vision frame then reports the reference marker centers,
+and `LiveSession.observeSheet(camera, corners)` readies the sheet when the live
+camera, the four corners and the selected layout pass the checks below.
 
-Source: [`cv/calibration.ts`](../frontend/src/cv/calibration.ts).
+Source: [`cv/calibration.ts`](../frontend/src/cv/calibration.ts),
+[`events/liveSession.ts`](../frontend/src/events/liveSession.ts).
 Details: [`docs/calibration.md`](calibration.md).
 
-### `CalibrationResult`
-
-```ts
-interface CalibrationResult {
-  version: 2;
-  coordinates: "unmirrored-frame-pixels/marker-unit-square";
-  sheet: "aruco-0-3-white-keys-v1";
-  camera: { deviceId: string; width: number; height: number; facingMode: string };
-  layout: KeyboardLayout;
-  corners: { x: number; y: number }[];
-  detector: "vision-reference-v1";
-}
-```
-
-Saved under `makeshift.calibration.v2`. Reference-image bytes and press anchors
-remain inside one worker instance and cannot be restored from this record.
-Version 1 landmark records require recapture; profiles and recordings persist.
-
-### Reuse checks
-
-`compatibleCalibration` reuses a saved calibration only if every check passes.
-Otherwise you recalibrate.
+### Sheet checks
 
 | Check | Rule |
 | :--- | :--- |
-| Shape | Passes `validateCalibration` |
-| Sheet | Same `sheet` ID |
-| Camera | Same `deviceId`, `width`, `height`, `facingMode` |
-| Layout | `sameLayout` as current, and still usable |
-| Corners | Each within 1% of the frame diagonal of the live marker corners |
+| Camera | `cameraSignature` reads a live video track with decoded frames: non-empty `deviceId`, positive integer `width` and `height`, and `facingMode` |
+| Corners | `validCorners`: four finite points inside the frame, positive convex winding, minimum area, and a finite homography onto `PAGE_CORNERS` |
+| Layout | `usableLayout` for the selected keyboard |
 
-### What clears it
+### Readiness reasons
 
-| Action | Effect |
+| Reason | When |
 | :--- | :--- |
-| Changing the keyboard layout | Clears saved and depth calibration; interrupts the live session |
-| Switching camera or resolution | Fails the camera check; recalibrate |
-| Moving the sheet | Fails the corner check once markers drift past 1% |
-| `?dev=1` | Ignores saved calibration for that page load |
+| `camera-unavailable` | No live camera signature |
+| `layout-changed` | The physical layout changed, or the selected layout is not usable |
+| `markers-unavailable` | No valid live marker corners yet, or they were lost |
+
+A physical layout change, camera loss or reload needs a new scan. A pitch-only
+change keeps the scan. Old `makeshift.calibration.v2` records are ignored.
 
 ---
 
@@ -645,15 +629,14 @@ All client data is in `localStorage`. Helpers:
 | Key | Holds | Owner |
 | :--- | :--- | :--- |
 | `makeshift:keyboard-layout:v1` | `KeyboardLayout` | [`lib/keyboardSettings.ts`](../frontend/src/lib/keyboardSettings.ts) |
-| `makeshift:calibration-profiles:v1` | Named step 1 profiles (`CalibrationProfile[]`): `octaves`, `startingNote`, paper fields, optional corners | [`lib/calibrationProfiles.ts`](../frontend/src/lib/calibrationProfiles.ts) |
+| `makeshift:calibration-profiles:v1` | Named keyboard profiles from Home's Keyboard popover (`CalibrationProfile[]`): `octaves`, `startingNote`, paper fields, optional corners | [`lib/calibrationProfiles.ts`](../frontend/src/lib/calibrationProfiles.ts) |
 | `makeshift:playback-settings:v1` | `{ tempo, metronome }` | [`app/page.tsx`](../frontend/src/app/page.tsx) |
 | `makeshift:pedal-bindings:v1` | Pedal `Bindings` ([Pedals](#pedals)) | [`app/PedalControls.tsx`](../frontend/src/app/PedalControls.tsx) |
 | `makeshift:recordings:v1` | Local recordings library (`Recording[]`) | [`app/midi/recordingsLibrary.ts`](../frontend/src/app/midi/recordingsLibrary.ts) |
 | `makeshift:take-shares:v1` | Take ID → `{ id, deleteToken, mock? }`. Clearing it loses delete access | [`app/share/shareStore.ts`](../frontend/src/app/share/shareStore.ts) |
 | `makeshift:profile:v1` | Device profile | [`lib/deviceProfile.ts`](../frontend/src/lib/deviceProfile.ts) |
 | `makeshift:mock-shared-recordings:v1` | `?mock=` fixtures | [`app/share/mockShareStore.ts`](../frontend/src/app/share/mockShareStore.ts) |
-| `makeshift.calibration.v2` | Vision setup `CalibrationResult` ([Calibration](#calibration)) | [`cv/calibration.ts`](../frontend/src/cv/calibration.ts) |
-| `makeshift.calibration.v1`, `depthCalibrationLines` (obsolete) | Ignored for readiness; removed on keyboard configuration changes | [`lib/keyboardSettings.ts`](../frontend/src/lib/keyboardSettings.ts) |
+| `makeshift.calibration.v2`, `makeshift.calibration.v1`, `depthCalibrationLines` (obsolete) | Removed in #312. Nothing reads, writes or clears them | None |
 
 ---
 

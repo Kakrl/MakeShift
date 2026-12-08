@@ -55,12 +55,12 @@ positions, Z values, knuckle spacing, and calibration curves from the raw
 input. If you take repeated captures at a position, add another record for
 that hand and position.
 
-The current calibration page captures the five positions for the right hand
-only. When calibration is completed, it prints those raw captures as JSON to
+The former calibration page (removed in #312) captured the five positions for
+the right hand only. When calibration completed, it printed those raw captures as JSON to
 the browser developer console when `DEBUG_FLAGS.landmarkersTestGather` is set
 to `true` in `frontend/src/debugFlags.ts`. The flag defaults to `false`. The
-template includes left-hand slots for the dataset, but the current calibration
-flow does not produce left-hand captures.
+template includes left-hand slots for the dataset, but that calibration
+flow did not produce left-hand captures.
 
 The calibration arrays are raw detector observations from the separate
 calibration procedure. Other frames do not need landmark arrays: the browser

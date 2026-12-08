@@ -150,30 +150,10 @@ try {
     },
     { width: empty.width, height: empty.height, emptyFile: empty.file },
   );
-  await page.goto(`${base}/calibration`);
-  await page.getByRole("button", { name: "Next step", exact: true }).click();
+  // Home scanning is the only setup step (#312).
+  await page.goto(`${base}/`);
   await page.waitForFunction(() => window.visionCameraCanvas);
-  await page.evaluate(() => {
-    const canvas = window.visionCameraCanvas;
-    const context = canvas.getContext("2d");
-    context.fillStyle = "rgb(128, 128, 128)";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-  });
-  await page.getByRole("button", { name: "Next step", exact: true }).click();
   await page.evaluate(name => window.showVisionFrame(name), empty.file);
-  await page.locator('[data-vision-calibration="ready"]').waitFor();
-  assert.equal(await page.getByRole("button", { name: "Next step", exact: true }).count(), 0);
-  await page.getByRole("button", { name: "Capture reference", exact: true }).click();
-  await page.getByText("Sheet geometry validated", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Next step", exact: true }).click();
-  assert.equal(await page.evaluate(() => localStorage.getItem("makeshift.calibration.v2")), null);
-  await page.screenshot({ path: path.join(directory, "calibration-review.png") });
-  await page.getByRole("button", { name: "Start Playing", exact: true }).click();
-  await page.waitForURL(`${base}/`);
-  const calibration = await page.evaluate(() => JSON.parse(localStorage.getItem("makeshift.calibration.v2")));
-  assert.equal(calibration.version, 2);
-  assert.equal(calibration.detector, "vision-reference-v1");
-  assert.equal(calibration.contact, undefined);
 
   await page.locator('[data-vision-state="ready"]').waitFor();
   await page
@@ -276,7 +256,7 @@ try {
   assert.deepEqual(errors, []);
   assert(
     !requests.some((url) => /hand_landmarker|jsdelivr|opencv/.test(url)),
-    "Calibration and Home must not load the old detector",
+    "Home must not load the old detector",
   );
   assert(
     requests.slice(before).every((url) => /vision-fixtures|favicon/.test(url)),
@@ -334,7 +314,7 @@ try {
       browser: browser.version(),
       note,
       checks:
-        "three-step calibration and version 2 save → separate Home reference → real Vision worker/audio worklet; blocked reference, hold, release, recapture, camera loss; encoded video replay and legacy-sidecar rejection",
+        "Home reference scan → real Vision worker/audio worklet; blocked reference, hold, release, recapture, camera loss; encoded video replay and legacy-sidecar rejection",
       fixtures: directory,
     }),
   );

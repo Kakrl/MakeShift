@@ -1,4 +1,4 @@
-> Historical design: the frontend landmark/depth pipeline described here was removed in #297. See [current calibration](calibration.md) and [Vision](cv_wasm.md).
+> Historical design: the frontend landmark/depth pipeline described here was removed in #297. The calibration page was removed in #312. See [current sheet setup](calibration.md) and [Vision](cv_wasm.md).
 
 # Knuckle eligibility boundary
 
@@ -26,7 +26,7 @@ The principal code is:
 - [`depthCalibration.ts`](../frontend/src/cv/depthCalibration.ts): MCP spacing,
   capture samples, model construction, persistence, and
   `getKnuckleBoundaryY` interpolation.
-- [`calibration/page.tsx`](../frontend/src/app/calibration/page.tsx): button
+- `calibration/page.tsx` (removed in #312): button
   capture flow and construction of observations from normalized fingertip
   image Y values.
 - [`contactPipeline.ts`](../frontend/src/cv/contactPipeline.ts): runtime

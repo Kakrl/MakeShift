@@ -36,7 +36,7 @@ flowchart TB
     subgraph Browser["Player's browser"]
         UI["React UI and session controls"]
         Camera["Bounded webcam frame capture"] --> CV["Vision WASM worker: reference, markers, contact and key lookup"]
-        Calibration["Validated setup and keyboard layout"] --> CV
+        Setup["Keyboard layout and live marker scan"] --> CV
         CV --> Producer["Chromatic snapshot producer"]
         Producer --> Events["Validated musical event session"]
         UI --> Events
@@ -74,7 +74,7 @@ holding up sound dispatch.
 
 ```mermaid
 flowchart LR
-    Readiness["Calibration, tracking and audio readiness"] --> Session
+    Readiness["Sheet scan, tracking and audio readiness"] --> Session
     Producer["Session-bound key event producer"] --> Session["Validate identity, ordering and input gate"]
     Session --> Audio["Immediate audio dispatch"]
     Session --> Deferred["Deferred observers"]
@@ -86,7 +86,7 @@ flowchart LR
 
 ## Key Components
 
-### Camera, calibration, and geometry
+### Camera, sheet setup, and geometry
 
 Vision segments fingers and detects four ArUco markers in its WASM worker.
 The markers define a homography that projects the keyboard into
@@ -100,12 +100,14 @@ Printable extensions preserve key spacing as the range grows; playing beyond
 the declared paper coverage requires an explicit override. See the
 [sheet and layout contract](piano_sheet.md).
 
-[Calibration](calibration.md) saves a versioned record of the camera, frame
-dimensions, markers and layout. The three steps cover setup, lighting and an
-explicit empty-keyboard capture. Version 2 metadata cannot restore the reference
-image; Home requires a separate Scan keyboard capture. Camera or layout changes
-can invalidate these records, so compatibility checks release active notes and
-require recovery. Failed storage writes are reported to the player.
+[Sheet setup](calibration.md) happens on Home from the live marker scan.
+Nothing about the camera or marker position is saved (#312). The player sets
+the layout in the **Keyboard** popover and selects **Scan keyboard** with the
+keyboard clear. The session checks the camera, the four corners and the layout
+before playing. After that first scan, Vision re-checks the reference every
+ten seconds while no fingertips are inside the piano. Physical layout changes
+release active notes and need a new scan. Failed storage writes are reported
+to the player.
 
 ### Contact detection and velocity
 
@@ -129,7 +131,7 @@ The live producer combines fingers by key rather than emitting a separate
 note for every finger on the same key. The event and audio layers can still
 represent separate presses at the same pitch.
 
-Playing requires compatible calibration, fresh tracking, a visible page, and
+Playing requires a valid live sheet scan, fresh tracking, a visible page, and
 ready audio. Interruptions, invalid ordering, or overload clear held notes.
 Restarting creates a new session ID so delayed callbacks cannot revive old
 notes. Audio receives accepted events before MIDI and feedback, without waiting
@@ -273,7 +275,7 @@ occlusion, posture, camera angle, and motion blur affect the available evidence.
 Caching geometry reduces marker-detection work. After acquisition, scans run
 every ten seconds; missed scans retain the last usable projection. Sheet
 movement or removal can go unnoticed between checks, and a visible overlay
-does not guarantee compatible calibration.
+does not guarantee a valid sheet scan.
 
 Local processing spreads the live workload across users' devices, but each
 device must handle CV alongside the interface. The hand loop skips unchanged

@@ -1,30 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   LiveSession,
+  RECOVERY_COPY,
   TRACKING_TIMEOUT_MS,
 } from "../../frontend/src/events/liveSession";
 import type { BrowserAudio } from "../../frontend/src/app/audio/audioEngine";
-import {
-  CURRENT_LAYOUT,
-  MARKER_CHECK_INTERVAL_MS,
-  SHEET_ID,
-} from "../../frontend/src/cv/calibration";
+import { DEFAULT_LAYOUT } from "../../frontend/src/cv/keyboardLayout";
 import { createChromaticKeyProducer } from "../../frontend/src/events/chromaticKeyProducer";
 
-const calibration = () => ({
-  version: 2,
-  coordinates: "unmirrored-frame-pixels/marker-unit-square",
-  sheet: SHEET_ID,
-  camera: { deviceId: "camera", width: 1000, height: 1000, facingMode: "" },
-  layout: { ...CURRENT_LAYOUT },
-  corners: [
-    { x: 100, y: 100 },
-    { x: 900, y: 100 },
-    { x: 900, y: 900 },
-    { x: 100, y: 900 },
-  ],
-  detector: "vision-reference-v1",
-});
+const LONG_SCAN_GAP_MS = 20_000;
+const camera = () => ({ deviceId: "camera", width: 1000, height: 1000, facingMode: "" });
+const corners = () => [
+  { x: 100, y: 100 },
+  { x: 900, y: 100 },
+  { x: 900, y: 900 },
+  { x: 100, y: 900 },
+];
+const collinear = () => corners().map(p => ({ ...p, y: 100 }));
 let now: number;
 let gate: LiveSession;
 let invalidate: () => void;
@@ -67,8 +59,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 function observe() {
-  const saved = calibration();
-  gate.observeCalibration(saved, saved.camera, saved.corners);
+  gate.observeSheet(camera(), corners());
   gate.observeTracking();
 }
 async function play() {
@@ -89,30 +80,24 @@ function note(id: string, sequence = 1) {
   };
 }
 
-it("orders background, calibration/camera/layout, tracking and audio reasons", async () => {
-  const saved = calibration();
-  expect(gate.status).toMatchObject({ reason: "calibration-missing", action: "calibrate" });
-  gate.observeCalibration({}, saved.camera, saved.corners);
-  expect(gate.status.reason).toBe("calibration-invalid");
-  gate.observeCalibration(saved, null, null);
+it("orders background, camera/layout/markers, tracking and audio reasons", async () => {
+  expect(gate.status).toMatchObject({ reason: "markers-unavailable", action: "wait", canStart: false });
+  gate.observeSheet(null, corners());
   expect(gate.status).toMatchObject({ reason: "camera-unavailable", action: "wait" });
-  for (const [field, value, reason] of [
-    ["deviceId", "other", "camera-device"], ["width", 800, "camera-dimensions"],
-    ["height", 800, "camera-dimensions"], ["facingMode", "environment", "camera-facing"],
-  ] as const) {
-    gate.observeCalibration(saved, { ...saved.camera, [field]: value }, saved.corners);
-    expect(gate.status).toMatchObject({ reason, action: "calibrate", canStart: false });
-  }
-  gate.setLayout({ ...CURRENT_LAYOUT, octaves: 2, whiteKeys: 15 });
-  gate.observeCalibration(saved, saved.camera, saved.corners);
-  expect(gate.status.reason).toBe("layout-changed");
+  gate.observeSheet(null, null);
+  expect(gate.status.reason).toBe("camera-unavailable");
+  gate.setLayout({ ...DEFAULT_LAYOUT, octaves: 2, whiteKeys: 15, paperOctaves: 1 });
+  expect(gate.observeSheet(camera(), corners())).toBe(false);
+  expect(gate.status).toMatchObject({ reason: "layout-changed", action: "wait", canStart: false });
   gate.setHidden(true);
   expect(gate.status.reason).toBe("backgrounded");
   gate.setHidden(false);
-  gate.setLayout(CURRENT_LAYOUT);
-  gate.observeCalibration(saved, saved.camera, null);
+  gate.setLayout(DEFAULT_LAYOUT);
+  gate.observeSheet(camera(), null);
+  expect(gate.status).toMatchObject({ reason: "markers-unavailable", action: "wait" });
+  gate.observeSheet(camera(), collinear());
   expect(gate.status.reason).toBe("markers-unavailable");
-  gate.observeCalibration(saved, saved.camera, saved.corners);
+  gate.observeSheet(camera(), corners());
   expect(gate.status).toMatchObject({ reason: "tracking-paused", action: "wait" });
   gate.observeTracking();
   expect(gate.status).toMatchObject({ reason: "audio-required", action: "enable-audio" });
@@ -126,34 +111,35 @@ it("orders background, calibration/camera/layout, tracking and audio reasons", a
   expect(gate.status.reason).toBe("audio-interrupted");
 });
 
-it("explains displacement and realignment without mutating calibration or replaying held input", async () => {
-  const saved = calibration();
-  const original = structuredClone(saved);
+it("never sends players to a calibration step", () => {
+  for (const message of Object.values(RECOVERY_COPY))
+    expect(message).not.toMatch(/calibrat/i);
+});
+
+it("releases held input when markers are lost and does not replay it after a fresh scan", async () => {
   const id = await play();
   gate.noteOn(id, 1, 60, 0.8);
-  gate.observeCalibration(saved, saved.camera, saved.corners.map(p => ({ ...p, x: p.x + 20 })));
-  expect(gate.status).toMatchObject({ reason: "geometry-mismatch", action: "calibrate", canStart: false });
-  expect(gate.status.message).toContain("sheet or camera");
-  expect(saved).toEqual(original);
+  expect(gate.observeSheet(camera(), null)).toBe(false);
+  expect(gate.status).toMatchObject({ reason: "markers-unavailable", action: "wait", canStart: false });
+  expect(gate.status.message).toContain("Scan keyboard");
   expect(gate.sessionId).toBeNull();
   expect(audio.releaseAll).toHaveBeenCalledTimes(1);
-  gate.observeCalibration(saved, saved.camera, saved.corners);
+  expect(gate.observeSheet(camera(), corners())).toBe(true);
   expect(gate.status).toMatchObject({ reason: "audio-required", action: "enable-audio", canStart: true });
   expect(gate.noteOn(id, 2, 62, 0.8)).toBe("stale");
   expect(audio.noteOn).toHaveBeenCalledTimes(1);
   now += TRACKING_TIMEOUT_MS;
   vi.advanceTimersByTime(TRACKING_TIMEOUT_MS);
   expect(gate.status).toMatchObject({ reason: "tracking-paused", action: "wait" });
-  expect(gate.status.message).not.toMatch(/calibrat/i);
   gate.observeTracking();
   expect(gate.status).toMatchObject({ reason: "audio-required", action: "enable-audio" });
   expect(gate.sessionId).toBeNull();
 });
 
-it("keeps initial missing calibration and idle timeouts stopped, then refreshes readiness", () => {
+it("keeps an initial missing scan and idle timeouts stopped, then refreshes readiness", () => {
   const states: string[] = [];
   gate.subscribe(() => states.push(gate.status.state));
-  gate.observeCalibration(calibration(), calibration().camera, null);
+  gate.observeSheet(camera(), null);
   expect(gate.status.state).toBe("stopped");
   observe();
   expect(gate.status).toMatchObject({ state: "stopped", canStart: true });
@@ -163,7 +149,7 @@ it("keeps initial missing calibration and idle timeouts stopped, then refreshes 
   vi.advanceTimersByTime(TRACKING_TIMEOUT_MS);
   expect(gate.status.reason).toBe("tracking-paused");
   expect(gate.status.canStart).toBe(false);
-  gate.observeCalibration(null, null, null);
+  gate.observeSheet(null, null);
   expect(states.every(state => state === "stopped")).toBe(true);
   expect(audio.releaseAll).not.toHaveBeenCalled();
   observe();
@@ -175,8 +161,8 @@ it("refreshes interrupted recovery guidance without resuming or repeating interr
   gate.noteOn(id, 1, 60, 0.8);
   gate.trackingFailed();
   expect(gate.status.reason).toBe("tracking-failed");
-  gate.observeCalibration(null, null, null);
-  expect(gate.status.reason).toBe("calibration-missing");
+  gate.observeSheet(null, null);
+  expect(gate.status.reason).toBe("camera-unavailable");
   observe();
   expect(gate.status).toMatchObject({ state: "interrupted", canStart: true });
   expect(gate.status.message).toContain("Tracking ready");
@@ -184,28 +170,24 @@ it("refreshes interrupted recovery guidance without resuming or repeating interr
   expect(audio.releaseAll).toHaveBeenCalledTimes(1);
 });
 
-it.each([null, true, {}, { ...calibration(), version: 1 }])(
-  "rejects invalid calibration %j",
-  async (value) => {
-    const saved = calibration();
-    gate.observeCalibration(value, saved.camera, saved.corners);
-    gate.observeTracking();
-    expect(await gate.prepare()).toBe(false);
-    expect(gate.play()).toBeNull();
-    expect(audio.initialize).not.toHaveBeenCalled();
-  },
-);
-it("rejects camera mismatch and requires successful tracking", async () => {
-  const saved = calibration();
-  gate.observeCalibration(
-    saved,
-    { ...saved.camera, deviceId: "other" },
-    saved.corners,
-  );
+it.each([
+  ["no camera", null, corners()],
+  ["no corners", camera(), null],
+  ["collinear corners", camera(), collinear()],
+  ["three corners", camera(), corners().slice(0, 3)],
+  ["out-of-frame corners", camera(), corners().map(p => ({ ...p, x: p.x + 200 }))],
+])("rejects a scan with %s", async (_, scanCamera, scanCorners) => {
+  expect(gate.observeSheet(scanCamera, scanCorners)).toBe(false);
   gate.observeTracking();
+  expect(gate.status.canStart).toBe(false);
   expect(await gate.prepare()).toBe(false);
+  expect(gate.play()).toBeNull();
+  expect(audio.initialize).not.toHaveBeenCalled();
+});
+it("requires successful tracking after a valid scan", async () => {
   gate = new LiveSession(audio as unknown as BrowserAudio, () => now);
-  gate.observeCalibration(saved, saved.camera, saved.corners);
+  expect(gate.observeSheet(camera(), corners())).toBe(true);
+  expect(gate.status).toMatchObject({ reason: "tracking-paused", canStart: false });
   expect(await gate.prepare()).toBe(false);
   gate.stop();
 });
@@ -213,19 +195,18 @@ it("rejects camera mismatch and requires successful tracking", async () => {
 it.each([
   { octaves: 2, startingMidi: 48, whiteKeys: 15 },
   { octaves: 1, startingMidi: 48, whiteKeys: 8, paperOctaves: 2 },
-])("releases held notes and rejects stale configuration on change to %j", async (layout) => {
+  { octaves: 2, startingMidi: 48, whiteKeys: 15, paperOctaves: 1, paperFitOverride: true },
+])("releases held notes and needs a fresh scan after a geometry change to %j", async (layout) => {
   const id = await play();
   const oldProducer = createChromaticKeyProducer(gate);
   oldProducer([0], now, id);
   gate.setLayout(layout);
-  expect(gate.status).toMatchObject({ state: "interrupted", canStart: false });
+  expect(gate.status).toMatchObject({ state: "interrupted", reason: "layout-changed", canStart: false });
   expect(audio.releaseAll).toHaveBeenCalledTimes(1);
-  const old = calibration();
-  expect(gate.observeCalibration(old, old.camera, old.corners)).toBe(false);
   gate.observeTracking();
+  expect(gate.status.reason).toBe("layout-changed");
   expect(await gate.prepare()).toBe(false);
-  const saved = { ...old, layout };
-  expect(gate.observeCalibration(saved, saved.camera, saved.corners)).toBe(true);
+  expect(gate.observeSheet(camera(), corners())).toBe(true);
   expect(await gate.prepare()).toBe(true);
   const next = gate.play()!;
   oldProducer([1], now, id);
@@ -235,12 +216,12 @@ it.each([
   expect(audio.noteOn).toHaveBeenLastCalledWith(layout.startingMidi + layout.octaves * 12, 0.45);
 });
 
-it("retunes live without losing calibration, rejects old frames and waits for held keys to release", async () => {
+it("retunes live without losing the sheet scan, rejects old frames and waits for held keys to release", async () => {
   const id = await play();
   const producer = createChromaticKeyProducer(gate);
   producer([0], now, id);
   const oldFrame = now++;
-  gate.setLayout({ ...CURRENT_LAYOUT, startingMidi: 60 });
+  gate.setLayout({ ...DEFAULT_LAYOUT, startingMidi: 60 });
   expect(audio.pauseInput).toHaveBeenCalledTimes(1);
   expect(audio.releaseAll).not.toHaveBeenCalled();
   expect(gate.sessionId).toBe(id);
@@ -287,7 +268,7 @@ it("transitions stopped -> starting -> ready -> playing -> stopped with fresh id
   expect(gate.receive(note(old, 2))).toBe("stale");
   expect(gate.receive(note(next))).toBe("accepted");
 });
-it.each(["stop", "calibration", "tracking", "hidden"])(
+it.each(["stop", "lost camera", "lost markers", "tracking", "hidden"])(
   "cancels pending startup on %s",
   async (reason) => {
     observe();
@@ -301,7 +282,8 @@ it.each(["stop", "calibration", "tracking", "hidden"])(
     const pending = gate.prepare();
     expect(await gate.prepare()).toBe(false);
     if (reason === "stop") gate.stop();
-    if (reason === "calibration") gate.observeCalibration(null, null, null);
+    if (reason === "lost camera") gate.observeSheet(null, null);
+    if (reason === "lost markers") gate.observeSheet(camera(), null);
     if (reason === "tracking") gate.trackingFailed();
     if (reason === "hidden") gate.setHidden(true);
     audio.status = "ready";
@@ -311,12 +293,12 @@ it.each(["stop", "calibration", "tracking", "hidden"])(
     expect(gate.sessionId).toBeNull();
   },
 );
-it.each(["calibration", "tracking", "audio", "timeout"])(
+it.each(["lost markers", "tracking", "audio", "timeout"])(
   "releases held notes on %s and never auto resumes",
   async (reason) => {
     const id = await play();
     gate.receive(note(id));
-    if (reason === "calibration") gate.observeCalibration(true, null, null);
+    if (reason === "lost markers") gate.observeSheet(camera(), null);
     if (reason === "tracking") gate.trackingFailed();
     if (reason === "audio") {
       audio.status = "suspended";
@@ -369,18 +351,6 @@ it("offers gesture retry after automatic resume fails", async () => {
   expect(gate.play()).toBeTruthy();
 });
 
-it("requires another gesture if the saved calibration changes while hidden", async () => {
-  await play();
-  gate.setHidden(true);
-  gate.setHidden(false);
-  const saved = calibration();
-  saved.corners[0].x += 1;
-  gate.observeCalibration(saved, saved.camera, saved.corners);
-  gate.observeTracking();
-  expect(audio.resumeAfterBackground).not.toHaveBeenCalled();
-  expect(gate.status.action).toBe("enable-audio");
-});
-
 it.each(["stop", "background", "tracking failure"] as const)(
   "ignores late foreground audio readiness after %s",
   async (cancel) => {
@@ -422,14 +392,6 @@ it("offers retry after startup failure", async () => {
   expect(await gate.prepare()).toBe(true);
   expect(gate.play()).not.toBeNull();
 });
-it("changed calibration retires a live session even when the new result is valid", async () => {
-  await play();
-  const saved = calibration();
-  saved.corners[0].x += 1;
-  gate.observeCalibration(saved, saved.camera, saved.corners);
-  expect(gate.status.state).toBe("interrupted");
-  expect(gate.sessionId).toBeNull();
-});
 it("teardown cancels timers, retires notes and ignores late input", async () => {
   const id = await play();
   gate.receive(note(id));
@@ -448,13 +410,12 @@ it("fresh observations cannot conceal an expired interval when the timer was del
   expect(gate.sessionId).toBeNull();
   expect(audio.releaseAll).toHaveBeenCalledTimes(1);
 });
-it("fresh calibration cannot keep an unresponsive hand detector alive", async () => {
+it("a fresh sheet scan cannot keep an unresponsive hand detector alive", async () => {
   const id = await play();
   gate.receive(note(id));
-  const saved = calibration();
   for (let i = 0; i < 4; i++) {
     now += 100;
-    gate.observeCalibration(saved, saved.camera, saved.corners);
+    gate.observeSheet(camera(), corners());
     vi.advanceTimersByTime(100);
   }
   now += 100;
@@ -493,7 +454,7 @@ it("stays ready through one missed marker scan when the next ten-second scan suc
   await play();
   for (
     let elapsed = 100;
-    elapsed <= MARKER_CHECK_INTERVAL_MS * 2;
+    elapsed <= LONG_SCAN_GAP_MS;
     elapsed += 100
   ) {
     now += 100;
@@ -501,22 +462,16 @@ it("stays ready through one missed marker scan when the next ten-second scan suc
     gate.observeTracking();
   }
   expect(gate.status.state).toBe("playing");
-  expect(
-    gate.observeCalibration(
-      calibration(),
-      calibration().camera,
-      calibration().corners,
-    ),
-  ).toBe(true);
+  expect(gate.observeSheet(camera(), corners())).toBe(true);
   expect(gate.status.state).toBe("playing");
 });
 
-it("keeps calibration valid across unlimited missed marker scans while tracking stays fresh", async () => {
+it("keeps the sheet ready across unlimited missed marker scans while tracking stays fresh", async () => {
   const id = await play();
   gate.noteOn(id, 1, 60, 0.8);
   for (
     let elapsed = 100;
-    elapsed <= MARKER_CHECK_INTERVAL_MS * 5;
+    elapsed <= LONG_SCAN_GAP_MS * 2.5;
     elapsed += 100
   ) {
     now += 100;
@@ -537,23 +492,21 @@ it("accepts marker detector jitter beyond the old 500 ms slack with fresh hands"
     vi.advanceTimersByTime(100);
     gate.observeTracking();
   }
-  const saved = calibration();
-  expect(gate.observeCalibration(saved, saved.camera, saved.corners)).toBe(true);
+  expect(gate.observeSheet(camera(), corners())).toBe(true);
   expect(gate.status.state).toBe("playing");
   expect(gate.sessionId).toBe(id);
   expect(audio.releaseAll).not.toHaveBeenCalled();
-  expect(gate.observeCalibration(null, saved.camera, saved.corners)).toBe(false);
+  expect(gate.observeSheet(camera(), null)).toBe(false);
   expect(gate.status.canStart).toBe(false);
   expect(audio.releaseAll).toHaveBeenCalledTimes(1);
 });
 
-it("dev mode accepts live marker corners without saved calibration and still requires tracking", async () => {
-  const saved = calibration();
-  gate.observeUncalibratedSheet(saved.camera, null);
+it("a live marker scan alone readies the sheet and still requires tracking (#312)", async () => {
+  gate.observeSheet(camera(), null);
   expect(gate.status).toMatchObject({ reason: "markers-unavailable", action: "wait" });
   gate.observeTracking();
   expect(gate.status.canStart).toBe(false);
-  expect(gate.observeUncalibratedSheet(saved.camera, saved.corners)).toBe(true);
+  expect(gate.observeSheet(camera(), corners())).toBe(true);
   expect(gate.status.canStart).toBe(true);
   now += TRACKING_TIMEOUT_MS;
   expect(gate.status.canStart).toBe(false);

@@ -88,7 +88,7 @@ export class VisionCameraPipeline {
       paperOctaves(this.options.layout) !== this.options.layout.octaves
     ) {
       this.fail(
-        "Vision requires matching paper and keyboard octave counts. Select matching counts in Calibration.",
+        "Vision requires matching paper and keyboard octave counts. Select matching counts under Keyboard.",
       );
       return;
     }

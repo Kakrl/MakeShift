@@ -8,13 +8,12 @@ import { fitsBeside, placeCard } from "../../frontend/src/app/tutorial/placeCard
 
 const onClose = vi.fn();
 
-const onCalibrate = vi.fn();
 const onTurnOnSound = vi.fn();
 
 const READY = { scan: true, sound: true };
 
-function open(flow: string | null = "setup", firstVisit = false, ready = READY, calibrate?: typeof onCalibrate) {
-  const view = render(createElement(Walkthrough, { onClose, firstVisit, ready, onCalibrate: calibrate, onTurnOnSound }));
+function open(flow: string | null = "setup", firstVisit = false, ready = READY) {
+  const view = render(createElement(Walkthrough, { onClose, firstVisit, ready, onTurnOnSound }));
   if (flow) fireEvent.click(document.querySelector(`[data-flow="${flow}"]`)!);
   return view;
 }
@@ -31,7 +30,6 @@ function addTarget(name: string) {
 afterEach(() => {
   cleanup();
   onClose.mockReset();
-  onCalibrate.mockReset();
   onTurnOnSound.mockReset();
   document.body.replaceChildren();
 });
@@ -45,7 +43,7 @@ describe("tutorial flows (#310)", () => {
     const { steps } = FLOWS[0];
     expect(steps[0].title).toBe("Download and print the paper piano sheet");
     expect(steps.map(({ target }) => target)).toEqual(["print", "camera", "scan", "sound"]);
-    expect(steps[1].body).toBe("Tilt your screen down until all four markers show.");
+    expect(steps[1].body).toBe("Tape down loose edges without covering the markers. Tilt your screen down until all four markers show.");
   });
 
   it("points the camera down only on the last pedal step", () => {
@@ -137,28 +135,6 @@ describe("walkthrough (#310)", () => {
     fireEvent.click(screen.getByText("Back"));
     view.rerender(createElement(Walkthrough, { onClose, ready: READY, onTurnOnSound }));
     expect(screen.getByRole("heading", { name: /^Position/ })).toBeTruthy();
-  });
-
-  it("sends an uncalibrated player to calibrate from the scan step (#325 review)", () => {
-    const scan = addTarget("scan");
-    addTarget("camera");
-    const view = open("setup", false, { ...READY, scan: false }, onCalibrate);
-    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByText("Next"));
-    const dialog = screen.getByRole("dialog");
-    expect(screen.getByRole("heading", { name: "Scan the keyboard" })).toBeTruthy();
-    expect(screen.getByText<HTMLButtonElement>("Next").disabled).toBe(true);
-    // Scan is hidden until calibrated, so the camera is lit.
-    expect(document.querySelector("[data-tour-active]")?.getAttribute("data-tour")).toBe("camera");
-
-    fireEvent.click(screen.getByRole("button", { name: "Scan keyboard" }));
-    fireEvent.keyDown(dialog, { key: "Enter" });
-    expect(onCalibrate.mock.calls).toEqual([[{ flowId: "setup", index: 2 }], [{ flowId: "setup", index: 2 }]]);
-    expect(scan).not.toHaveBeenCalled();
-
-    view.rerender(createElement(Walkthrough, { onClose, ready: { ...READY, scan: false }, onTurnOnSound }));
-    expect(document.querySelector("[data-tour-active]")?.getAttribute("data-tour")).toBe("scan");
-    fireEvent.click(screen.getByRole("button", { name: "Scan keyboard" }));
-    expect(scan).toHaveBeenCalledOnce();
   });
 
   it("shows the laptop tilting only when the player must look down", () => {
@@ -313,7 +289,7 @@ describe("read aloud (#310)", () => {
     expect(spoken()).toEqual([]);
     expect(screen.queryByRole("button", { name: /voice/ })).toBeNull();
     fireEvent.click(screen.getByText("Next"));
-    const line = "Position the paper in camera view. Tilt your screen down until all four markers show. Press Enter to go to the next step.";
+    const line = "Position the paper in camera view. Tape down loose edges without covering the markers. Tilt your screen down until all four markers show. Press Enter to go to the next step.";
     expect(spoken()).toEqual([line]);
     fireEvent.click(screen.getByText("Next"));
     expect(screen.queryByRole("button", { name: /voice/ })).toBeNull();
@@ -344,7 +320,7 @@ describe("read aloud (#310)", () => {
   it("says to tap, not press Enter, on a touch screen", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(hover: none) and (pointer: coarse)" }));
     toLookDown();
-    expect(spoken()).toEqual(["Position the paper in camera view. Tilt your screen down until all four markers show. Tap Next to go to the next step."]);
+    expect(spoken()).toEqual(["Position the paper in camera view. Tape down loose edges without covering the markers. Tilt your screen down until all four markers show. Tap Next to go to the next step."]);
     expect(screen.queryByText(/Enter/)).toBeNull();
     expect(screen.getByRole("button", { name: "Turn off voice" })).toBeTruthy();
   });
