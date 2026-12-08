@@ -121,7 +121,8 @@ it("releases held input when markers are lost and does not replay it after a fre
   gate.noteOn(id, 1, 60, 0.8);
   expect(gate.observeSheet(camera(), null)).toBe(false);
   expect(gate.status).toMatchObject({ reason: "markers-unavailable", action: "wait", canStart: false });
-  expect(gate.status.message).toContain("Scan keyboard");
+  // The camera pill prompts the scan, so the status line stays empty.
+  expect(gate.status.message).toBe("");
   expect(gate.sessionId).toBeNull();
   expect(audio.releaseAll).toHaveBeenCalledTimes(1);
   expect(gate.observeSheet(camera(), corners())).toBe(true);

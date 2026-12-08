@@ -20,11 +20,11 @@ try {
     const video = document.querySelector("video");
     return video?.readyState >= 2 && video.srcObject?.getVideoTracks()[0]?.readyState === "live";
   });
-  // The fake camera shows no marker sheet.
+  // The fake camera shows no marker sheet; only the camera pill prompts a scan.
   const message = "Move your hands off the paper, then select Scan keyboard.";
-  const status = page.getByRole("status").filter({ hasText: message });
-  await status.first().waitFor({ timeout: 60_000 });
-  assert.equal(await status.count(), 1);
+  const status = page.locator("[data-vision-status]").filter({ hasText: message });
+  await status.waitFor({ timeout: 60_000 });
+  assert.equal(await page.getByText(message).count(), 1);
   assert.equal(await page.getByRole("link", { name: "Calibrate", exact: true }).count(), 0);
   assert.equal(await page.getByRole("complementary", { name: "Sheet-reference alignment" }).count(), 0);
   assert.equal(await page.getByText(/calibrat/i).count(), 0);
@@ -53,5 +53,5 @@ try {
   await page.locator("[data-vision-status]").filter({ hasText: "Show all four markers." }).waitFor({ timeout: 30_000 });
   console.log(JSON.stringify({ browser: browser.version(), responsiveWidths: [320, 390, 1440],
     recoveryStatus: "passed; fake camera has no marker sheet", keyboardScan: "passed",
-    announcements: "single primary status; real screen reader untested" }, null, 2));
+    announcements: "scan prompt only in the camera pill; real screen reader untested" }, null, 2));
 } finally { await browser.close(); }

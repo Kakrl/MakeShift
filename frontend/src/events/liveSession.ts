@@ -20,7 +20,8 @@ export type ReadinessReason = SheetReason | "backgrounded" | "tracking-paused" |
 export const RECOVERY_COPY: Record<ReadinessReason, string> = {
   "camera-unavailable": "Camera unavailable. Reconnect or enable the camera to continue.",
   "layout-changed": "Keyboard changed. Move your hands off the paper, then select Scan keyboard.",
-  "markers-unavailable": "Move your hands off the paper, then select Scan keyboard.",
+  // The camera pill already prompts a scan.
+  "markers-unavailable": "",
   "backgrounded": "Playing stopped in the background. Return and wait for tracking to reconnect.",
   "tracking-paused": "Tracking paused. Keep the camera view clear while tracking reconnects.",
   "tracking-failed": "Tracking could not reconnect. Reload the tracker, then select Turn on sound when tracking is ready.",
