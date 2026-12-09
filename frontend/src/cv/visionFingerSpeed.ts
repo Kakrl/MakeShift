@@ -13,7 +13,7 @@ const AMBIGUITY_MM = 2;
 const SOFT_SPEED = 25;
 const STRONG_SPEED = 220;
 
-type MotionSegment = { startMs: number; durationMs: number; distanceMm: number };
+type MotionSegment = { startMs: number; durationMs: number; delta: Point };
 type Sample = { point: Point; sheet: Point; motion: MotionSegment[] };
 type Frame = {
   cameraTimeMs: number;
@@ -38,19 +38,36 @@ function nearestTip(point: Point, tips: readonly Sample[], limit: number) {
     }
   }
   return nearest && closest <= limit && second - closest > AMBIGUITY_MM
-    ? { tip: nearest, distance: closest }
+    ? nearest
     : null;
 }
 
 function estimateSpeed(segments: readonly MotionSegment[]) {
-  const speeds = segments.map(({ distanceMm, durationMs }) => distanceMm * 1000 / durationMs)
-    .sort((a, b) => a - b);
-  const distance = segments.reduce((sum, segment) => sum + segment.distanceMm, 0);
-  const duration = segments.reduce((sum, segment) => sum + segment.durationMs, 0);
-  const typical = speeds.length === MAX_SEGMENTS ? speeds[1] : distance * 1000 / duration;
-  // Keep some of a short burst without choosing an isolated spike at full strength.
-  const peak = Math.min(STRONG_SPEED, speeds[speeds.length - 1]);
-  return Math.max(typical, 0.55 * peak);
+  // Measure progress toward the confirmed contact point. A finger that moves
+  // away and comes back should not get two fast samples from that excursion.
+  let x = 0, y = 0;
+  let distance = 0, duration = 0;
+  const speeds = segments.map(() => 0);
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const { delta, durationMs } = segments[i];
+    const remaining = Math.hypot(x, y);
+    x += delta.x;
+    y += delta.y;
+    const progress = Math.max(0, Math.hypot(x, y) - remaining);
+    speeds[i] = progress * 1000 / durationMs;
+    distance += progress;
+    duration += durationMs;
+  }
+  const ordered = [...speeds].sort((a, b) => a - b);
+  const typical = ordered.length === MAX_SEGMENTS ? ordered[1] : distance * 1000 / duration;
+  const peak = Math.min(STRONG_SPEED, ordered[ordered.length - 1]);
+  const latest = segments.at(-1)!;
+  const before = segments.at(-2);
+  const reverses = before && latest.delta.x * before.delta.x + latest.delta.y * before.delta.y < 0;
+  // A clear burst in the contact interval carries more weight. An immediate
+  // reversal can be a tracking correction, so it retains only the bounded peak.
+  const contact = reverses ? 0 : Math.min(STRONG_SPEED, speeds[speeds.length - 1]) * 0.9;
+  return Math.max(typical, peak * 0.55, contact);
 }
 
 /** Projected approach speed is a camera-dependent proxy for physical strike speed. */
@@ -73,7 +90,7 @@ export class VisionFingerSpeed {
     frameToSheet: Homography | undefined,
     fingertips: readonly { point: Point }[],
     presses: ReadonlyMap<number, readonly Point[]>,
-  ): ReadonlyMap<number, number> {
+  ): Map<number, number> {
     const velocities = new Map<number, number>();
     const previous = this.previous;
     this.previous = null;
@@ -97,10 +114,14 @@ export class VisionFingerSpeed {
       // Vision IDs are frame-local. Match in both directions and track motion
       // independently of the contact flag, which can change during an approach.
       const match = nearestTip(tip.sheet, previous.tips, limit);
-      if (!match || nearestTip(match.tip.sheet, tips, limit)?.tip !== tip) continue;
-      tip.motion = match.tip.motion.filter(({ startMs }) => cameraTimeMs - startMs <= MOTION_WINDOW_MS)
+      if (!match || nearestTip(match.sheet, tips, limit) !== tip) continue;
+      tip.motion = match.motion.filter(({ startMs }) => cameraTimeMs - startMs <= MOTION_WINDOW_MS)
         .slice(-(MAX_SEGMENTS - 1));
-      tip.motion.push({ startMs: previous.cameraTimeMs, durationMs: elapsed, distanceMm: match.distance });
+      tip.motion.push({
+        startMs: previous.cameraTimeMs,
+        durationMs: elapsed,
+        delta: { x: tip.sheet.x - match.sheet.x, y: tip.sheet.y - match.sheet.y },
+      });
     }
 
     for (const [key, contactPoints] of presses) {

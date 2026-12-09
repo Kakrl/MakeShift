@@ -33,10 +33,10 @@ function capture(depths: number[]) {
 
 it("keeps a short fast tap louder than a slower sustained approach even if contact is delayed", () => {
   const taps = new Map([[0, [contact(hand())]]]);
-  const fast = capture([0, 0, -0.022, -0.022]);
-  const slow = capture([0, -0.004, -0.008, -0.012]);
+  const fast = capture([0, 0, 0.022, 0.022]);
+  const slow = capture([0, 0.006, 0.012, 0.018]);
   expect(fast.atPress(120, taps).get(0)).toBe(1);
-  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.366666667);
+  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.38);
   expect(fast.atPress(130, taps).size).toBe(0);
   fast.atPress(135, noPresses);
   expect(fast.atPress(140, taps).size).toBe(0);
@@ -46,7 +46,7 @@ it("keeps finger identity through hand reorder and a duplicate handedness label 
   const tracker = new LandmarkStrikeVelocity();
   const left = hand(0);
   const right = hand(0, "Right", 0.4);
-  const fastLeft = hand(-0.022, "Right");
+  const fastLeft = hand(0.022, "Right");
   tracker.observe(0, width, height, [left, right]);
   tracker.observe(40, width, height, [right, fastLeft]);
   const presses = new Map([[0, [contact(fastLeft)]], [2, [contact(fastLeft, 12)]], [4, [contact(right)]]]);
@@ -67,21 +67,39 @@ it("discounts whole-hand translation and rejects ambiguous or duplicate matches"
 
 it.each([
   ["a future result", 39],
-  ["a stale result", 116],
+  ["a stale result", 96],
 ])("leaves soft fallback to the note producer for %s", (_, at) => {
-  const tracker = capture([0, -0.022]);
+  const tracker = capture([0, 0.022]);
   expect(tracker.atPress(at, new Map([[0, [contact(hand())]]])).size).toBe(0);
+});
+
+it("does not carry a late fast-motion result into the next press", () => {
+  const taps = new Map([[0, [contact(hand())]]]);
+  const tracker = capture([0, 0]);
+  expect(tracker.atPress(80, taps).get(0)).toBe(0.3);
+  tracker.observe(80, width, height, [hand(0.022)]);
+  tracker.atPress(95, noPresses);
+  tracker.observe(120, width, height, [hand(0.022)]);
+  expect(tracker.atPress(120, taps).get(0)).toBe(0.3);
+});
+
+it("keeps retreat and older movement from making a slow contact loud", () => {
+  const taps = new Map([[0, [contact(hand())]]]);
+  const retreat = capture([0, -0.022]);
+  const oldApproach = capture([0, 0.022, 0.022, 0.022, 0.022]);
+  expect(retreat.atPress(40, taps).get(0)).toBe(0.3);
+  expect(oldApproach.atPress(160, taps).get(0)).toBe(0.3);
 });
 
 it("invalidates strike history on loss, tracking jumps, and resets", () => {
   const presses = new Map([[0, [contact(hand())]]]);
-  const lost = capture([0, -0.022]);
+  const lost = capture([0, 0.022]);
   lost.observe(80, width, height, []);
-  lost.observe(120, width, height, [hand(-0.022)]);
+  lost.observe(120, width, height, [hand(0.022)]);
   expect(lost.atPress(120, presses).size).toBe(0);
-  const jumped = capture([0, -0.022, -0.5]);
+  const jumped = capture([0, 0.022, 0.5]);
   expect(jumped.atPress(80, presses).size).toBe(0);
-  const reset = capture([0, -0.022]);
+  const reset = capture([0, 0.022]);
   reset.reset();
   expect(reset.atPress(40, presses).size).toBe(0);
 });

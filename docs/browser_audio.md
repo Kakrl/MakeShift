@@ -430,7 +430,7 @@ remembered as suppressed until keyup, for both Hold and Toggle.
 
 For new webcam notes, the confirmed target uses the matched fingertip's
 estimated onset velocity. Audio and MIDI capture use that same value, with
-0.30 as a fallback when the motion estimate is unavailable. Held notes keep their
+0.42 as a fallback when neither motion estimate is available. Held notes keep their
 onset velocity, and playback uses the velocities saved in the recording.
 See [the camera integration](cv_wasm.md) for the speed mapping and limitations.
 

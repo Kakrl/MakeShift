@@ -6,6 +6,7 @@ import {
 import type { CameraSignature } from "./calibration";
 import { createTargetPressMatcher } from "./keyboardGeometry";
 import type { TargetContact } from "./keyboardGeometry";
+import { CAMERA_FALLBACK_VELOCITY, CAMERA_SOFT_VELOCITY } from "../../public/audio/strike-velocity.js";
 import { VisionFingerSpeed } from "./visionFingerSpeed";
 import { LandmarkMotionPipeline } from "./landmarkMotionPipeline";
 import {
@@ -71,7 +72,7 @@ export class VisionCameraPipeline {
   private unavailable = true;
   private startupTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly matchTargets;
-  private readonly fingerSpeed?: VisionFingerSpeed;
+  private readonly fingerSpeed: VisionFingerSpeed;
   private readonly landmarks?: LandmarkMotionPipeline;
   private landmarkRevision?: number;
 
@@ -83,8 +84,8 @@ export class VisionCameraPipeline {
     createLandmarkMotion = () => new LandmarkMotionPipeline(),
   ) {
     this.matchTargets = createTargetPressMatcher(options.layout);
-    if (options.velocityMode === "vision") this.fingerSpeed = new VisionFingerSpeed(options.layout);
-    else this.landmarks = createLandmarkMotion();
+    this.fingerSpeed = new VisionFingerSpeed(options.layout);
+    if (options.velocityMode !== "vision") this.landmarks = createLandmarkMotion();
   }
 
   start() {
@@ -132,7 +133,7 @@ export class VisionCameraPipeline {
     this.epoch++;
     this.referenceRequested = false;
     this.lastVideoTime = -1;
-    this.fingerSpeed?.reset();
+    this.fingerSpeed.reset();
     this.landmarks?.reset();
     this.landmarkRevision = undefined;
     if (this.ready) this.worker?.postMessage({ type: "reset" });
@@ -276,16 +277,21 @@ export class VisionCameraPipeline {
       this.landmarkRevision = result.referenceRevision;
       this.landmarks?.reset();
     }
-    let velocities: ReadonlyMap<number, number> = new Map();
-    if (this.fingerSpeed) {
-      velocities = this.fingerSpeed.observe(
-        pending.cameraTimeMs, result.referenceRevision, pending.sessionId,
-        sheetReady ? result.geometry?.frameToSheet : undefined,
-        result.fingertips, new Map([...presses].map(([key, contacts]) =>
-          [key, contacts.map(({ point }) => point)])),
-      );
-    } else if (this.landmarks && sheetReady && sessionId && sessionId === pending.sessionId) {
-      velocities = this.landmarks.motion.atPress(pending.cameraTimeMs, presses);
+    const velocities = this.fingerSpeed.observe(
+      pending.cameraTimeMs, result.referenceRevision, pending.sessionId,
+      sheetReady ? result.geometry?.frameToSheet : undefined,
+      result.fingertips, new Map([...presses].map(([key, contacts]) =>
+        [key, contacts.map(({ point }) => point)])),
+    );
+    if (this.landmarks && sheetReady && sessionId && sessionId === pending.sessionId) {
+      for (const [key, approach] of this.landmarks.motion.atPress(pending.cameraTimeMs, presses)) {
+        const projected = velocities.get(key) ?? CAMERA_FALLBACK_VELOCITY;
+        // A model result can add evidence of a stronger strike without
+        // erasing the same-frame motion or causing a full-range jump on dropout.
+        const maxLift = Math.max(0.06, 0.3 - (projected - CAMERA_SOFT_VELOCITY));
+        const lift = Math.max(0, Math.min(maxLift, (approach - projected) * 0.6));
+        velocities.set(key, projected + lift);
+      }
     }
     this.options.onFrame({
       ...pending,
@@ -304,7 +310,7 @@ export class VisionCameraPipeline {
   }
   private closeWorker() {
     clearTimeout(this.startupTimer);
-    this.fingerSpeed?.reset();
+    this.fingerSpeed.reset();
     this.landmarks?.dispose();
     this.worker?.terminate();
     this.worker = null;

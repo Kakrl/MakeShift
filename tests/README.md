@@ -1,5 +1,24 @@
 # MakeShift Testing
 
+## Camera strike consistency (PR #349 follow-up)
+
+The revised estimator uses Vision motion toward the confirmed contact as the
+onset baseline. A fresh landmark match can add a bounded amount based on
+approach motion. A late result cannot raise the following note. Regressions
+cover fast strikes with ready, late, failed and invalidated landmark results,
+bounded changes on the same projected moderate strike, depth retreat and
+reversing projected motion. Lint, TypeScript, 1,044 Vitest cases, contrast and
+the production build passed. Chromium deployment, real worklet audio,
+keyboard layout, MIDI, local library, meter and recovery checks passed.
+
+Chrome 159.0.8154.58 replayed `one_octave_1.mov` at normal speed into the
+production Home camera input. The previous build sent 29 of 31 note-ons at
+velocity 0.30 and two at 1.00. The revised build sent 3 of 31 at 0.30, 12 at
+approximately 0.42, 5 at 1.00 and 11 at other velocities. The video has
+contact labels but no strike-speed labels. The replay shows less
+concentration at minimum velocity and does not establish physical speed
+ordering, live repeatability or acoustic latency.
+
 ## MediaPipe strike velocity (issue #346)
 
 A clean npm install, lint, TypeScript, all 1,037 Vitest cases, contrast and

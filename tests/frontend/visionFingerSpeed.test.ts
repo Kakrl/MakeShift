@@ -25,7 +25,8 @@ it.each([
   { label: "steady motion", times: [0, 30, 75, 120], positions: [133, 136, 140.5, 145], speed: 100 },
   { label: "a single fast jump", times: [0, 40, 80, 120], positions: [126, 130, 141, 145], speed: 121 },
   { label: "a slow contact frame", times: [0, 40, 80, 120], positions: [136, 140, 144, 145], speed: 100 },
-  { label: "a brief, fast tap", times: [0, 40, 80, 120], positions: [133, 133, 133, 145], speed: 121 },
+  { label: "a brief, fast tap", times: [0, 40, 80, 120], positions: [133, 133, 133, 145], speed: 198 },
+  { label: "an immediate reversal", times: [0, 40, 80, 120], positions: [145, 145, 133, 145], speed: 121 },
 ])("bounds the estimate with $label and a flickering contact flag", ({ times, positions, speed }) => {
   const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
   for (let i = 0; i < 3; i++) {

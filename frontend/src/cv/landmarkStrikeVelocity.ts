@@ -3,8 +3,8 @@ import type { TargetContact } from "./keyboardGeometry";
 import type { Point } from "./types";
 
 const FINGERTIPS = [4, 8, 12, 16, 20];
-const WINDOW_MS = 90;
-const MAX_RESULT_AGE_MS = 75;
+const WINDOW_MS = 70;
+const MAX_RESULT_AGE_MS = 55;
 const MIN_SAMPLE_MS = 5;
 const MAX_SAMPLES = Math.ceil(WINDOW_MS / MIN_SAMPLE_MS);
 const NOISE_SPEED = 0.5;
@@ -14,7 +14,7 @@ const REJECT_SPEED = 16;
 type Landmark = Point & { z: number };
 export type LandmarkHand = { points: Landmark[]; side?: string };
 type Speed = { at: number; value: number };
-type Tip = { image: Point; relative: Landmark; speeds: Speed[]; palm: number };
+type Tip = { image: Point; relative: Landmark; speeds: Speed[]; palm: number; lastPress: number };
 type HandPose = { wrist: Point; palm: number; side?: string };
 type Hand = HandPose & { tips: Tip[] };
 type Frame = { at: number; hands: Hand[]; width: number; height: number };
@@ -93,23 +93,29 @@ export class LandmarkStrikeVelocity {
         const point = points[index];
         const image = localImagePoint(point, aspect);
         const relative = {
-          x: (image.x - wrist.x) / palm,
-          y: (image.y - wrist.y) / palm,
-          z: (point.z - points[0].z) / palm,
+          x: image.x - wrist.x,
+          y: image.y - wrist.y,
+          z: point.z - points[0].z,
         };
         const last = matched?.tips[finger];
         const speeds: Speed[] = [];
-        if (last) {
+        const lastPress = last?.lastPress ?? -Infinity;
+        if (last && at > lastPress && at - elapsed >= lastPress) {
           const dx = relative.x - last.relative.x;
           const dy = relative.y - last.relative.y;
           const dz = relative.z - last.relative.z;
-          const value = Math.hypot(dx, dy, dz) * 1000 / elapsed;
-          if (value <= REJECT_SPEED) {
+          const scale = 1000 / (elapsed * (palm + last.palm) / 2);
+          const rawSpeed = Math.hypot(dx, dy, dz) * scale;
+          if (rawSpeed <= REJECT_SPEED) {
+            const imageMotion = Math.max(0, Math.hypot(dx, dy) * scale - 0.5) * 0.35;
+            // In a camera above the sheet, increasing relative depth approaches
+            // the paper. Motion back toward the camera cannot add strike gain.
+            const intoDepth = Math.max(0, dz * scale - 0.35);
             speeds.push(...last.speeds.filter(speed => at - speed.at <= WINDOW_MS).slice(-(MAX_SAMPLES - 1)));
-            speeds.push({ at, value });
+            speeds.push({ at, value: Math.hypot(imageMotion, intoDepth) });
           }
         }
-        return { image, relative, speeds, palm };
+        return { image, relative, speeds, palm, lastPress };
       });
       return { side, wrist, palm, tips };
     });
@@ -138,9 +144,11 @@ export class LandmarkStrikeVelocity {
     for (const { key, tip } of matches) {
       if (previous.has(key) || matches.some(other => other.key !== key && other.tip === tip)) continue;
       const velocity = estimateVelocity(tip.speeds, at);
-      if (velocity === undefined) continue;
-      velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
+      // A frame already in flight can complete after this press. Motion
+      // through this onset belongs to this strike, even if it arrived late.
+      tip.lastPress = at;
       tip.speeds = [];
+      if (velocity !== undefined) velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
     }
     return velocities;
   }

@@ -316,7 +316,8 @@ Requirements 2.1/2.4 retain intentional contact and dynamics targets. Vision
 provides projected fingertip-speed onset estimates and a fallback for
 missing history (2.4.1). The #346 hybrid keeps Vision contact confirmation and
 matches it to timestamped MediaPipe motion that is already available. The
-same-frame soft fallback covers stale, missing, or ambiguous estimates. See
+contact-frame Vision estimate covers stale, missing, or ambiguous MediaPipe
+results. If both are missing, velocity falls back to 0.42. See
 [the velocity contract](cv_wasm.md#frontend-worker-integration) and MP-VEL-01 through
 MP-VEL-03. Physical soft/fast separation and latency remain pending (2.4.2,
 2.3). Replay uses explicit

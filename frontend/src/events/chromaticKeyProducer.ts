@@ -1,4 +1,4 @@
-import { CAMERA_SOFT_VELOCITY } from "../../public/audio/strike-velocity.js";
+import { CAMERA_FALLBACK_VELOCITY } from "../../public/audio/strike-velocity.js";
 import type { LiveSession } from "./liveSession";
 
 /** One complete chromatic snapshot per frame, with the session ID captured before processing. */
@@ -42,7 +42,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
       if (active.has(key)) continue;
       const measured = velocities?.get(key);
       const velocity = measured !== undefined && measured > 0 && measured <= 1
-        ? measured : CAMERA_SOFT_VELOCITY;
+        ? measured : CAMERA_FALLBACK_VELOCITY;
       const pressId = ++press;
       const pitch = start + key;
       const result = session.noteOn(

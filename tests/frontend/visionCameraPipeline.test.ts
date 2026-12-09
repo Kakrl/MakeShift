@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getKeyTargets } from "../../frontend/src/cv/keyboardGeometry";
+import { getKeyTargets, MARKER_HEIGHT_MM } from "../../frontend/src/cv/keyboardGeometry";
 import { LandmarkMotionPipeline } from "../../frontend/src/cv/landmarkMotionPipeline";
 import {
   VisionCameraPipeline,
@@ -163,7 +163,18 @@ it("passes the estimated onset immediately using camera frame time", () => {
     result: expect.objectContaining({ pressedKeys: [] }),
   }));
 });
-it.each(["ready", "late", "failed", "invalidated"])("dispatches shadow presses when landmark motion is %s", async mode => {
+it.each([
+  { mode: "ready", displacement: 0, expected: 0.6 },
+  { mode: "retreating", displacement: 0, expected: 0.3 },
+  { mode: "late", displacement: 0.05, expected: 1 },
+  { mode: "ready", displacement: 0.05, expected: 1 },
+  { mode: "failed", displacement: 0.05, expected: 1 },
+  { mode: "invalidated", displacement: 0.05, expected: 1 },
+  { mode: "ready", displacement: 4 / MARKER_HEIGHT_MM, expected: 0.629230769 },
+  { mode: "late", displacement: 4 / MARKER_HEIGHT_MM, expected: 0.569230769 },
+])("dispatches an immediate shadow press with $mode landmark motion and $displacement travel", async ({
+  mode, displacement, expected,
+}) => {
   const landmarkWorker = { ...worker, postMessage: vi.fn(), terminate: vi.fn() };
   const snapshot = vi.fn(async () => ({ close: vi.fn() }) as unknown as ImageBitmap);
   const release = vi.fn();
@@ -196,12 +207,15 @@ it.each(["ready", "late", "failed", "invalidated"])("dispatches shadow presses w
   pipeline.tick();
   await Promise.resolve();
   complete(0);
-  reply({ ...ready, fingertips: [] });
+  reply({ ...ready, fingertips: [
+    { id: 4, point: { ...point, y: point.y - displacement }, pressed: false, state: "released" },
+  ] });
   time += 0.04;
   now += 40;
   pipeline.tick();
   await Promise.resolve();
-  if (mode === "ready") complete(-0.04);
+  if (mode === "ready") complete(0.04);
+  if (mode === "retreating") complete(-0.04);
   if (mode === "failed") landmarkWorker.onmessage?.({ data: { type: "error" } });
   if (mode === "invalidated") {
     pipeline.setReference();
@@ -216,8 +230,8 @@ it.each(["ready", "late", "failed", "invalidated"])("dispatches shadow presses w
   expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({
     timestampMs: now,
     result: expect.objectContaining({ pressedKeys: [0] }),
-    velocities: mode === "ready" ? new Map([[0, 1]]) : new Map(),
   }));
+  expect(vi.mocked(options.onFrame).mock.lastCall?.[0].velocities.get(0)).toBeCloseTo(expected, 7);
   if (mode === "late") {
     time += 0.04;
     pipeline.tick();

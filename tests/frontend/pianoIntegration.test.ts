@@ -39,7 +39,7 @@ it.each([1, 2, 3].flatMap(octaves => startingNotes(octaves).map(startingMidi => 
     gate.observeTracking();
     const expected = layout.startingMidi + Math.floor(keyIndex / 7) * 12 + [0, 2, 4, 5, 7, 9, 11][keyIndex % 7];
     snapshot([expected - layout.startingMidi], now, snapshotId);
-    expect(audio.noteOn).toHaveBeenLastCalledWith(expected, 0.3);
+    expect(audio.noteOn).toHaveBeenLastCalledWith(expected, 0.42);
     gate.flushNotes();
     expect([...pitches]).toEqual([expected]);
     const output = new Float32Array(96000);
@@ -137,7 +137,7 @@ it.each([{ velocity: 0.004, expected: 1 }, { velocity: 0.256, expected: 26 },
 it.each([48, 50, 52, 53, 55, 57, 59, 60].map((pitch, keyIndex) => ({ pitch, keyIndex })))(
   "maps key $keyIndex to MIDI $pitch in audio, recording and feedback", ({ pitch }) => {
     snapshot([pitch - gate.layout.startingMidi], now, snapshotId);
-    expect(audio.noteOn).toHaveBeenCalledWith(pitch, 0.3);
+    expect(audio.noteOn).toHaveBeenCalledWith(pitch, 0.42);
     expect(pitches.size).toBe(0); // Observers cannot delay audio.
     const output = render();
     let crossings = 0;
@@ -148,7 +148,7 @@ it.each([48, 50, 52, 53, 55, 57, 59, 60].map((pitch, keyIndex) => ({ pitch, keyI
     expect([...pitches]).toEqual([pitch]);
     now += 100;
     const take = finish();
-    expect(take.notes[0]).toMatchObject({ velocity: 30, startMs: 0, durationMs: 100 });
+    expect(take.notes[0]).toMatchObject({ velocity: 42, startMs: 0, durationMs: 100 });
     expect(pitches.size).toBe(0);
     expect(render().every((value) => value === 0)).toBe(true);
   },
@@ -159,8 +159,8 @@ it("preserves chord observation times despite deferred consumption", async () =>
   now += 80; snapshot([], now, snapshotId);
   now += 120; await vi.advanceTimersByTimeAsync(0);
   expect(finish().notes).toEqual([
-    { pitch: "C3", velocity: 30, startMs: 0, durationMs: 80 },
-    { pitch: "E3", velocity: 30, startMs: 0, durationMs: 80 },
+    { pitch: "C3", velocity: 42, startMs: 0, durationMs: 80 },
+    { pitch: "E3", velocity: 42, startMs: 0, durationMs: 80 },
   ]);
 });
 it("does not retrigger held snapshots and assigns a fresh press after release", () => {
@@ -174,7 +174,7 @@ it("does not retrigger held snapshots and assigns a fresh press after release", 
 it("flushes a press and terminal event before an immediate Stop snapshot", () => {
   snapshot([0], now, snapshotId); now += 20;
   const take = finish();
-  expect(take.notes).toEqual([{ pitch: "C3", velocity: 30, startMs: 0, durationMs: 20 }]);
+  expect(take.notes).toEqual([{ pitch: "C3", velocity: 42, startMs: 0, durationMs: 20 }]);
   expect(pitches.size).toBe(0);
   gate.flushNotes(); expect(recorder.stopRecording()).toEqual(take);
 });
@@ -220,7 +220,7 @@ it("routes black-key pitches through audio, recorder, and active-pitch feedback"
   const blackPitches = [49, 51, 54, 56, 58];
   for (const pitch of blackPitches) {
     snapshot([pitch - gate.layout.startingMidi], now, snapshotId);
-    expect(audio.noteOn).toHaveBeenLastCalledWith(pitch, 0.3);
+    expect(audio.noteOn).toHaveBeenLastCalledWith(pitch, 0.42);
     gate.flushNotes();
     expect(pitches.has(pitch)).toBe(true);
     now += 20;

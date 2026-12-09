@@ -170,21 +170,25 @@ asset. See [MediaPipe attribution](../frontend/public/models/NOTICE.md). The mod
 in flight and drops work when busy. The hand worker only takes motion samples
 while there is a live session.
 
-The estimator matches detected wrists across timestamped frames and uses
-handedness to help distinguish nearby hands. It measures fingertip motion
-relative to the wrist in palm lengths per second, using image landmarks and
-MediaPipe's wrist-relative depth. This depth estimates finger movement and
-does not establish distance to the paper. Plausible motion peaks from the
-previous 90 ms preserve short taps. A newly confirmed Vision target must
-match a unique nearby landmark fingertip from a completed frame at most
-75 ms old. If motion is missing, late or ambiguous, the note plays immediately
-at velocity 0.30. The same onset value goes to audio and MIDI. Held notes
-keep their onset value. Session, camera and reference changes discard history.
+The estimator matches wrists across timestamped frames and measures fingertip
+motion relative to the wrist in palm lengths per second. It favors increasing
+depth toward the paper for a camera above the keyboard and gives less weight
+to sideways motion. Depth is relative to the hand. It keeps plausible recent
+peaks over 70 ms, using completed frames at most 55 ms old.
 
-Local and preview runs can compare with the Vision-only estimator at
-`/?dev=1&velocity=vision`. It projects tip motion into sheet coordinates,
-uses the recent median or elapsed-time speed, and retains a bounded share of
-a short peak. Test both modes with repeated soft, medium and fast taps and
+Vision measures how fast the fingertip moved toward the confirmed contact
+point in sheet coordinates. It weights motion in the contact interval more
+than older motion and limits the effect of an immediate reversal. This
+estimate is available on the same frame as note-on. A unique MediaPipe match
+can increase it by a bounded amount, with less influence when Vision already
+measures a firmer strike. A missing, late or ambiguous MediaPipe result leaves
+the contact-frame estimate in place. If neither estimate is available, the
+note plays immediately at velocity 0.42. A measured gentle strike can still
+reach 0.30. Audio and MIDI share the latched onset value. Session, camera and
+reference changes discard history.
+
+Local and preview runs can compare the Vision-only estimate at
+`/?dev=1&velocity=vision`. Test both modes with repeated soft, medium and fast taps and
 chords on the same camera and lighting setup. Compare velocity spread at the
 same intended speed, correct slow-to-fast ordering, fallback rate and
 physical press-to-sound latency. Recorded and synthetic checks cover worker
