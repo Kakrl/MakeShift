@@ -17,7 +17,7 @@ import { useCamera } from "./CameraContext";
 import FallingNotesLayer from "./cv/FallingNotesLayer";
 import VisionKeyHighlights from "./cv/VisionKeyHighlights";
 
-type Strike = { pitch: number; velocity: number; source: "MediaPipe" | "Default" };
+type Strike = { pitch: number; velocity: number; source: "MediaPipe" | "Default"; repeated: boolean };
 type FrameRates = {
   camera: number | null;
   vision: number;
@@ -98,8 +98,10 @@ export default function CVOverlayCoordinator({
         contacts,
       }) => {
         if (disposed) return;
-        if (revision !== null && next.referenceRevision !== revision)
+        if (revision !== null && next.referenceRevision !== revision) {
           producer([], timestampMs, sessionId);
+          producer.clearRepeatHistory();
+        }
         revision = next.referenceRevision;
         const corners = next.geometry?.markerCenters ?? null;
         const valid = session.observeSheet(observedCamera, corners);
@@ -108,9 +110,9 @@ export default function CVOverlayCoordinator({
           // Frame observation time and session identity were captured before worker processing.
           if (showDiagnosticsRef.current) {
             const strikes: Strike[] = [];
-            producer(next.pressedKeys, timestampMs, sessionId, velocities, (pitch, velocity, measured) => {
+            producer(next.pressedKeys, timestampMs, sessionId, velocities, (pitch, velocity, measured, repeated) => {
               const source = measured ? "MediaPipe" : "Default";
-              strikes.push({ pitch, velocity, source });
+              strikes.push({ pitch, velocity, source, repeated });
             });
             if (strikes.length) setLastStrikes(strikes);
           } else {
@@ -312,8 +314,8 @@ export default function CVOverlayCoordinator({
                 ? "Enable sound and play to see strike velocity."
                 : lastStrikes.length === 0
                   ? "Play a note to see its velocity and source."
-                  : lastStrikes.map(({ pitch, velocity, source }) =>
-                    `${midiToPitch(pitch)} ${Math.round(velocity * 100)}% (${source})`).join(" · ")}
+                  : lastStrikes.map(({ pitch, velocity, source, repeated }) =>
+                    `${midiToPitch(pitch)} ${Math.round(velocity * 100)}% (${source}${repeated ? ", repeat" : ""})`).join(" · ")}
             </p>
           </div>
         )}

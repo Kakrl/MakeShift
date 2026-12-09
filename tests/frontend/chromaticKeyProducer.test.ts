@@ -100,7 +100,7 @@ it("sends a chromatic chord to audio immediately, then MIDI and feedback, holds 
 });
 it("rejects old-session and pre-play frames and creates fresh identities after restart", async () => {
   const old = session.sessionId;
-  producer([0], now, old);
+  producer([1], now, old, new Map([[1, 0.8]]));
   session.stop();
   now += 10;
   observe();
@@ -123,10 +123,62 @@ it("reports only accepted new strikes, with their dispatched velocities and meas
   producer([0, 1, 2], now, id, velocities, observeStrike);
   producer([0, 1, 2], now, id, velocities, observeStrike);
   expect(observeStrike.mock.calls).toEqual([
-    [49, 0.8, true],
-    [50, 0.42, false],
+    [49, 0.8, true, false],
+    [50, 0.42, false, false],
   ]);
   expect(audio.noteOn.mock.calls).toEqual([[49, 0.8], [50, 0.42]]);
+});
+it.each([
+  { measured: 0.26, expected: 0.26 },
+  { measured: undefined, expected: 0.42 },
+])("keeps a rapid repeat run at its first velocity of $expected", ({ measured, expected }) => {
+  const id = session.sessionId;
+  const observeStrike = vi.fn();
+  const release = () => {
+    now += 30;
+    observe();
+    producer([], now, id);
+  };
+
+  producer([0], now, id, measured === undefined ? undefined : new Map([[0, measured]]), observeStrike);
+  release();
+  now += 80;
+  producer([1], now, id, new Map([[1, 0.9]]), observeStrike);
+  release();
+  now += 80;
+  producer([0, 1], now, id, new Map([[0, 0.75]]), observeStrike);
+  release();
+  now += 220;
+  producer([0], now, id, new Map([[0, 0.12]]), observeStrike);
+  release();
+  now += 221;
+  observe();
+  producer([0], now, id, new Map([[0, 0.7]]), observeStrike);
+  release();
+
+  expect(audio.noteOn.mock.calls).toEqual([
+    [48, expected], [49, 0.9], [48, expected], [49, 0.9], [48, expected], [48, 0.7],
+  ]);
+  expect(observeStrike.mock.calls).toEqual([
+    [48, expected, measured !== undefined, false],
+    [49, 0.9, true, false],
+    [48, expected, measured !== undefined, true],
+    [49, 0.9, true, true],
+    [48, expected, measured !== undefined, true],
+    [48, 0.7, true, false],
+  ]);
+  session.flushNotes();
+  expect(recorder.stopRecording()!.notes.map(note => note.velocity)).toEqual([
+    expected * 100, 90, expected * 100, 90, expected * 100, 70,
+  ]);
+});
+it("clears rapid repeat history on a new keyboard reference", () => {
+  const id = session.sessionId;
+  producer([0], now, id, new Map([[0, 0.9]]));
+  producer([], ++now, id);
+  producer.clearRepeatHistory();
+  producer([0], ++now, id, new Map([[0, 0.12]]));
+  expect(audio.noteOn).toHaveBeenLastCalledWith(48, 0.12);
 });
 it("preserves count-in suppression until release and a fresh press", () => {
   const id = session.sessionId;

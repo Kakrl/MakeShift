@@ -1,5 +1,16 @@
 # MakeShift Testing
 
+## Rapid same-key strikes (PR #349)
+
+The camera's softest measured velocity is 12%, and the firm calibration
+still maps to 90%. Producer integration checks that quick repeats reuse
+the first hit's velocity in audio, MIDI and diagnostics. The cases cover
+measured and default first hits, interleaved keys, the 250 ms boundary,
+fresh velocity after a pause, and reset on a new session or scan.
+A production Chrome replay injected three follow-up B3 contacts roughly
+35–42 ms apart. The AudioWorklet received 42% for all four onsets, and the
+diagnostics labeled the follow-ups as repeats.
+
 ## MediaPipe-only velocity (PR #349)
 
 Synthetic hand landmarks that previously yielded 20% and 47% now yield

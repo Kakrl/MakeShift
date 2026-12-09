@@ -190,13 +190,14 @@ longest edge. Pixel speed still uses the original capture dimensions.
 
 Vision confirms contact and its key. A usable MediaPipe estimate sets the
 strike velocity. When landmark motion is missing, late, ambiguous or
-stationary, the note plays immediately at the default velocity of 0.42.
-Audio and MIDI share the latched onset value. Session, camera and reference
-changes discard history.
+stationary, a new run starts at the default velocity of 0.42. The same key
+reuses the first hit's velocity while each accepted onset is within 250 ms
+of the previous onset. Audio and MIDI share that value. Session, camera,
+reference and starting pitch changes discard repeat history.
 
 The speed calibration interpolates between 1, 5, 10.5, 20 and 32
 camera-equivalent pixels per 25 ms. The output curve maps the previous
-20% and 47% readings to 5% and 90%, with continuous interpolation up to
+20% and 47% readings to 12% and 90%, with continuous interpolation up to
 100%. The average divides by at least 25 ms to limit spikes from very
 short intervals. Camera distance and resolution affect the pixel scale.
 

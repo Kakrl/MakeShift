@@ -52,7 +52,7 @@ it("keeps a short fast tap louder than a slower sustained approach even if conta
   const fast = capture([0, 0, 0.0512, 0.0512]);
   const slow = capture([0, 0.006, 0.012, 0.018]);
   expect(fast.atPress(120, taps).get(0)).toBe(1);
-  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.48287037, 8);
+  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.51722222, 8);
   expect(fast.atPress(130, taps).size).toBe(0);
   fast.atPress(135, noPresses);
   expect(fast.atPress(140, taps).size).toBe(0);
@@ -70,7 +70,7 @@ it.each([
   }
   const taps = new Map([[0, [contact(hand())]]]);
   // An unsampled change in direction can shift the start by a few milliseconds.
-  expect(Math.abs(tracker.atPress(240, taps).get(0)! - 0.77693603)).toBeLessThan(0.045);
+  expect(Math.abs(tracker.atPress(240, taps).get(0)! - 0.78707071)).toBeLessThan(0.045);
 });
 
 it("clips landmark motion to the last 250 ms of an observed descent", () => {
@@ -83,8 +83,8 @@ it("clips landmark motion to the last 250 ms of an observed descent", () => {
 });
 
 it.each([
-  { travel: 1, velocity: 0.05 },
-  { travel: 5, velocity: 0.67962963 },
+  { travel: 1, velocity: 0.12 },
+  { travel: 5, velocity: 0.69777778 },
   { travel: 5 + 5.5 * (0.47 - 0.4) / (0.57 - 0.4), velocity: 0.9 },
   { travel: 10.5, velocity: 0.91886792 },
   { travel: 20, velocity: 0.97735849 },
