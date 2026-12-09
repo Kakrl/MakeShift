@@ -159,24 +159,36 @@ octaves are required; unsupported mixed settings show a recovery message.
 adds starting MIDI pitch and uses per-key onset velocity when available.
 It reuses LiveSession,
 NoteSession, AudioWorklet, MIDI recording, count-in and accepted-pitch feedback.
-No frontend landmark model is loaded. Calibration and video replay now use
-the same worker; legacy modules were removed in #297. This is software integration,
-not physical accuracy or latency verification.
+Calibration and video replay use the same Vision worker. The optional
+MediaPipe worker contributes onset velocity to live camera sessions (#346).
 
-For velocity, the camera client projects detected fingertip positions into
-sheet coordinates and matches tips across adjacent frames using mutual
-nearest neighbors. It rejects ambiguous matches and samples outside 5–100 ms
-of camera time. It keeps up to three recent motion segments within 160 ms
-and uses their median speed. With fewer than three segments, it divides
-total distance by elapsed time. The result maps 25–220 mm/s to normalized
-velocity 0.30–1.00, clamped at the ends. Motion history uses fingertip
-positions independently of their raw contact flag. A newly confirmed target
-uses the matched fingertip's current motion history on that frame. Missing
-or invalid history uses a soft velocity of 0.30, and held notes keep their
-onset velocity. Reference and session changes
-discard motion history. The estimate uses projected motion, so a nearly
-straight-down tap may show little motion. Physical soft/fast separation,
-chords and viewpoint sensitivity still require camera testing.
+After dispatching an RGBA frame to Vision, the camera client offers an image
+of the same unmirrored canvas to MediaPipe Hand Landmarker. The pinned
+`@mediapipe/tasks-vision` runtime is copied from npm during dev/build and served
+from `/vision/mediapipe/` alongside the restored `/models/hand_landmarker.task`
+asset. See [MediaPipe attribution](../frontend/public/models/NOTICE.md). The model is warmed when the camera starts. Each worker keeps one frame
+in flight and drops work when busy. The hand worker only takes motion samples
+while there is a live session.
+
+The estimator matches detected wrists across timestamped frames and uses
+handedness to help distinguish nearby hands. It measures fingertip motion
+relative to the wrist in palm lengths per second, using image landmarks and
+MediaPipe's wrist-relative depth. This depth estimates finger movement and
+does not establish distance to the paper. Plausible motion peaks from the
+previous 90 ms preserve short taps. A newly confirmed Vision target must
+match a unique nearby landmark fingertip from a completed frame at most
+75 ms old. If motion is missing, late or ambiguous, the note plays immediately
+at velocity 0.30. The same onset value goes to audio and MIDI. Held notes
+keep their onset value. Session, camera and reference changes discard history.
+
+Local and preview runs can compare with the Vision-only estimator at
+`/?dev=1&velocity=vision`. It projects tip motion into sheet coordinates,
+uses the recent median or elapsed-time speed, and retains a bounded share of
+a short peak. Test both modes with repeated soft, medium and fast taps and
+chords on the same camera and lighting setup. Compare velocity spread at the
+same intended speed, correct slow-to-fast ordering, fallback rate and
+physical press-to-sound latency. Recorded and synthetic checks cover worker
+loading, motion ordering and fallback. Physical comparison remains pending.
 
 ## Frontend cleanup (#297)
 
@@ -184,6 +196,6 @@ Calibration uses the production camera worker for an explicit empty-keyboard
 capture and saves version 2 setup metadata without landmarks. Home owns a new
 worker after navigation and still needs Scan keyboard. Offline replay sends
 ordered frames through `visionReplay.ts` to the same worker and requires version
-2 chromatic sidecars with an explicit referenceFrame. The old MediaPipe,
+2 chromatic sidecars with an explicit referenceFrame. At the time of #297, the old MediaPipe,
 OpenCV.js and TypeScript contact/shadow stack has been removed. See
 [calibration](calibration.md) and [replay](cv_video_tests.md).

@@ -66,6 +66,8 @@ export default function CVOverlayCoordinator({
       video: () => videoRef.current,
       camera,
       layout: visionLayout,
+      velocityMode: devMode && new URLSearchParams(window.location.search).get("velocity") === "vision"
+        ? "vision" : "landmark",
       sessionId: () => session.sessionId,
       onUnavailable: unavailable,
       onStatus: (text, error) => {
@@ -151,6 +153,7 @@ export default function CVOverlayCoordinator({
     visionLayout,
     producer,
     attempt,
+    devMode,
   ]);
 
   const tracking = ready && !failed && result?.referenceReady === true;

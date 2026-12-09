@@ -1,0 +1,87 @@
+import { expect, it } from "vitest";
+import {
+  LandmarkStrikeVelocity,
+  type LandmarkHand,
+} from "../../frontend/src/cv/landmarkStrikeVelocity";
+
+const width = 1000;
+const height = 500;
+const noPresses = new Map();
+
+function hand(z = 0, side = "Left", shift = 0): LandmarkHand {
+  const points = Array.from({ length: 21 }, () => ({ x: 0.4 + shift, y: 0.65, z: 0 }));
+  points[9] = { x: 0.4 + shift, y: 0.41, z: 0 };
+  for (const [finger, index] of [4, 8, 12, 16, 20].entries()) {
+    points[index] = { x: 0.28 + finger * 0.06 + shift, y: 0.36, z: index === 8 ? z : 0 };
+  }
+  return { points, side };
+}
+
+function contact(hand: LandmarkHand, finger = 8) {
+  const landmark = hand.points[finger];
+  const point = { x: landmark.x * width, y: landmark.y * height };
+  return { point, anchor: point };
+}
+
+function capture(depths: number[]) {
+  const tracker = new LandmarkStrikeVelocity();
+  for (const [frame, depth] of depths.entries()) {
+    tracker.observe(frame * 40, width, height, [hand(depth)]);
+  }
+  return tracker;
+}
+
+it("keeps a short fast tap louder than a slower sustained approach even if contact is delayed", () => {
+  const taps = new Map([[0, [contact(hand())]]]);
+  const fast = capture([0, 0, -0.022, -0.022]);
+  const slow = capture([0, -0.004, -0.008, -0.012]);
+  expect(fast.atPress(120, taps).get(0)).toBe(1);
+  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.366666667);
+  expect(fast.atPress(130, taps).size).toBe(0);
+  fast.atPress(135, noPresses);
+  expect(fast.atPress(140, taps).size).toBe(0);
+});
+
+it("keeps finger identity through hand reorder and a duplicate handedness label in a chord", () => {
+  const tracker = new LandmarkStrikeVelocity();
+  const left = hand(0);
+  const right = hand(0, "Right", 0.4);
+  const fastLeft = hand(-0.022, "Right");
+  tracker.observe(0, width, height, [left, right]);
+  tracker.observe(40, width, height, [right, fastLeft]);
+  const presses = new Map([[0, [contact(fastLeft)]], [2, [contact(fastLeft, 12)]], [4, [contact(right)]]]);
+  expect(tracker.atPress(40, presses)).toEqual(new Map([[0, 1], [2, 0.3], [4, 0.3]]));
+});
+
+it("discounts whole-hand translation and rejects ambiguous or duplicate matches", () => {
+  const left = hand(0, "Left", 0.04);
+  const tracker = new LandmarkStrikeVelocity();
+  tracker.observe(0, width, height, [hand()]);
+  tracker.observe(40, width, height, [left]);
+  const tip = contact(left);
+  expect(tracker.atPress(40, new Map([[0, [tip]], [1, [tip]]])).size).toBe(0);
+  const middle = { x: tip.point.x + 30, y: tip.point.y };
+  expect(tracker.atPress(40, new Map([[2, [{ point: middle, anchor: middle }]]])).size).toBe(0);
+  expect(tracker.atPress(40, new Map([[3, [tip]]])).get(3)).toBeCloseTo(0.3);
+});
+
+it.each([
+  ["a future result", 39],
+  ["a stale result", 116],
+])("leaves soft fallback to the note producer for %s", (_, at) => {
+  const tracker = capture([0, -0.022]);
+  expect(tracker.atPress(at, new Map([[0, [contact(hand())]]])).size).toBe(0);
+});
+
+it("invalidates strike history on loss, tracking jumps, and resets", () => {
+  const presses = new Map([[0, [contact(hand())]]]);
+  const lost = capture([0, -0.022]);
+  lost.observe(80, width, height, []);
+  lost.observe(120, width, height, [hand(-0.022)]);
+  expect(lost.atPress(120, presses).size).toBe(0);
+  const jumped = capture([0, -0.022, -0.5]);
+  expect(jumped.atPress(80, presses).size).toBe(0);
+  const reset = capture([0, -0.022]);
+  reset.reset();
+  expect(reset.atPress(40, presses).size).toBe(0);
+});

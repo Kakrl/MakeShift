@@ -7,6 +7,7 @@ import type { CameraSignature } from "./calibration";
 import { createTargetPressMatcher } from "./keyboardGeometry";
 import type { TargetContact } from "./keyboardGeometry";
 import { VisionFingerSpeed } from "./visionFingerSpeed";
+import { LandmarkMotionPipeline } from "./landmarkMotionPipeline";
 import {
   acquireResource,
   pipelineMetrics,
@@ -27,6 +28,7 @@ export interface VisionCameraOptions {
   video: () => HTMLVideoElement | null;
   camera: () => CameraSignature | null;
   layout: KeyboardLayout;
+  velocityMode?: "landmark" | "vision";
   sessionId: () => string | null;
   onFrame: (frame: VisionFrame) => void;
   onUnavailable: () => void;
@@ -69,16 +71,20 @@ export class VisionCameraPipeline {
   private unavailable = true;
   private startupTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly matchTargets;
-  private readonly fingerSpeed;
+  private readonly fingerSpeed?: VisionFingerSpeed;
+  private readonly landmarks?: LandmarkMotionPipeline;
+  private landmarkRevision?: number;
 
   constructor(
     private options: VisionCameraOptions,
     private now = () => performance.now(),
     private createWorker = () =>
       new Worker("/vision/vision.worker.mjs", { type: "module" }),
+    createLandmarkMotion = () => new LandmarkMotionPipeline(),
   ) {
     this.matchTargets = createTargetPressMatcher(options.layout);
-    this.fingerSpeed = new VisionFingerSpeed(options.layout);
+    if (options.velocityMode === "vision") this.fingerSpeed = new VisionFingerSpeed(options.layout);
+    else this.landmarks = createLandmarkMotion();
   }
 
   start() {
@@ -115,6 +121,7 @@ export class VisionCameraPipeline {
   setReference() {
     if (this.disposed || this.failed) return;
     this.referenceRequested = true;
+    this.landmarks?.reset();
     this.options.onStatus(
       "Scanning. Keep your hands off the paper.",
       false,
@@ -125,7 +132,9 @@ export class VisionCameraPipeline {
     this.epoch++;
     this.referenceRequested = false;
     this.lastVideoTime = -1;
-    this.fingerSpeed.reset();
+    this.fingerSpeed?.reset();
+    this.landmarks?.reset();
+    this.landmarkRevision = undefined;
     if (this.ready) this.worker?.postMessage({ type: "reset" });
     this.options.onUnavailable();
   }
@@ -201,6 +210,7 @@ export class VisionCameraPipeline {
         [rgba.buffer],
       );
       this.referenceRequested = false;
+      this.landmarks?.offer(canvas, pending.cameraTimeMs, timestampMs, pending.sessionId);
     } catch (error) {
       this.fail(
         error instanceof Error ? error.message : "Camera capture failed",
@@ -259,12 +269,24 @@ export class VisionCameraPipeline {
     }
     pipelineMetrics.record("detection", data.processMs);
     const presses = this.matchTargets(result);
-    const velocities = this.fingerSpeed.observe(
-      pending.cameraTimeMs, result.referenceRevision, pending.sessionId,
-      result.referenceReady && result.homographyReady ? result.geometry?.frameToSheet : undefined,
-      result.fingertips, new Map([...presses].map(([key, contacts]) =>
-        [key, contacts.map(({ point }) => point)])),
-    );
+    const sheetReady = result.referenceReady && result.homographyReady;
+    const sessionId = this.options.sessionId();
+    this.landmarks?.setSession(sessionId);
+    if (this.landmarkRevision !== result.referenceRevision || !sheetReady) {
+      this.landmarkRevision = result.referenceRevision;
+      this.landmarks?.reset();
+    }
+    let velocities: ReadonlyMap<number, number> = new Map();
+    if (this.fingerSpeed) {
+      velocities = this.fingerSpeed.observe(
+        pending.cameraTimeMs, result.referenceRevision, pending.sessionId,
+        sheetReady ? result.geometry?.frameToSheet : undefined,
+        result.fingertips, new Map([...presses].map(([key, contacts]) =>
+          [key, contacts.map(({ point }) => point)])),
+      );
+    } else if (this.landmarks && sheetReady && sessionId && sessionId === pending.sessionId) {
+      velocities = this.landmarks.motion.atPress(pending.cameraTimeMs, presses);
+    }
     this.options.onFrame({
       ...pending,
       result: { ...result, pressedKeys: [...presses.keys()] },
@@ -282,7 +304,8 @@ export class VisionCameraPipeline {
   }
   private closeWorker() {
     clearTimeout(this.startupTimer);
-    this.fingerSpeed.reset();
+    this.fingerSpeed?.reset();
+    this.landmarks?.dispose();
     this.worker?.terminate();
     this.worker = null;
     this.releaseWorker?.();

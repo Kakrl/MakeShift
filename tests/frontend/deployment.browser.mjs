@@ -47,6 +47,10 @@ const PAGES = {
 };
 const ASSETS = [
   [base + "/vision/vision.worker.mjs", /javascript/],
+  [base + "/vision/hand-motion.worker.js", /javascript/],
+  [base + "/vision/mediapipe/vision_bundle.mjs", /javascript/],
+  [base + "/vision/mediapipe/vision_wasm_internal.wasm", /application\/wasm/],
+  [base + "/models/hand_landmarker.task", /application\/octet-stream/],
   [base + "/vision/makeshift-vision.mjs", /javascript/],
   [base + "/vision/makeshift-vision-core.mjs", /javascript/],
   [base + "/vision/makeshift-vision-core.wasm", /application\/wasm/],
@@ -87,6 +91,38 @@ async function checkAssets(request) {
     assert((await response.body()).length > 0, `${url} must not be empty`);
   }
   results.assets = `${ASSETS.length} loaded with expected types`;
+}
+
+async function checkLandmarkWorker(context) {
+  const page = await context.newPage();
+  await page.goto(base + "/audio");
+  const result = await page.evaluate(async () => {
+    const worker = new Worker("/vision/hand-motion.worker.js");
+    const request = () => new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Hand landmark worker timed out")), 30_000);
+      worker.onmessage = ({ data }) => {
+        clearTimeout(timeout);
+        if (data.type === "error") reject(new Error(data.message));
+        else resolve(data);
+      };
+      worker.onerror = error => {
+        clearTimeout(timeout);
+        reject(new Error(error.message));
+      };
+    });
+    try {
+      if ((await request()).type !== "ready") throw new Error("Hand landmark worker did not initialize");
+      const image = await createImageBitmap(new ImageData(320, 240));
+      const reply = request();
+      worker.postMessage({ id: 1, timestampMs: performance.now(), image }, [image]);
+      return await reply;
+    } finally {
+      worker.terminate();
+    }
+  });
+  assert.deepEqual(result, { type: "motion", id: 1, hands: [] });
+  await page.close();
+  results.landmarkWorker = "local model and WASM initialized; blank frame produced no landmarks";
 }
 
 async function checkPages(context) {
@@ -273,6 +309,7 @@ async function checkHealth(request) {
     const assertSecureTraffic = observeSecureTraffic(context);
     await checkPianoSheetDownloads(context);
     await checkAssets(context.request);
+    await checkLandmarkWorker(context);
     await checkPages(context);
     await checkLocalPlaying(context);
     await checkHealth(context.request);

@@ -110,7 +110,9 @@ Audio/latency owner is Carl Xu. Offline/modal coverage maps to PT-01;
 paired synchronous profiling to PT-02; listening to PT-03. Physical latency
 2.3.1 and ten-trial dynamics 2.4.2 retain their original requirements.
 The guided calibration flow uses three steps: setup, lighting and explicit
-empty-keyboard reference capture through the Vision worker (#297). A validated
+empty-keyboard reference capture through the Vision worker (#297). A parallel
+MediaPipe worker estimates live strike velocity (#346), with a soft fallback
+on the same note-on when motion is unavailable. A validated
 version 2 record stores camera/layout/sheet geometry without hand landmarks or
 depth models. Home owns a separate worker and requires a fresh reference after
 navigation or reset. Initial empty-scene capture relies on user confirmation.

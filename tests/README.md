@@ -1,5 +1,27 @@
 # MakeShift Testing
 
+## MediaPipe strike velocity (issue #346)
+
+A clean npm install, lint, TypeScript, all 1,037 Vitest cases, contrast and
+the production build passed. Chromium deployment, audio, keyboard layout,
+MIDI, local library, meter and recovery checks passed. Chrome Selenium
+navigation and accessibility checks passed.
+
+Windows, Node 22, Chromium 151.0.7922.34: the production deployment runner
+loaded the local model and WASM and successfully processed a blank frame.
+Chrome 159.0.8154.58 returned finite 21-point landmarks on eight sampled
+frames of the tracked `one_octave_1.mov` replay. One frame returned duplicate
+handedness labels, which the wrist-matching regression now covers.
+
+Synthetic estimator cases cover a short fast tap vs. sustained slower
+motion, delayed contact, slow fallback, stale or future results, two-hand
+reordering, duplicate and ambiguous matches, and held-note behavior. Mocked
+worker cases confirm that shadow-confirmed notes dispatch on the same frame
+whether landmark results are available, late, failed or invalidated. Local/preview
+`/?dev=1&velocity=vision` selects the comparison estimator. Physical speed
+labels, live-webcam repeatability, and physical press-to-sound latency remain
+pending.
+
 ## Softer strikes and camera velocity (issue #346 follow-up)
 
 All 1,026 Vitest cases passed on Windows and Node 22. Synthetic fingertip

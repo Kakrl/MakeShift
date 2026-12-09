@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getKeyTargets } from "../../frontend/src/cv/keyboardGeometry";
+import { LandmarkMotionPipeline } from "../../frontend/src/cv/landmarkMotionPipeline";
 import {
   VisionCameraPipeline,
   type VisionCameraOptions,
@@ -76,6 +77,7 @@ beforeEach(() => {
     video: () => video,
     camera: () => camera,
     layout: { octaves: 1, startingMidi: 48, whiteKeys: 8 },
+    velocityMode: "vision",
     sessionId: () => sessionId,
     onFrame: vi.fn(),
     onUnavailable: vi.fn(),
@@ -92,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
   pipeline.dispose();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -160,6 +163,74 @@ it("passes the estimated onset immediately using camera frame time", () => {
     result: expect.objectContaining({ pressedKeys: [] }),
   }));
 });
+it.each(["ready", "late", "failed", "invalidated"])("dispatches shadow presses when landmark motion is %s", async mode => {
+  const landmarkWorker = { ...worker, postMessage: vi.fn(), terminate: vi.fn() };
+  const snapshot = vi.fn(async () => ({ close: vi.fn() }) as unknown as ImageBitmap);
+  const release = vi.fn();
+  const landmarks = new LandmarkMotionPipeline(() => landmarkWorker as unknown as Worker, snapshot, () => release);
+  vi.stubGlobal("createImageBitmap", snapshot);
+  pipeline.dispose();
+  pipeline = new VisionCameraPipeline(
+    { ...options, velocityMode: "landmark" }, () => now, () => worker as unknown as Worker, () => landmarks,
+  );
+  pipeline.start();
+  worker.onmessage?.({ data: { type: "ready" } });
+  const [left, , right] = getKeyTargets(options.layout).white[0];
+  const point = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
+  const ready = { geometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
+  pipeline.tick();
+  reply({ ...ready, fingertips: [] });
+  landmarkWorker.onmessage?.({ data: { type: "ready" } });
+
+  const motions = (depth: number) => {
+    const points = Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.7, z: 0 }));
+    points[9] = { x: 0.4, y: 0.5, z: 0 };
+    points[8] = { x: point.x / 2, y: point.y / 2, z: depth };
+    return [{ side: "Left", points }];
+  };
+  const complete = (depth: number) => landmarkWorker.onmessage?.({
+    data: { type: "motion", id: landmarkWorker.postMessage.mock.lastCall?.[0].id, hands: motions(depth) },
+  });
+  time += 0.04;
+  now += 40;
+  pipeline.tick();
+  await Promise.resolve();
+  complete(0);
+  reply({ ...ready, fingertips: [] });
+  time += 0.04;
+  now += 40;
+  pipeline.tick();
+  await Promise.resolve();
+  if (mode === "ready") complete(-0.04);
+  if (mode === "failed") landmarkWorker.onmessage?.({ data: { type: "error" } });
+  if (mode === "invalidated") {
+    pipeline.setReference();
+    complete(-0.04);
+  }
+
+  const press = {
+    ...ready, pressedKeys: [0], pressRanges: [{ anchor: point, outline: [] }],
+    fingertips: [{ id: 7, point, pressed: true, state: "pressed" as const }],
+  };
+  reply(press);
+  expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({
+    timestampMs: now,
+    result: expect.objectContaining({ pressedKeys: [0] }),
+    velocities: mode === "ready" ? new Map([[0, 1]]) : new Map(),
+  }));
+  if (mode === "late") {
+    time += 0.04;
+    pipeline.tick();
+    expect(snapshot).toHaveBeenCalledTimes(2);
+    complete(-0.04);
+    reply(press);
+    expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({ velocities: new Map() }));
+  }
+  pipeline.dispose();
+  expect(landmarkWorker.terminate).toHaveBeenCalledTimes(1);
+  expect(release).toHaveBeenCalledTimes(1);
+});
+
 it("consumes the reference button request once on the next available frame", () => {
   pipeline.tick();
   pipeline.setReference();

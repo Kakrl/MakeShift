@@ -22,19 +22,20 @@ it("gives a faster fingertip a stronger onset even when fingertip order changes"
 });
 
 it.each([
-  { label: "steady motion", times: [0, 30, 75, 120], positions: [133, 136, 140.5, 145] },
-  { label: "a single fast jump", times: [0, 40, 80, 120], positions: [126, 130, 141, 145] },
-  { label: "a slow contact frame", times: [0, 40, 80, 120], positions: [136, 140, 144, 145] },
-])("estimates the same velocity with $label and a flickering contact flag", ({ times, positions }) => {
+  { label: "steady motion", times: [0, 30, 75, 120], positions: [133, 136, 140.5, 145], speed: 100 },
+  { label: "a single fast jump", times: [0, 40, 80, 120], positions: [126, 130, 141, 145], speed: 121 },
+  { label: "a slow contact frame", times: [0, 40, 80, 120], positions: [136, 140, 144, 145], speed: 100 },
+  { label: "a brief, fast tap", times: [0, 40, 80, 120], positions: [133, 133, 133, 145], speed: 121 },
+])("bounds the estimate with $label and a flickering contact flag", ({ times, positions, speed }) => {
   const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
   for (let i = 0; i < 3; i++) {
     tracker.observe(times[i], 1, "session", identity, [tip(30, positions[i], i === 2)], empty);
   }
   const pressed = tip(30, positions[3], true);
   const presses = new Map([[2, [pressed.point]]]);
-  const velocityAt100MmPerSecond = 0.3 + (100 - 25) / (220 - 25) * 0.7;
+  const expectedVelocity = 0.3 + (speed - 25) / (220 - 25) * 0.7;
   expect(tracker.observe(times[3], 1, "session", identity, [pressed], presses).get(2))
-    .toBeCloseTo(velocityAt100MmPerSecond);
+    .toBeCloseTo(expectedVelocity);
   expect(tracker.observe(160, 1, "session", identity, [pressed], presses).size).toBe(0);
 });
 
@@ -45,7 +46,7 @@ it("uses elapsed time when only two motion segments are available", () => {
   const pressed = tip(30, 145, true);
   const presses = new Map([[2, [pressed.point]]]);
   expect(tracker.observe(80, 1, "session", identity, [pressed], presses).get(2))
-    .toBeCloseTo(0.3 + (100 - 25) / (220 - 25) * 0.7);
+    .toBeCloseTo(0.3 + (110 - 25) / (220 - 25) * 0.7);
 });
 
 it.each([

@@ -43,14 +43,14 @@ function nearestTip(point: Point, tips: readonly Sample[], limit: number) {
 }
 
 function estimateSpeed(segments: readonly MotionSegment[]) {
-  // Three segments let us reject a single fast jump or slow contact frame.
-  if (segments.length === MAX_SEGMENTS) {
-    return segments.map(({ distanceMm, durationMs }) => distanceMm * 1000 / durationMs)
-      .sort((a, b) => a - b)[1];
-  }
+  const speeds = segments.map(({ distanceMm, durationMs }) => distanceMm * 1000 / durationMs)
+    .sort((a, b) => a - b);
   const distance = segments.reduce((sum, segment) => sum + segment.distanceMm, 0);
   const duration = segments.reduce((sum, segment) => sum + segment.durationMs, 0);
-  return distance * 1000 / duration;
+  const typical = speeds.length === MAX_SEGMENTS ? speeds[1] : distance * 1000 / duration;
+  // Keep some of a short burst without choosing an isolated spike at full strength.
+  const peak = Math.min(STRONG_SPEED, speeds[speeds.length - 1]);
+  return Math.max(typical, 0.55 * peak);
 }
 
 /** Projected approach speed is a camera-dependent proxy for physical strike speed. */

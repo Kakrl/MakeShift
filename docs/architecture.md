@@ -144,15 +144,19 @@ scanning, reference/geometry, contact retention and chromatic lookup. The
 Scan keyboard button requests capture on the next submitted frame. Since #312
 this is the only setup capture, and nothing is saved between page loads.
 Replay uses the same worker protocol with explicit reference-frame sidecars.
-The legacy browser hand/depth/contact/shadow pipeline and packages are removed.
+The legacy browser contact pipeline was removed. MediaPipe Hand Landmarker
+returns as an optional source of velocity input (#346).
 
 Frames carry the main observation timestamp and captured musical session ID.
 Replies older than 500 ms, worker errors and camera/source changes fail closed;
 reset epochs reject pending old results. Reference revisions clear the producer's
 old key snapshot without restarting a valid empty-playing session. Main-thread
 pitch conversion is `startingMidi + chromaticOffset`. After the shadow detector
-confirms a press, the camera client can attach an onset velocity from recent
-fingertip motion using frames it has already received. Audio dispatch precedes React drawing,
+confirms a press, the camera client matches it to a fingertip from the optional
+MediaPipe worker and uses recent motion already available. The two workers share
+the captured frame, with at most one request outstanding per worker. A late,
+missing or ambiguous motion estimate uses the soft fallback on the same note-on.
+Audio dispatch precedes React drawing,
 MIDI and accepted-pitch feedback. Paper and keyboard octave counts must match
 because Vision currently accepts only one octave parameter.
 
