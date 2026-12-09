@@ -170,8 +170,9 @@ it.each([
   { mode: "ready", displacement: 0.05, expected: 1 },
   { mode: "failed", displacement: 0.05, expected: 1 },
   { mode: "invalidated", displacement: 0.05, expected: 1 },
-  { mode: "ready", displacement: 4 / MARKER_HEIGHT_MM, expected: 0.629230769 },
-  { mode: "late", displacement: 4 / MARKER_HEIGHT_MM, expected: 0.569230769 },
+  { mode: "ready", displacement: 4 / MARKER_HEIGHT_MM, expected: 0.56 },
+  { mode: "medium depth", displacement: 5.8 / MARKER_HEIGHT_MM, expected: 0.72125 },
+  { mode: "late", displacement: 4 / MARKER_HEIGHT_MM, expected: 0.5 },
 ])("dispatches an immediate shadow press with $mode landmark motion and $displacement travel", async ({
   mode, displacement, expected,
 }) => {
@@ -216,6 +217,7 @@ it.each([
   await Promise.resolve();
   if (mode === "ready") complete(0.04);
   if (mode === "retreating") complete(-0.04);
+  if (mode === "medium depth") complete(0.0144);
   if (mode === "failed") landmarkWorker.onmessage?.({ data: { type: "error" } });
   if (mode === "invalidated") {
     pipeline.setReference();

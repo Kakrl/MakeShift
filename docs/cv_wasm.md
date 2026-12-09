@@ -172,25 +172,34 @@ while there is a live session.
 
 The estimator matches wrists across timestamped frames and measures fingertip
 motion relative to the wrist in palm lengths per second. For a camera above
-the keyboard, increasing relative depth approximates the downstroke. At
-contact it searches up to 240 ms for the most recent raised position, then
-divides net downward displacement by the elapsed time. Holding the finger
-high before the stroke is excluded. Frames spent lifting the finger before
-it reaches that raised position are also excluded. The estimate uses
-completed frames at most 55 ms old. A long dwell near the paper supplies no
-downstroke speed.
+the keyboard, increasing relative depth approximates the downstroke. At shadow
+confirmation it searches up to 240 ms for the most recent raised position,
+then divides net downward displacement by the time to the last meaningful
+movement. The initial lift, high hold and a brief settled interval at the
+bottom do not dilute the average. The estimate uses completed frames at most
+55 ms old. A downstroke that ended more than 90 ms before confirmation
+supplies no speed.
 
 Vision averages projected approach in sheet coordinates over the same
 240 ms history, using the most recent point near the farthest distance from
 the contact. Both estimates use camera timestamps, so uneven frame intervals
 contribute according to their duration. Vision's estimate is available on
-the same frame as note-on. A unique MediaPipe match
-can increase it by a bounded amount, with less influence when Vision already
-measures a firmer strike. A missing, late or ambiguous MediaPipe result leaves
+the same frame as note-on. With motion from both sources, a unique MediaPipe
+match can correct the projected velocity in either direction by up to 0.06.
+If the projected fingertip hardly moves, downward landmark motion can provide
+more of the estimate. A missing, late or ambiguous MediaPipe result leaves
 the contact-frame estimate in place. If neither estimate is available, the
 note plays immediately at velocity 0.42. A measured gentle strike can still
 reach 0.30. Audio and MIDI share the latched onset value. Session, camera and
 reference changes discard history.
+
+The camera response maps a medium strike to velocity 0.50 and saturates
+at velocity 1.00. The initial projected speed anchors are 25, 100 and
+180 mm/s for soft, medium and full strength. The corresponding MediaPipe
+anchors are 0.5, 1.8 and 3.3 palm lengths/s. These are starting values for the
+two camera proxies. To tune them across devices, collect repeated strikes
+with an independent contact and speed reference and compare the volume
+spread for each speed before changing the anchors.
 
 Local and preview runs can compare the Vision-only estimate at
 `/?dev=1&velocity=vision`. Test both modes with repeated soft, medium and fast taps and

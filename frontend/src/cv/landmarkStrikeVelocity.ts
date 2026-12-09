@@ -1,14 +1,14 @@
-import { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../public/audio/strike-velocity.js";
 import type { TargetContact } from "./keyboardGeometry";
 import type { Point } from "./types";
-import { appendApproach, averageApproach, type ApproachSegment } from "./strikeApproach";
+import { appendApproach, averageApproach, strikeVelocity, type ApproachSegment } from "./strikeApproach";
 
 const FINGERTIPS = [4, 8, 12, 16, 20];
 const MAX_SAMPLE_GAP_MS = 100;
 const MAX_RESULT_AGE_MS = 55;
 const MIN_SAMPLE_MS = 5;
 const NOISE_SPEED = 0.5;
-const STRONG_SPEED = 4;
+const MEDIUM_SPEED = 1.8;
+const STRONG_SPEED = 3.3;
 const REJECT_SPEED = 16;
 
 type Landmark = Point & { z: number };
@@ -132,8 +132,7 @@ export class LandmarkStrikeVelocity {
       tip.lastContact = at;
       tip.motion = [];
       if (speed === undefined) continue;
-      const amount = Math.max(0, Math.min(1, (speed - NOISE_SPEED) / (STRONG_SPEED - NOISE_SPEED)));
-      const velocity = CAMERA_SOFT_VELOCITY + amount * (STRONG_STRIKE_VELOCITY - CAMERA_SOFT_VELOCITY);
+      const velocity = strikeVelocity(speed, NOISE_SPEED, MEDIUM_SPEED, STRONG_SPEED);
       velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
     }
     return velocities;

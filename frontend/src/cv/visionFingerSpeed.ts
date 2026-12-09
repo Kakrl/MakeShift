@@ -1,16 +1,16 @@
-import { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../public/audio/strike-velocity.js";
 import { projectPoint, type Homography } from "./homography";
 import { MARKER_HEIGHT_MM } from "./keyboardGeometry";
 import { keyboardWidthMm, MARKER_INSET_MM, paperOctaves, type KeyboardLayout } from "./keyboardLayout";
 import type { Point } from "./types";
-import { appendApproach, averageApproach, type ApproachSegment } from "./strikeApproach";
+import { appendApproach, averageApproach, strikeVelocity, type ApproachSegment } from "./strikeApproach";
 
 const MIN_SAMPLE_MS = 5;
 const MAX_SAMPLE_MS = 100;
 const MAX_TRACK_SPEED = 650;
 const AMBIGUITY_MM = 2;
 const SOFT_SPEED = 25;
-const STRONG_SPEED = 220;
+const MEDIUM_SPEED = 100;
+const STRONG_SPEED = 180;
 
 type Sample = { point: Point; sheet: Point; motion: ApproachSegment[] };
 type Frame = {
@@ -102,8 +102,7 @@ export class VisionFingerSpeed {
           ? undefined : averageApproach(tip.motion, cameraTimeMs, "sheet");
         tip.motion = [];
         if (speed === undefined) continue;
-        const amount = Math.max(0, Math.min(1, (speed - SOFT_SPEED) / (STRONG_SPEED - SOFT_SPEED)));
-        const velocity = CAMERA_SOFT_VELOCITY + amount * (STRONG_STRIKE_VELOCITY - CAMERA_SOFT_VELOCITY);
+        const velocity = strikeVelocity(speed, SOFT_SPEED, MEDIUM_SPEED, STRONG_SPEED);
         velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
       }
     }

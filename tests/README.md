@@ -1,5 +1,20 @@
 # MakeShift Testing
 
+## Contact timing and strike response (PR #349)
+
+On the same synthetic downstroke, counting one extra stationary camera frame
+after motion ended previously changed the landmark estimate from 1.00 to
+0.658 (about 43% of the former digital amplitude). The new tests give equal
+velocity at the end of the descent and after one or two settled frames.
+Both estimators map their medium reference speed to velocity 0.50 and reach
+full strength at lower proxy speeds. The mocked camera test covers bounded
+landmark corrections in both directions with measured motion.
+
+Lint, TypeScript, 1,053 Vitest tests, contrast and the production build
+passed. These are software checks of matched trajectories and provisional
+speed anchors. Live-camera repeatability and physical speed calibration
+remain pending.
+
 ## Raised-finger downstroke average (PR #349)
 
 The estimator uses a 240 ms history and averages net displacement from the

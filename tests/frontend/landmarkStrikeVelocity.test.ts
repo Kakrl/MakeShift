@@ -35,8 +35,8 @@ it("keeps a short fast tap louder than a slower sustained approach even if conta
   const taps = new Map([[0, [contact(hand())]]]);
   const fast = capture([0, 0, 0.022, 0.022]);
   const slow = capture([0, 0.006, 0.012, 0.018]);
-  expect(fast.atPress(120, taps).get(0)).toBeCloseTo(0.658333333);
-  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.45);
+  expect(fast.atPress(120, taps).get(0)).toBe(1);
+  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.415384615);
   expect(fast.atPress(130, taps).size).toBe(0);
   fast.atPress(135, noPresses);
   expect(fast.atPress(140, taps).size).toBe(0);
@@ -54,7 +54,19 @@ it.each([
   }
   const taps = new Map([[0, [contact(hand())]]]);
   // An unsampled change in direction can shift the start by a few milliseconds.
-  expect(Math.abs(tracker.atPress(240, taps).get(0)! - 0.6)).toBeLessThan(0.015);
+  expect(Math.abs(tracker.atPress(240, taps).get(0)! - (0.5 + 0.5 * (2 - 1.8) / (3.3 - 1.8)))).toBeLessThan(0.015);
+});
+
+it.each([
+  { speed: 1.8, velocity: 0.5 },
+  { speed: 3.3, velocity: 1 },
+])("keeps a $speed palm-lengths/s stroke at $velocity when shadow confirmation is late", ({ speed, velocity }) => {
+  const finalDepth = 0.04 * 0.12 * speed;
+  const contacts = new Map([[0, [contact(hand())]]]);
+  const atBottom = capture([0, 0, finalDepth]);
+  const afterSettling = capture([0, 0, finalDepth, finalDepth, finalDepth]);
+  expect(atBottom.atPress(80, contacts).get(0)).toBeCloseTo(velocity, 8);
+  expect(afterSettling.atPress(160, contacts).get(0)).toBeCloseTo(velocity, 8);
 });
 
 it("keeps finger identity through hand reorder and a duplicate handedness label in a chord", () => {

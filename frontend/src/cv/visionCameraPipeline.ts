@@ -286,11 +286,15 @@ export class VisionCameraPipeline {
     if (this.landmarks && sheetReady && sessionId && sessionId === pending.sessionId) {
       for (const [key, approach] of this.landmarks.motion.atPress(pending.cameraTimeMs, presses)) {
         const projected = velocities.get(key) ?? CAMERA_FALLBACK_VELOCITY;
-        // A model result can add evidence of a stronger strike without
-        // erasing the same-frame motion or causing a full-range jump on dropout.
-        const maxLift = Math.max(0.06, 0.3 - (projected - CAMERA_SOFT_VELOCITY));
-        const lift = Math.max(0, Math.min(maxLift, (approach - projected) * 0.6));
-        velocities.set(key, projected + lift);
+        // A stationary depth track adds no evidence about the strike. When
+        // both see motion, use depth as a small correction in either direction.
+        // Preserve extra depth range when the projected tip hardly moves.
+        if (approach <= CAMERA_SOFT_VELOCITY || projected === 1) continue;
+        const delta = approach - projected;
+        const correction = projected <= CAMERA_SOFT_VELOCITY
+          ? Math.min(0.3, delta * 0.6)
+          : Math.max(-0.06, Math.min(0.06, delta * 0.35));
+        velocities.set(key, projected + correction);
       }
     }
     this.options.onFrame({

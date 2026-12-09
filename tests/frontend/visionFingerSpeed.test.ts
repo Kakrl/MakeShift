@@ -33,7 +33,9 @@ it.each([
   }
   const pressed = tip(30, positions[3], true);
   const presses = new Map([[2, [pressed.point]]]);
-  const expectedVelocity = 0.3 + (speed - 25) / (220 - 25) * 0.7;
+  const expectedVelocity = speed <= 100
+    ? 0.3 + (speed - 25) / 75 * 0.2
+    : 0.5 + Math.min(1, (speed - 100) / 80) * 0.5;
   expect(tracker.observe(times[3], 1, "session", identity, [pressed], presses).get(2))
     .toBeCloseTo(expectedVelocity);
   expect(tracker.observe(160, 1, "session", identity, [pressed], presses).size).toBe(0);
@@ -46,7 +48,7 @@ it("uses elapsed time when only two motion segments are available", () => {
   const pressed = tip(30, 145, true);
   const presses = new Map([[2, [pressed.point]]]);
   expect(tracker.observe(80, 1, "session", identity, [pressed], presses).get(2))
-    .toBeCloseTo(0.3 + (100 - 25) / (220 - 25) * 0.7);
+    .toBeCloseTo(0.5);
 });
 
 it.each([
@@ -60,7 +62,22 @@ it.each([
     tracker.observe(at, 1, "session", identity, [tip(30, 145 - (contactTime - at) / 10)], empty);
   }
   expect(tracker.observe(contactTime, 1, "session", identity, [end],
-    new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.3 + (100 - 25) / (220 - 25) * 0.7);
+    new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.5);
+});
+
+it.each([
+  { speed: 100, velocity: 0.5 },
+  { speed: 180, velocity: 1 },
+])("keeps $speed mm/s at $velocity through two stationary frames before contact", ({ speed, velocity }) => {
+  const end = tip(30, 145, true);
+  for (const contactTime of [80, 120, 160]) {
+    const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
+    for (let at = 0; at < contactTime; at += 40) {
+      tracker.observe(at, 1, "session", identity, [tip(30, 145 - speed * Math.max(0, 80 - at) / 1000)], empty);
+    }
+    expect(tracker.observe(contactTime, 1, "session", identity, [end],
+      new Map([[2, [end.point]]])).get(2)).toBeCloseTo(velocity, 8);
+  }
 });
 
 it.each([
