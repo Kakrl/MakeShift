@@ -11,6 +11,8 @@ struct KeyboardGeometry {
     int octaves = 1;
     // Native camera coordinates; inclusive playable-key footprint, not marker margins.
     bool withinHomography(Point nativePoint) const;
+    // Full untrimmed Letter-sheet envelope, including non-playable margins.
+    bool withinPaper(Point nativePoint) const;
     bool withinPressRange(Point nativePoint, Point nativeAnchor) const;
     std::vector<cv::Point> pressRangeOutline(Point nativeAnchor, double scaleX,
                                              double scaleY) const;

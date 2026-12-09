@@ -30,7 +30,7 @@ MakeShift/
 │   └── src/
 │       ├── API/
 │       ├── audio/                   # AudioEngine (PortAudio) and SpscQueue
-│       ├── CV/                     # Vision.cpp reference policy; Pipeline.cpp detector; Constants.hpp settings
+│       ├── CV/                     # Vision/Pipeline ownership; selectable PinchContact onset; Constants settings
 │       │   └── wasm/              # JS bindings/loader/types and compiler/source pins
 │       │       └── dist/          # tracked compiled WASM handoff bundle and hashes
 │       ├── MIDI/
@@ -74,6 +74,7 @@ MakeShift/
 │   ├── supabase.md                  # recordings database, secrets, migrations
 │   ├── Design Document.pdf
 │   └── Final Verification and Validation Plan.pdf
+├── images_test_cases/           # local PNG snapshots from the interactive CV replay
 ├── frontend/
 │   ├── scripts/prepare-vision.mjs  # verify/copy tracked WASM assets before dev/build
 │   ├── public/

@@ -1,8 +1,9 @@
 import type { VisionResult } from "./visionCameraPipeline";
 import { acquireResource } from "../diagnostics/performanceMetrics";
+import type { Diagnostics } from "../../../backend/src/CV/wasm/dist/makeshift-vision.mjs";
 
 type Reply = { type: "ready" } | { type: "error"; message: string } |
-  { type: "frame"; id: number; epoch: number; result: VisionResult; processMs: number };
+  { type: "frame"; id: number; epoch: number; result: VisionResult; processMs: number; diagnostics?: Diagnostics | null };
 
 /** Ordered offline replay through the production worker. One request at a time;
  * no live-camera freshness deadline, since every labeled source frame matters. */
@@ -45,14 +46,14 @@ export class VisionReplay {
         timer: setTimeout(() => this.fail(new Error("Vision replay timed out")), 30_000) };
     });
   }
-  async process(rgba: Uint8ClampedArray, width: number, height: number, octaves: number, setReference: boolean) {
+  async process(rgba: Uint8ClampedArray, width: number, height: number, octaves: number, setReference: boolean, includeDiagnostics = false) {
     await this.ready;
     if (this.closed) throw new Error("Vision replay is closed");
     if (this.pending) throw new Error("Vision replay already has a pending frame");
     const reply = this.wait();
     try {
       this.worker.postMessage({ type: "frame", id: ++this.id, epoch: 0,
-        rgba, width, height, octaves, setReference }, [rgba.buffer]);
+        rgba, width, height, octaves, setReference, includeDiagnostics }, [rgba.buffer]);
     } catch (error) {
       this.fail(error instanceof Error ? error : new Error("Vision replay submission failed"));
     }
@@ -65,7 +66,17 @@ export class VisionReplay {
       this.dispose();
       throw new Error("Vision replay returned invalid keys");
     }
-    return { result: data.result, processMs: data.processMs };
+    const d = data.diagnostics;
+    if (includeDiagnostics && d !== null && (!d ||
+        !Number.isInteger(d.width) || !Number.isInteger(d.height) ||
+        d.width < 1 || d.height < 1 || d.width > 640 || d.height > 640 ||
+        !(d.fingerMask instanceof Uint8Array) || !(d.valid instanceof Uint8Array) ||
+        !(d.rawDrop instanceof Float32Array) || !(d.score instanceof Float32Array) ||
+        [d.fingerMask, d.valid, d.rawDrop, d.score].some(plane => plane.length !== d.width * d.height))) {
+      this.dispose();
+      throw new Error("Vision replay returned invalid diagnostics");
+    }
+    return { result: data.result, processMs: data.processMs, diagnostics: d ?? null };
   }
   private fail(error: Error) {
     const pending = this.pending;

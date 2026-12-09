@@ -9,17 +9,21 @@ ContactGeometry distalGeometry(const ShadowMeasurements &diff, const std::vector
                                const Fingertip &tip) {
     ContactGeometry result;
     const int w = diff.width, h = diff.height;
-    const int top = tip.y - constants::crossSectionHeight;
-    int left = tip.x, right = tip.x;
-    const bool geometryReady = top >= 0 && mask[top * w + tip.x];
-    if (geometryReady) {
+    int top = 0, left = tip.x, right = tip.x;
+    for (int offset : {constants::crossSectionHeight, constants::fallbackCrossSectionHeight}) {
+        top = tip.y - offset;
+        left = right = tip.x;
+        if (top < 0 || !mask[top * w + tip.x])
+            continue;
         while (left > 0 && tip.x - left < tip.width && mask[top * w + left - 1])
             --left;
         while (right < w - 1 && right - tip.x < tip.width && mask[top * w + right + 1])
             ++right;
+        result.complete =
+            left > 0 && right < w - 1 && !mask[top * w + left - 1] && !mask[top * w + right + 1];
+        if (result.complete)
+            break;
     }
-    result.complete = geometryReady && left > 0 && right < w - 1 && !mask[top * w + left - 1] &&
-                      !mask[top * w + right + 1];
     std::set<int> contourSeen;
     const auto addContour = [&](int x, int y) {
         if (contourSeen.insert(y * w + x).second)

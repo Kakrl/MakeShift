@@ -4057,3 +4057,355 @@ supplemental check does not exercise the Poppler pytest fixture.
 Ruff passed for the generator and sheet test file. No browser code changed.
 Physical printing, shadow-detection improvements, latency and new CI execution
 remain unverified.
+
+
+## Uniform white-space Vision processing (2026-12-08)
+
+Vision now applies the existing white-space rules across the whole frame,
+including black-key white patches and printed rails. Removed the geometric
+black-region processing mask, reverse-brightening finger seeds, percentage
+shadow normalization, lower black reference floor and side inset. Chromatic
+lookup, contact rules, refinement and press retention keep their existing
+behavior. The native viewer legend and diagnostic documentation use luma-drop
+units for all keys. The matching tracked WASM bundle was rebuilt.
+
+The updated pipeline regression first failed against the old detector on
+black-region brightening recovery. Current cases check uniform absolute drops
+including former inset edges, small and negative drops, shared reference/alpha
+validity, no brightening seeds, 1–3 octave pipeline mask/score behavior and
+invalid-geometry replacement preservation. Existing chromatic tests still cover
+all white/black pitches and priority across 1–3 octaves. Inventory
+CV-NATIVE-PIPELINE-01 and CV-WASM-UNIT-01 describe the revised coverage.
+
+Local verification on macOS arm64, Node 24.2.0:
+
+- Native Vision Release build and CTest: 9/9 passed; camera CLI help passed.
+- Pinned Emscripten 4.0.20/OpenCV 4.12 build and WASM CTest: 3/3 passed.
+- Native/WASM Node parity and Chrome 158.0.8127.108 module-worker parity:
+  both passed 24 frames, four pressed snapshots and 17,203,200 plane samples.
+  Browser parity required permission for its localhost listener. Every tracked
+  source/artifact hash matched the current files after the final rebuild.
+- clang-format 17.0.6 dry-run passed on all changed C++ files; git diff whitespace
+  check passed. The formatter was installed in a temporary directory.
+- Frontend lint, TypeScript, all 994 Vitest tests across 53 files, all 42 contrast
+  pairs and the production build passed. Existing uncommitted replay inspector
+  work was present; these results describe the combined working tree.
+- Root C++ configure/build/CTest completed: 12 passed and two explicit
+  audio-device skips (stream start/stop and repeated cycles).
+
+Production checks against localhost:3118 passed in Chrome 158.0.8127.108:
+Vision worker/audio integration and encoded replay, deployment, keyboard layout,
+Selenium navigation, contrast/accessibility, keyboard accessibility, meter,
+recovery and My recordings. The final audio browser suite was interrupted at the
+user's request; no pass is claimed. Deployment reported database unconfigured.
+Logs are in `/private/tmp/makeshift-uniform-test-*.log`. The temporary server was
+stopped. The user clarified that backend-only work does not require frontend
+regressions; follow that scope for subsequent changes in this session.
+
+Physical contact accuracy with the new print, physical latency and GitHub Actions
+execution remain pending. GitHub workflow is being handled by the user.
+
+
+## Selectable pinch-contact experiment (2026-12-08)
+
+`PinchContact.cpp` and its adjacent settings header contain the experimental
+onset rule. `pinchContactEnabled = true` in `Constants.hpp` selects it before
+the old contact flow. Set that one switch to false and rebuild native/WASM to
+restore dark/light/mid processing. Existing automatic anchor retention and
+release behavior are unchanged. See [the exact rule and initial
+settings](../docs/cv_pipeline.md#experimental-pinch-rule).
+
+The test fixture's former flat light-shadow strips were replaced with neutral
+widening shadows so lifecycle/reference/parity checks continue to establish
+real detected onsets under the selected rule. Shared fixture code lives in
+`cv/pinch_fixture.hpp`. Direct legacy dark/light/mid unit checks remain.
+`cv/test_pinch_contact.cpp` adds independent onset/hover/unknown/routing cases;
+CV-PINCH-01 inventories the behavior, and CV-WASM-UNIT-01 includes it under
+Emscripten. No new CI execution is claimed.
+
+Local macOS arm64 verification:
+
+- Native Release build and all ten CTest entries passed. This includes immediate,
+  gradual, angled and either-side opening; an opposite forward branch; strict
+  faint cutoff; parallel/delayed/far-behind/detached/forward/tiny-kink rejection;
+  invalid/nonfinite/neighbor-finger barriers; incomplete geometry; production
+  selection without a light fallback and the existing keyboard gate.
+- clang-format 17.0.6 and git diff whitespace checks passed.
+- Pinned WASM build and all four Emscripten CTest entries passed. Native/WASM
+  Node parity and Chrome 158.0.8127.108 backend module-worker parity each passed
+  24 frames, four pressed snapshots and 17,203,200 compared plane samples.
+  These are backend portability checks, not frontend UI regressions or physical
+  latency measurements. The browser runner required localhost permission.
+- The final source/artifact hashes matched; `node frontend/scripts/prepare-vision.mjs`
+  verified and copied the rebuilt bundle into the browser's public assets.
+  Reload the replay page to instantiate the updated worker.
+
+A temporary native harness also applied the new detector directly to saved
+class rasters for 013, 021, 023 and 031. Palette classes were decoded to scores
+inside each bin, preserving the >20/>40/>60 threshold masks; saved fingertip
+coordinates and finger masks were used without a new frame-processing pass.
+The ring candidates in 021 (337,182) and 023 (222,189) were Released; the index
+candidate in 031 (319,194) was Pressed. The middle candidate in 031 was also
+Pressed and was not independently labeled in this check. No candidate in 013
+was accepted; a side-pinch location alone is insufficient. Local details are
+in ignored `backend/test-results/pinch-contact-experiment/saved-class-study.json`.
+
+An initial fixed widening-slope threshold missed 031's index. Requiring
+continued separation in the second half of the trace instead accepts that
+case while retaining the two ring-hover rejections. A gradual-wedge synthetic
+regression covers this distinction. This is development tuning on selected
+examples, not independent accuracy verification or a full video replay.
+
+Frontend regressions were omitted per the user's backend-only scope. Physical
+accuracy, hardware latency, general recorded-video scoring and Actions remain
+pending. GitHub workflow is handled by the user.
+
+
+## Paper and recent-press refresh guards (2026-12-08)
+
+Reference refresh now rejects any detected fingertip within either the accepted
+or newly scanned full paper envelope, including non-playable margins. The
+projected bounds conservatively include the untrimmed Letter sheet's side
+margins and extend by the octave pitch for assemblies. Both automatic and
+requested refreshes also require at least three monotonic seconds since the
+last frame containing a pressed contact or retained anchor. First capture still
+requires the user's empty-paper confirmation because detection needs a reference.
+Reset/layout/size invalidation clears the recent-press timestamp. Blocked refresh
+preserves reference/geometry and the existing ten-second automatic cadence.
+Offline replay uses processing wall time for these guards, not video timestamps.
+
+`tests/cv/test_reference_policy.cpp` now covers paper-margin rejection for
+requested/automatic refresh, outside-paper acceptance, perspective paper bounds
+for 1–3 octaves, automatic recent-press rejection after release, held-frame
+history, 2999ms requested rejection, exact 3000ms requested/automatic acceptance,
+one-shot blocked requests and reset of recent-press history. Existing marker,
+atomic replacement, lifecycle and native-resolution checks remain.
+
+Local macOS arm64 verification: native Release CTest 10/10 passed; pinned WASM
+build and Emscripten CTest 4/4 passed. Node and Chrome 158.0.8127.108 module-worker
+parity each passed 24 frames, four pressed snapshots and 18,432,000 compared
+plane samples. `prepare-vision.mjs` verified/copied the rebuilt bundle. Reload
+the replay page to replace an existing worker instance. These are synthetic
+policy/portability checks; physical accuracy, latency and new Actions evidence
+remain pending. Frontend source was unchanged in this follow-up.
+
+
+### Saved pinch-class inspection (066, 097, 099, 107)
+
+A temporary native diagnostic decoded the saved replay class PNGs in
+`images_test_cases/images_test_cases/` into interior-bin scores and the exact
+finger/valid masks. It re-extracted fingertips and called the current pinch
+rule independently, without press-anchor retention. This preserves the
+cumulative >20/>40/>60 masks but does not replay reference history, original
+continuous scores or frontend contact-target gates. Observations are tuning
+evidence, not an accuracy measurement:
+
+- 066: ring (232,201) and index (292,200) both reject. Yellow side traces gain
+  about three pixels of shortest-distance separation, but stop short of the
+  six-pixel minimum trace length. The local simplified contour can also step
+  off threshold pixels, ending the trace before acceptance.
+- 097: ring (244,194) accepts a green trace from (248,192) to (254,193).
+  A short sideways branch suffices despite the rest of the shadow extending
+  forward. Retention is not needed to reproduce this acceptance.
+- 099: ring (257,200) accepts a yellow diagonal trace from (259,200) to
+  approximately (263.67,204.67). Equal sideways and forward displacement is
+  allowed by the present test; there is no whole-band forward veto.
+- 107: middle (310,236) returns Unknown before contour evaluation: its finger
+  mask is absent at (310,232), the exact tip-column cross-section seed required
+  by `distalGeometry`. No shadow trace is evaluated for that tip. The printed
+  outline is not the immediate rejection gate in this reconstructed mask.
+
+No pinch thresholds, geometry acceptance or retention rules were changed by
+this inspection. The paper/recent-press refresh change above is independent.
+
+
+## Same-row pinch opening (2026-12-08)
+
+The selected pinch mode now measures horizontal distance to the same-row finger
+edge, or horizontal distance to the tip column below the tip. Two adjacent
+contour rows with at least one integer pixel of increasing gap suffice; a flat
+front line instead needs two consecutive horizontal steps away from the tip.
+The former six-pixel travel minimum, three-pixel separation gain, opening-travel
+deadline, second-half growth requirement and sideways/forward comparison are
+removed. Raw pixel contours replace polygon simplification/resampling.
+
+A separate initial tolerance rejects a connected threshold band extending more
+than two analysis pixels forward of the tip inside the local neighborhood.
+Exactly two is allowed. The neighborhood has radius twice the tip width plus
+three pixels; evidence remains in the existing near-tip row window. Each strict
+>20/>40/>60 threshold is independent; a disconnected forward component or rejected
+weaker threshold cannot veto a qualifying stronger band. See the complete
+[rule list](../docs/cv_pipeline.md#experimental-pinch-rule), including geometry,
+mask availability, window bounds, row-edge selection and retained-anchor bypass.
+No printed-line masking or late-opening extrapolation is added.
+
+The updated `cv/test_pinch_contact.cpp` covers minimal two-row growth, one-point
+and equal-gap rejection, small-corner acceptance, flat front opening, two/three
+pixel forward boundary, diagonal and vertical-only front rejection, independent
+components/thresholds, constant-gap angled fingers, growth after a formerly
+expired travel deadline, and the unchanged missing geometry seed. The old
+neighbor fixture needed three pixels of separation: under the requested new
+rule, a two-pixel corridor intentionally qualifies when its gap grows from one
+to two. Tests now cover that acceptance and rejection when a neighbor leaves
+only a constant one-pixel corridor. All prior unrelated lifecycle/reference
+fixtures remain unchanged.
+
+Reapplying the detector to reconstructed saved class masks (same limitations as
+the preceding inspection) accepts 066 ring (232,201) and index (292,200), and
+rejects 097 ring (244,194) and 099 ring (257,200). Frame 107 middle (310,236)
+remains Unknown because its existing distal-geometry seed at (310,232) is absent.
+These are direct onset decisions without retention, keyboard target filtering
+or full video history; they do not establish an accuracy rate or fix all cases.
+
+Local macOS arm64 execution: native Release CTest 10/10 and Emscripten CTest
+4/4 passed. Node and Chrome 158.0.8127.108 module-worker parity each passed
+24 frames, four pressed snapshots and 18,432,000 compared plane samples.
+Pinned WASM build, clang-format 17 checks, whitespace checks and
+`node frontend/scripts/prepare-vision.mjs` passed; the verified frontend assets
+now contain the revised pinch rule. Node fixture evidence:
+`/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-parity-fwItdY`;
+browser fixture evidence:
+`/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-browser-2QuHsl`.
+Reload an existing replay tab to replace its worker. These backend portability
+checks do not establish frontend UI regressions, full-video/physical contact
+accuracy or physical latency. Frontend source was unchanged in this revision;
+no new CI execution is claimed.
+
+
+## Reference-ink recovery and geometry fallback (2026-12-08)
+
+Distal geometry now tries the existing four-row cross-section, then a seven-row
+cross-section when the first is unusable. Saved frame 107's middle tip at
+(310,236) has no mask pixel at (310,232), but does at (310,229). Direct saved-class
+onset inspection now produces a complete geometry and Pressed for that tip.
+Missing both seeds still returns Unknown. RGB segmentation is unchanged.
+
+Shadow measurements identify candidate printed ink from the accepted reference:
+reference luma below 40, or below 65% of the brightest reference pixel within
+radius 3 (7×7). Effective ink scores are the arithmetic mean of original
+non-ink, non-finger, alpha-valid reference-minus-current drops in that radius.
+At least four donors and support on both left/right or both above/below are
+required. Known finger targets, missing alpha and insufficient donor support
+stay unavailable. Recovered pixels cannot donate recursively. Measured raw
+planes remain unchanged, while effective score/valid planes include estimates.
+This catches gray outlines above the previous floor as well as very dark ink.
+All thresholds are development choices; mixed shadow/clear donors dilute scores
+and broad black interiors can remain unknown. [Exact rules](../docs/cv_pipeline.md#printed-ink-shadow-recovery).
+
+New native pipeline cases cover gray/dark line estimation with measured raw
+preservation, unchanged ink, signed brightening, exclusion of finger donors and
+finger targets, missing alpha, broad dark areas, nonrecursive recovery and mask
+validation. The direct low-luma test was separated from local ink contrast so
+uniformly dim paper remains directly measurable. Pinch cases cover the 4→7
+fallback/both missing, and an ink-split forward shadow that accepts before
+recovery and rejects after its forward tail is reconnected. Native/WASM parity
+fixtures now include gray reference ink, shadow across it and return to clear.
+
+The reported saved cases also expose a remaining onset-model limitation:
+114 pinky (217,196) accepts green points (220,195)→(219,196), horizontal gaps
+1→2; 118 ring (269,197) accepts yellow (274,196)→(274,197), gaps 2→3;
+153 ring (308,199) accepts a flat yellow front segment; 172 pinky (237,204)
+accepts green (242,202)→(242,203), gaps 1→3 as the finger edge recedes. These
+are direct calls on reconstructed saved-class masks, with no retained anchors.
+They show why the requested two-row/flat-front rule can accept a hover; they
+are not proof that every case arises from printed ink. In particular, 172's
+qualifying green component ends at y=203, so its forward veto does not fire.
+No extra contour-acceptance restriction was introduced to tune away those cases.
+
+A supplemental local native decode of one_octave_3.mov used frame zero as its
+empty reference and a fixed monotonic clock (no timed refresh). Native decoder
+and saved browser masks differ slightly; this is not a reproduction of the
+exact browser history. The reported contact states at 107/114/118/153 were
+unchanged after ink recovery in that run, including retained false presses.
+Do not claim the correction fixes all reported examples or retrospectively
+rechecks already retained notes. Fresh browser replay and labeled accuracy
+remain pending.
+
+Local macOS arm64 verification: native Release CTest 10/10 and Emscripten
+CTest 4/4 passed. Node 24.2.0 and Chrome 158.0.8127.108 module-worker parity
+each passed 27 frames, four pressed snapshots and 20,889,600 compared plane
+samples, including the added printed-ink phases. Node fixture evidence:
+`/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-parity-15OS1F`;
+browser fixture evidence:
+`/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-browser-WkTRgd`.
+Coarse maximum fixture `processFrame` times were 36ms in Node and 54ms in Chrome;
+these are portability-run observations, not physical latency or a latency-target
+pass. A first implementation scanned every donor neighborhood; the final version
+uses bounded summed-area tables for the same frozen-donor arithmetic means.
+clang-format 17, whitespace checks, pinned build and verified frontend asset
+preparation passed. Reload an existing replay tab for the new worker. New CI,
+full labeled replay accuracy and physical accuracy/latency remain pending.
+
+The subsequent discussion of delaying opening by two/three rows from the tip
+was not implemented. The existing two-row and flat-front acceptance conditions
+remain unchanged, including the reported hover counterexamples. No inferred
+starting-y rule was silently introduced.
+
+
+## Bounded contour projection (2026-12-09)
+
+Pinch onset now searches up to 15 analysis rows behind the tip for a touching
+outline that opens outward. Each side gets at most two distinct outlines,
+ordered from the tip upward. Identical pixel outlines repeated across brightness
+thresholds count once; differently shaped threshold outlines count separately.
+The first opening per outline is evaluated. A failed second outline exhausts
+that side even if a third might pass. Left and right budgets are independent.
+Side opening is evaluated while moving upward along the finger. Openings at the
+tip or one row behind it remain direct, as does the pre-existing flat-front test.
+Delayed side openings use a least-squares x(y) fit over two through four distinct
+rows. Its x at tip.y must lie within the inclusive distal arc's min/max x, without
+an extra margin. The forward band veto still allows at most two pixels ahead of
+the tip and consumes an attempt when it rejects a candidate. Band connectivity
+and all fitting are clipped at the 15-row upper limit. Full rules and tie-breaks
+are in [the detector documentation](../docs/cv_pipeline.md#experimental-pinch-rule).
+Optional native diagnostics report each attempted side/floor/touch/opening,
+projection and decision without changing the worker protocol.
+
+The paused alternate directional ink-reconstruction experiment was removed from
+the working implementation before this change. Constants, ShadowMeasurements.cpp
+and ShadowMeasurements.hpp were restored and SHA-256 matched the last validated
+box-averaging WASM source manifest. This also removes the unfinished experiment's
+compile failure. The existing validated ink averaging, four/seven-row geometry
+fallback, reference guards, pitch/target filtering and anchor retention remain.
+
+The updated pinch suite exercises delayed projection, exact 15-row boundaries,
+projection misses/edge inclusion, first-to-second fallback, identical-outline
+threshold deduplication, third-candidate suppression and independent side budgets,
+while retaining direct, forward, availability, routing and lifecycle regressions.
+No test requires a new six-pixel length or minimum widening-angle heuristic.
+
+Development input inspection reconstructed the three native class PNGs in
+`backend/src/CV/cases/` as exact >20/>40/>60 masks and re-extracted fingertips.
+All nine main fingertips in case_1796792625865834, case_1796792649612938 and
+case_1796792655114481 accept as fresh onsets. These inputs are 640×360 analysis
+images paired with 1280×720 camera images. The second capture middle tip and third
+capture middle tip each reject a first forward-extending candidate, then accept
+a second projected candidate. Ignored local evidence is in
+`backend/test-results/contour-projection-2026-12-09/`, including input hashes and
+per-tip attempts. These are palette-preserving diagnostic replays without camera
+reference history, current geometry acquisition, browser targets or retained
+anchors. They are not a labeled accuracy result or physical contact proof.
+
+Previously saved browser-class inputs expose remaining limitations: 097/099 ring,
+114 pinky and 118 ring reject; 107 middle accepts; 153 ring and 172 pinky still
+accept the reported hovers. The 066 index now rejects after its first two outlines
+on each side fail the forward veto, despite acceptance by the previous unlimited
+outline search. Distinct brightness outlines of one physical artifact can consume
+multiple attempts. The requested cap is preserved; no extra heuristic was added
+to tune away these cases. Full-video and held-out accuracy remain pending.
+
+Final macOS arm64 verification: native Release CTest 10/10, Emscripten CTest
+4/4, and `sh backend/run_shadow_camera.sh --help` passed. Node 24.2.0 and Chrome
+158.0.8127.108 module-worker parity each passed 27 frames, four pressed snapshots
+and 20,889,600 compared plane samples. Final Node fixture evidence:
+`/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-parity-gURcLI`;
+browser evidence:
+`/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-browser-SHABPC`.
+Coarse fixture processFrame maxima were 50ms in Node and 31ms in Chrome; these
+portability-run observations are not a physical latency or accuracy-target pass.
+clang-format 17 and whitespace checks passed. The pinned WASM build and verified
+frontend asset preparation passed. Both the native camera executable and frontend
+WASM now use this rule; reload an existing replay tab to replace its worker.
+Frontend source was unchanged in this revision; frontend UI suites were not run.
+New Actions, labeled full-video accuracy and physical latency/accuracy remain
+pending.

@@ -68,8 +68,8 @@ FrameResult Pipeline::processFrame(const cv::Mat &current, cv::Size native) {
         initial.candidates.empty() ? std::move(initial.mask) : refineFingerMask(current, initial);
     auto fingers = identifyFingertipsFromMask(current.cols, current.rows, std::move(grown));
 
-    // 3. Measure absolute luma drops uniformly on every key.
-    result.shadows = measureShadows(current, reference_);
+    // 3. Measure luma drops and estimate printed-ink gaps from non-finger paper.
+    result.shadows = measureShadows(current, reference_, fingers.mask);
 
     // 4. Keep matched press anchors; only unmatched eligible tips need shadow checks.
     nextPressed_.clear();

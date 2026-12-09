@@ -19,6 +19,26 @@ bool KeyboardGeometry::withinHomography(Point point) const {
         return false;
     return keyAt(point) >= 0;
 }
+bool KeyboardGeometry::withinPaper(Point point) const {
+    if (octaves < constants::minimumOctaves || octaves > constants::maximumOctaves ||
+        !invertHomography(frameToSheet))
+        return false;
+    const auto p = projectPoint(frameToSheet, point);
+    // Include the untrimmed starter/last-extension margins conservatively:
+    // trimming cannot make an occupied printed sheet eligible for refresh.
+    const double marginX = (constants::paperWidthMm - 8 * constants::whitePitchMm) / 2;
+    const double marginY = (constants::paperHeightMm - constants::whiteLengthMm) / 2;
+    const double verticalSpan =
+        constants::whiteLengthMm / (constants::keyBottom - constants::keyTop);
+    const double left = leftEdge(octaves) - marginX / markerSpan(octaves);
+    const double right =
+        leftEdge(octaves) +
+        ((constants::whiteKeysPerOctave * octaves + 1) * constants::whitePitchMm + marginX) /
+            markerSpan(octaves);
+    return p && p->x >= left && p->x <= right &&
+           p->y >= constants::keyTop - marginY / verticalSpan &&
+           p->y <= constants::keyBottom + marginY / verticalSpan;
+}
 bool KeyboardGeometry::withinPressRange(Point point, Point anchor) const {
     const auto p = projectPoint(frameToSheet, point);
     const auto a = projectPoint(frameToSheet, anchor);

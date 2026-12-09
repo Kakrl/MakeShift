@@ -18,6 +18,7 @@ void Vision::reset() {
     nativeSize_ = {};
     octaves_ = 0;
     nextCheck_.reset();
+    lastPressed_.reset();
 }
 VisionFrameResult Vision::processFrame(const cv::Mat &native, int octaves) {
     if (native.empty() || native.type() != CV_8UC4 || native.dims != 2 ||
@@ -37,6 +38,15 @@ VisionFrameResult Vision::processFrame(const cv::Mat &native, int octaves) {
 
     // First evaluate current tips/retained presses with the old reference.
     result.detection = pipeline_.processFrame(result.analysisRgba, native.size());
+    const bool pressed =
+        !result.detection.pressedAnchors.empty() ||
+        std::any_of(result.detection.contacts.begin(), result.detection.contacts.end(),
+                    [](const auto &c) { return c.state == ContactState::Pressed; });
+    if (pressed)
+        lastPressed_ = now;
+    const bool recentPress =
+        lastPressed_ &&
+        now - *lastPressed_ < std::chrono::seconds(constants::referencePressQuietSeconds);
     const bool automatic = pipeline_.ready() && nextCheck_ && now >= *nextCheck_;
     if (referenceRequested_ || automatic) {
         referenceRequested_ = false; // One request/check, never a capture backlog.
@@ -47,19 +57,15 @@ VisionFrameResult Vision::processFrame(const cv::Mat &native, int octaves) {
         const auto candidate = detectKeyboard(bgr, octaves);
         result.referenceScan = ReferenceScan::BlockedMarkers;
         if (candidate) {
-            const bool pressed =
-                !result.detection.pressedAnchors.empty() ||
-                std::any_of(result.detection.contacts.begin(), result.detection.contacts.end(),
-                            [](const auto &c) { return c.state == ContactState::Pressed; });
             const bool occupied = std::any_of(
                 result.detection.contacts.begin(), result.detection.contacts.end(),
                 [&](const auto &c) {
                     const Point p{double(c.tip.x) * native.cols / result.analysisRgba.cols,
                                   double(c.tip.y) * native.rows / result.analysisRgba.rows};
-                    // Only tips inside the freshly scanned piano region block refresh.
-                    return candidate->withinHomography(p);
+                    // Guard both footprints when the paper has moved since capture.
+                    return candidate->withinPaper(p) || (geometry() && geometry()->withinPaper(p));
                 });
-            if (pressed)
+            if (pressed || recentPress)
                 result.referenceScan = ReferenceScan::BlockedPresses;
             else if (occupied)
                 result.referenceScan = ReferenceScan::BlockedFingertips;

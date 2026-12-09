@@ -22,13 +22,19 @@ self.onmessage = ({ data }) => {
       height: data.height,
       octaves: data.octaves,
     });
+    const processMs = performance.now() - started;
+    // Replay inspection opts in. Live camera/audio frames retain the compact reply.
+    const diagnostics = data.includeDiagnostics ? model.getDiagnostics() : undefined;
+    const transfer = diagnostics ? [diagnostics.fingerMask.buffer, diagnostics.valid.buffer,
+      diagnostics.rawDrop.buffer, diagnostics.score.buffer] : [];
     self.postMessage({
       type: "frame",
       id: data.id,
       epoch: data.epoch,
       result,
-      processMs: performance.now() - started,
-    });
+      processMs,
+      ...(data.includeDiagnostics ? { diagnostics } : {}),
+    }, transfer);
   } catch (error) {
     // The main thread retires this worker and releases the musical session.
     model?.destroy();

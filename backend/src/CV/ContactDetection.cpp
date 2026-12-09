@@ -1,6 +1,7 @@
 #include "ContactDetection.hpp"
 #include "Constants.hpp"
 #include "ContactGeometry.hpp"
+#include "PinchContact.hpp"
 
 namespace makeshift::vision {
 std::vector<Contact> detectContacts(const ShadowMeasurements &shadows,
@@ -15,6 +16,14 @@ std::vector<Contact> detectContacts(const ShadowMeasurements &shadows,
                               double(tip.y) * native.height / shadows.height};
         if (geometry && geometry->withinHomography(nativeTip)) {
             const auto distal = distalGeometry(shadows, fingers.mask, tip);
+            if (constants::pinchContactEnabled) {
+                const auto pinch = pinchContact(shadows, fingers.mask, tip, distal);
+                contact.state = pinch == true       ? ContactState::Pressed
+                                : pinch.has_value() ? ContactState::Released
+                                                    : ContactState::Unknown;
+                contacts.push_back(contact);
+                continue;
+            }
             const auto dark = constants::darkShadowEnabled
                                   ? darkContact(shadows, fingers.mask, tip, distal)
                                   : std::optional<bool>{false};

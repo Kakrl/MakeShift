@@ -61,6 +61,50 @@ npm run build
 npm start
 ```
 
+To inspect frames interactively, open `http://localhost:3000/cv-video-replay`
+in Chrome. Choose the video and its JSON sidecar, then click **Run replay**.
+**Pause** stops after the in-flight frame finishes; **Next frame** processes
+exactly one more frame while paused. You can also press Pause before Run replay
+to begin with manual stepping. **Resume** continues ordered replay, and
+**Cancel replay** ends it. The frame counter uses zero-based source indexes.
+
+**Detection overlay** shows the selected key/contact regions (yellow), accepted
+keys (blue), pressed fingertips (green), other fingertips (white), and native
+press anchors/ranges (purple). Accepted keys use the same selected contact mode
+as scoring. Fingertip press state alone does not mean a key passed target
+matching. The overlay is drawn separately from worker input.
+
+Click **Choose project folder** and select the repository root once. Chrome
+creates or opens its `images_test_cases/` child directory. **Save picture** writes
+three corresponding PNGs there: the displayed video frame (including its caption
+and optional overlay), clean shadow classification, and clean shadow heatmap.
+Filenames share a clip name, zero-based frame index and unique capture ID, with
+`overlay`/`raw`, `shadow-classes`, or `shadow-heatmap` suffixes. If native
+diagnostics are unavailable, only the video frame is saved and the shadow
+panels explicitly report unavailable. Directory access requires Chrome on localhost (or
+HTTPS) and the browser's folder permission. Refreshing the page requires choosing
+the folder again. PNG encoding and the selected-directory write are exercised by
+the automated check with a stubbed OS picker; the actual OS permission dialog
+requires manual confirmation. Pause before saving for deliberate frame selection.
+
+The two shadow panels underneath the video use diagnostic planes from the same
+worker response as the displayed frame. Their analysis resolution is at most
+640 pixels per side; they scale to the source aspect ratio. Classification uses
+the native inclusive upper boundaries 5, 20, 40, 60, 70, 85, 95 and >95, with
+application palette tokens rather than the desktop viewer's exact BGR colors.
+The continuous heatmap maps effective score 0 to blue, 50 to yellow, and 100 or
+above to red; negative scores clamp to zero. Effective scores are encoded luma
+drops on both white and black keys; neither uses percentage normalization.
+Purple identifies finger-mask pixels and black identifies invalid measurements;
+fingers take precedence in both panels. Shadow classes are measurements, not
+contact decisions. Replay opts into native diagnostics; live camera and paced
+latency requests retain their existing compact replies. No WASM rebuild is needed.
+
+Inspection pauses and drawing add to replay elapsed time, so interactive
+throughput is not a live performance measurement. Vision reference refresh still
+uses wall time, including time spent paused. Use unattended runs for comparable
+throughput reports.
+
 In another terminal, run the clip and sidecar through Playwright:
 
 ```sh

@@ -38,8 +38,12 @@ rectangles remain **23.5 × 32 mm**. Black contact rectangles remain
 1 mm black side rails and a 2 mm black strip at the player-facing tip.
 The PDF generator and browser use the target depths from
 [`keyTargets.json`](../frontend/src/cv/keyTargets.json). The camera overlay
-still shows its existing hatched targets; this print change does not change
-the detector's target geometry or black-key reference thresholds.
+still shows its existing hatched targets; target geometry is unchanged. Vision
+processes both key types with the same RGB-drop and absolute luma-drop rules,
+including the black rails; there are no black-key-specific recovery,
+normalization or inset rules. Generic reference-ink recovery estimates shadow
+scores on dark printed areas from nearby non-finger paper drops; this includes
+key outlines and text without a key-specific mask.
 A confirmed press fills the visible key blue and marks the fingertip in yellow.
 
 ## Assemble one, two or three octaves

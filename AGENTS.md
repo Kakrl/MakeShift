@@ -59,6 +59,7 @@ it separates existing behavior from planned work and links implementation issues
 | `backend/src/CV/` | Modular native finger/shadow pipeline; reference owner in `Vision.cpp`, detector in `Pipeline.cpp`, settings in `Constants.hpp`; see `docs/cv_pipeline.md` |
 | `backend/src/CV/wasm/` | Vision WASM bindings, public loader/types, pinned toolchain and tracked `dist/` handoff bundle; see `docs/cv_wasm.md` |
 | `tests/cv/` | Native CV suites and native/WASM Node/browser-worker parity checks |
+| `images_test_cases/` | PNG snapshots saved from the interactive CV replay page |
 | `tests/` | Test inventory, testing guide, and suite subdirectories |
 | `tests/audio/` | C++ GoogleTest audio and queue suites |
 | `tests/database/` | Disposable PostgreSQL migration and replay-ranking regressions |
