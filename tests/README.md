@@ -1,5 +1,19 @@
 # MakeShift Testing
 
+## MediaPipe-only velocity (PR #349)
+
+Synthetic hand landmarks that previously yielded 20% and 47% now yield
+5% and 90%. The sampler sweep verifies distinct intermediate levels and
+preserves maximum velocity. Mocked workers verify that a shadow-confirmed
+note without a usable MediaPipe estimate dispatches without waiting,
+even when the Vision worker observed fingertip motion. The note producer
+uses the fixed 42% default for those onsets.
+
+A production Chrome replay of `one_octave_1.mov` showed eight MediaPipe
+strikes and 24 defaults, with every default reporting 42%. The last
+visible velocity matched the AudioWorklet onset. The clip has no labeled
+physical strike speeds.
+
 ## Live strike diagnostics (PR #349)
 
 Vitest covers source attribution, completed worker jobs, and reporting

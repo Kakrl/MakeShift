@@ -6,7 +6,6 @@ import {
 import type { CameraSignature } from "./calibration";
 import { createTargetPressMatcher } from "./keyboardGeometry";
 import type { TargetContact } from "./keyboardGeometry";
-import { VisionFingerSpeed } from "./visionFingerSpeed";
 import { LandmarkMotionPipeline } from "./landmarkMotionPipeline";
 import {
   acquireResource,
@@ -22,14 +21,12 @@ export interface VisionFrame {
   timestampMs: number;
   sessionId: string | null;
   velocities: ReadonlyMap<number, number>;
-  landmarkVelocityKeys?: ReadonlySet<number>;
   contacts: ReadonlyMap<number, readonly TargetContact[]>;
 }
 export interface VisionCameraOptions {
   video: () => HTMLVideoElement | null;
   camera: () => CameraSignature | null;
   layout: KeyboardLayout;
-  velocityMode?: "landmark" | "vision";
   sessionId: () => string | null;
   onFrame: (frame: VisionFrame) => void;
   onUnavailable: () => void;
@@ -72,8 +69,7 @@ export class VisionCameraPipeline {
   private unavailable = true;
   private startupTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly matchTargets;
-  private readonly fingerSpeed: VisionFingerSpeed;
-  private readonly landmarks?: LandmarkMotionPipeline;
+  private readonly landmarks: LandmarkMotionPipeline;
   private landmarkRevision?: number;
   private completedFrames = 0;
 
@@ -85,12 +81,11 @@ export class VisionCameraPipeline {
     createLandmarkMotion = () => new LandmarkMotionPipeline(),
   ) {
     this.matchTargets = createTargetPressMatcher(options.layout);
-    this.fingerSpeed = new VisionFingerSpeed(options.layout);
-    if (options.velocityMode !== "vision") this.landmarks = createLandmarkMotion();
+    this.landmarks = createLandmarkMotion();
   }
 
   get diagnostics() {
-    return { visionFrames: this.completedFrames, landmarks: this.landmarks?.diagnostics };
+    return { visionFrames: this.completedFrames, landmarks: this.landmarks.diagnostics };
   }
 
   start() {
@@ -127,7 +122,7 @@ export class VisionCameraPipeline {
   setReference() {
     if (this.disposed || this.failed) return;
     this.referenceRequested = true;
-    this.landmarks?.reset();
+    this.landmarks.reset();
     this.options.onStatus(
       "Scanning. Keep your hands off the paper.",
       false,
@@ -138,8 +133,7 @@ export class VisionCameraPipeline {
     this.epoch++;
     this.referenceRequested = false;
     this.lastVideoTime = -1;
-    this.fingerSpeed.reset();
-    this.landmarks?.reset();
+    this.landmarks.reset();
     this.landmarkRevision = undefined;
     if (this.ready) this.worker?.postMessage({ type: "reset" });
     this.options.onUnavailable();
@@ -216,7 +210,7 @@ export class VisionCameraPipeline {
         [rgba.buffer],
       );
       this.referenceRequested = false;
-      this.landmarks?.offer(canvas, pending.cameraTimeMs, timestampMs, pending.sessionId);
+      this.landmarks.offer(canvas, pending.cameraTimeMs, timestampMs, pending.sessionId);
     } catch (error) {
       this.fail(
         error instanceof Error ? error.message : "Camera capture failed",
@@ -278,32 +272,20 @@ export class VisionCameraPipeline {
     const presses = this.matchTargets(result);
     const sheetReady = result.referenceReady && result.homographyReady;
     const sessionId = this.options.sessionId();
-    this.landmarks?.setSession(sessionId);
+    this.landmarks.setSession(sessionId);
     if (this.landmarkRevision !== result.referenceRevision || !sheetReady) {
       this.landmarkRevision = result.referenceRevision;
-      this.landmarks?.reset();
+      this.landmarks.reset();
     }
-    const velocities = this.fingerSpeed.observe(
-      pending.cameraTimeMs, result.referenceRevision, pending.sessionId,
-      sheetReady ? result.geometry?.frameToSheet : undefined,
-      result.fingertips, new Map([...presses].map(([key, contacts]) =>
-        [key, contacts.map(({ point }) => point)])),
-    );
-    let landmarkVelocityKeys: Set<number> | undefined;
-    if (this.landmarks && sheetReady && sessionId && sessionId === pending.sessionId) {
-      // Prefer observed 3D downstroke motion. A missing or late estimate
-      // leaves the same-frame Vision velocity in place without delaying playback.
-      for (const [key, velocity] of this.landmarks.motion.atPress(pending.cameraTimeMs, presses)) {
-        velocities.set(key, velocity);
-        (landmarkVelocityKeys ??= new Set()).add(key);
-      }
-    }
+    // A missing landmark estimate uses the producer's default without waiting.
+    const velocities = sheetReady && sessionId && sessionId === pending.sessionId
+      ? this.landmarks.motion.atPress(pending.cameraTimeMs, presses)
+      : new Map<number, number>();
     this.options.onFrame({
       ...pending,
       result: { ...result, pressedKeys: [...presses.keys()] },
       contacts: presses,
       velocities,
-      landmarkVelocityKeys,
     });
   }
 
@@ -316,8 +298,7 @@ export class VisionCameraPipeline {
   }
   private closeWorker() {
     clearTimeout(this.startupTimer);
-    this.fingerSpeed.reset();
-    this.landmarks?.dispose();
+    this.landmarks.dispose();
     this.worker?.terminate();
     this.worker = null;
     this.releaseWorker?.();

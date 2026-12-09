@@ -11,7 +11,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
     timestampMs: number,
     capturedSessionId: string | null,
     velocities?: ReadonlyMap<number, number>,
-    onStrike?: (key: number, pitch: number, velocity: number, measured: boolean) => void,
+    onStrike?: (pitch: number, velocity: number, measured: boolean) => void,
   ) => {
     const id = capturedSessionId;
     if (!id || !session.acceptsFrame(id, timestampMs)) return;
@@ -55,7 +55,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
       );
       if (result !== "accepted" && result !== "suppressed") return;
       active.set(key, { pressId, pitch });
-      if (result === "accepted") onStrike?.(key, pitch, velocity, validMeasurement);
+      if (result === "accepted") onStrike?.(pitch, velocity, validMeasurement);
     }
   };
 }

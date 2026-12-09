@@ -82,7 +82,6 @@ beforeEach(() => {
     video: () => video,
     camera: () => camera,
     layout: { octaves: 1, startingMidi: 48, whiteKeys: 8 },
-    velocityMode: "vision",
     sessionId: () => sessionId,
     onFrame: vi.fn(),
     onUnavailable: vi.fn(),
@@ -134,7 +133,7 @@ it("sends one transferable frame and samples the newest frame after completion w
   pipeline.tick();
   expect(worker.postMessage).toHaveBeenCalledTimes(2);
 });
-it("passes the estimated onset immediately using camera frame time", () => {
+it("passes a shadow onset immediately with no estimated velocity when landmarks are missing", () => {
   const [left, , right] = getKeyTargets(options.layout).white[0];
   camera = { ...camera!, width: 1000, height: 1000 };
   const anchor = { x: (left.x + right.x) * 500, y: (left.y + right.y) * 500 };
@@ -153,7 +152,7 @@ it("passes the estimated onset immediately using camera frame time", () => {
   expect(options.onFrame).toHaveBeenCalledTimes(2);
   expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({
     timestampMs: 112,
-    velocities: new Map([[0, 1]]),
+    velocities: new Map(),
     result: expect.objectContaining({ pressedKeys: [0] }),
   }));
 
@@ -170,15 +169,15 @@ it("passes the estimated onset immediately using camera frame time", () => {
   }));
 });
 it.each([
-  { mode: "ready", displacement: 0, expected: 0.88 },
-  { mode: "retreating", displacement: 0, expected: 0.2 },
-  { mode: "late", displacement: 32, expected: 0.88 },
-  { mode: "ready", displacement: 32, expected: 0.88 },
-  { mode: "failed", displacement: 32, expected: 0.88 },
-  { mode: "invalidated", displacement: 32, expected: 0.88 },
-  { mode: "ready", displacement: 16.8, expected: 0.88 },
-  { mode: "medium depth", displacement: 32, expected: 0.57 },
-  { mode: "late", displacement: 16.8, expected: 0.57 },
+  { mode: "ready", displacement: 0, expected: 0.97735849 },
+  { mode: "retreating", displacement: 0, expected: undefined },
+  { mode: "late", displacement: 32, expected: undefined },
+  { mode: "ready", displacement: 32, expected: 0.97735849 },
+  { mode: "failed", displacement: 32, expected: undefined },
+  { mode: "invalidated", displacement: 32, expected: undefined },
+  { mode: "ready", displacement: 16.8, expected: 0.97735849 },
+  { mode: "medium depth", displacement: 32, expected: 0.91886792 },
+  { mode: "late", displacement: 16.8, expected: undefined },
 ])("dispatches an immediate shadow press with $mode landmark motion and $displacement travel", async ({
   mode, displacement, expected,
 }) => {
@@ -189,7 +188,7 @@ it.each([
   vi.stubGlobal("createImageBitmap", snapshot);
   pipeline.dispose();
   pipeline = new VisionCameraPipeline(
-    { ...options, velocityMode: "landmark" }, () => now, () => worker as unknown as Worker, () => landmarks,
+    options, () => now, () => worker as unknown as Worker, () => landmarks,
   );
   pipeline.start();
   worker.onmessage?.({ data: { type: "ready" } });
@@ -246,8 +245,8 @@ it.each([
   }));
   const usedMediaPipe = mode === "ready" || mode === "medium depth";
   const strikeFrame = vi.mocked(options.onFrame).mock.lastCall?.[0];
-  expect(strikeFrame?.velocities.get(0)).toBeCloseTo(expected, 7);
-  expect(strikeFrame?.landmarkVelocityKeys).toEqual(usedMediaPipe ? new Set([0]) : undefined);
+  if (expected === undefined) expect(strikeFrame?.velocities.size).toBe(0);
+  else expect(strikeFrame?.velocities.get(0)).toBeCloseTo(expected, 7);
   expect(pipeline.diagnostics.visionFrames).toBe(3);
   expect(pipeline.diagnostics.landmarks?.completedFrames).toBe(usedMediaPipe || mode === "retreating" ? 2 : 1);
   expect(pipeline.diagnostics.landmarks?.status).toBe(mode === "failed" ? "unavailable" : "ready");

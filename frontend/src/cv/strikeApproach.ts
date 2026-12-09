@@ -3,8 +3,11 @@ import { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../public/audio
 const LOOKBACK_MS = 250;
 const MAX_SETTLED_MS = 90;
 const MIN_APPROACH_MS = 25;
+const SOFT_TRACKED_VELOCITY = 0.2;
+const FAST_TRACKED_VELOCITY = 0.47;
+const FAST_OUTPUT_VELOCITY = 0.9;
 const STRIKE_RESPONSE = [
-  { travel: 1, velocity: CAMERA_SOFT_VELOCITY },
+  { travel: 1, velocity: SOFT_TRACKED_VELOCITY },
   { travel: 5, velocity: 0.4 },
   { travel: 10.5, velocity: 0.57 },
   { travel: 20, velocity: 0.88 },
@@ -30,7 +33,14 @@ export function strikeVelocity(speed: number) {
     if (travel <= upper.travel) {
       const lower = STRIKE_RESPONSE[i - 1];
       const fraction = Math.max(0, (travel - lower.travel) / (upper.travel - lower.travel));
-      return lower.velocity + fraction * (upper.velocity - lower.velocity);
+      const tracked = lower.velocity + fraction * (upper.velocity - lower.velocity);
+      // Stretch the range observed during playing while retaining headroom above it.
+      if (tracked <= FAST_TRACKED_VELOCITY) {
+        const progress = (tracked - SOFT_TRACKED_VELOCITY) / (FAST_TRACKED_VELOCITY - SOFT_TRACKED_VELOCITY);
+        return CAMERA_SOFT_VELOCITY + progress * (FAST_OUTPUT_VELOCITY - CAMERA_SOFT_VELOCITY);
+      }
+      const progress = (tracked - FAST_TRACKED_VELOCITY) / (STRONG_STRIKE_VELOCITY - FAST_TRACKED_VELOCITY);
+      return FAST_OUTPUT_VELOCITY + progress * (STRONG_STRIKE_VELOCITY - FAST_OUTPUT_VELOCITY);
     }
   }
   return STRONG_STRIKE_VELOCITY;

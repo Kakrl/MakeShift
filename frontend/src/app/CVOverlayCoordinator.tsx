@@ -17,12 +17,12 @@ import { useCamera } from "./CameraContext";
 import FallingNotesLayer from "./cv/FallingNotesLayer";
 import VisionKeyHighlights from "./cv/VisionKeyHighlights";
 
-type Strike = { pitch: number; velocity: number; source: "MediaPipe" | "Vision" | "Default" };
+type Strike = { pitch: number; velocity: number; source: "MediaPipe" | "Default" };
 type FrameRates = {
   camera: number | null;
   vision: number;
   landmarks: number;
-  landmarkStatus: "unavailable" | "ready" | "starting" | "off";
+  landmarkStatus: "unavailable" | "ready" | "starting";
 };
 const formatRate = (rate: number | null | undefined, unit: string) => rate == null ? "—" : `${Math.round(rate)} ${unit}`;
 
@@ -80,8 +80,6 @@ export default function CVOverlayCoordinator({
       video: () => videoRef.current,
       camera,
       layout: visionLayout,
-      velocityMode: devMode && new URLSearchParams(window.location.search).get("velocity") === "vision"
-        ? "vision" : "landmark",
       sessionId: () => session.sessionId,
       onUnavailable: unavailable,
       onStatus: (text, error) => {
@@ -97,7 +95,6 @@ export default function CVOverlayCoordinator({
         timestampMs,
         sessionId,
         velocities,
-        landmarkVelocityKeys,
         contacts,
       }) => {
         if (disposed) return;
@@ -111,8 +108,8 @@ export default function CVOverlayCoordinator({
           // Frame observation time and session identity were captured before worker processing.
           if (showDiagnosticsRef.current) {
             const strikes: Strike[] = [];
-            producer(next.pressedKeys, timestampMs, sessionId, velocities, (key, pitch, velocity, measured) => {
-              const source = !measured ? "Default" : landmarkVelocityKeys?.has(key) ? "MediaPipe" : "Vision";
+            producer(next.pressedKeys, timestampMs, sessionId, velocities, (pitch, velocity, measured) => {
+              const source = measured ? "MediaPipe" : "Default";
               strikes.push({ pitch, velocity, source });
             });
             if (strikes.length) setLastStrikes(strikes);
@@ -177,7 +174,6 @@ export default function CVOverlayCoordinator({
     visionLayout,
     producer,
     attempt,
-    devMode,
   ]);
 
   useEffect(() => {
@@ -204,9 +200,8 @@ export default function CVOverlayCoordinator({
         camera: presentedFrames === null || previousPresentedFrames === null
           ? null : (presentedFrames - previousPresentedFrames) / seconds,
         vision: (current.visionFrames - previous.visionFrames) / seconds,
-        landmarkStatus: current.landmarks?.status ?? "off",
-        landmarks: ((current.landmarks?.completedFrames ?? 0) -
-          (previous.landmarks?.completedFrames ?? 0)) / seconds,
+        landmarkStatus: current.landmarks.status,
+        landmarks: (current.landmarks.completedFrames - previous.landmarks.completedFrames) / seconds,
       });
       previousPresentedFrames = presentedFrames;
       previous = current;

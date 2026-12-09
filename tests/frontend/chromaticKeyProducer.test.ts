@@ -5,9 +5,7 @@ import { connectPianoConsumers } from "../../frontend/src/events/pianoConsumers"
 import { createRecorder } from "../../frontend/src/app/midi/midiUtils";
 import type { BrowserAudio } from "../../frontend/src/app/audio/audioEngine";
 import { STRONG_STRIKE_VELOCITY } from "../../frontend/public/audio/strike-velocity.js";
-import { VisionFingerSpeed } from "../../frontend/src/cv/visionFingerSpeed";
-import { MARKER_HEIGHT_MM } from "../../frontend/src/cv/keyboardGeometry";
-import type { Homography } from "../../frontend/src/cv/homography";
+import { strikeVelocity } from "../../frontend/src/cv/strikeApproach";
 let now: number;
 let session: LiveSession;
 let producer: ReturnType<typeof createChromaticKeyProducer>;
@@ -125,8 +123,8 @@ it("reports only accepted new strikes, with their dispatched velocities and meas
   producer([0, 1, 2], now, id, velocities, observeStrike);
   producer([0, 1, 2], now, id, velocities, observeStrike);
   expect(observeStrike.mock.calls).toEqual([
-    [1, 49, 0.8, true],
-    [2, 50, 0.42, false],
+    [49, 0.8, true],
+    [50, 0.42, false],
   ]);
   expect(audio.noteOn.mock.calls).toEqual([[49, 0.8], [50, 0.42]]);
 });
@@ -142,23 +140,14 @@ it("preserves count-in suppression until release and a fresh press", () => {
   producer([0], now, id);
   expect(audio.noteOn).toHaveBeenCalledTimes(1);
 });
-it("forwards a strong Vision A4 onset at the Audio check velocity", async () => {
+it("forwards a full-strength camera A4 onset at the Audio check velocity", async () => {
   session.stop();
   const layout = { octaves: 1, whiteKeys: 8, startingMidi: 60 } as const;
   session.setLayout(layout);
   observe();
   await session.prepare();
   const id = session.play()!;
-  const tracker = new VisionFingerSpeed(layout);
-  const frameToSheet: Homography = [1 / 800, 0, 0, 0, 1 / 800, 0, 0, 0, 1];
-  const contactY = 145 * 800 / MARKER_HEIGHT_MM;
-  const approach = { point: { x: 560, y: contactY - 52 }, pressed: false };
-  const contact = { point: { x: 560, y: contactY }, pressed: true };
-  tracker.observe(now, 1, id, frameToSheet, [approach], new Map());
-  now += 40;
-  const velocities = tracker.observe(now, 1, id, frameToSheet, [contact],
-    new Map([[9, [contact.point]]]));
-  producer([9], now, id, velocities);
+  producer([9], now, id, new Map([[9, strikeVelocity(1280)]]));
   expect(audio.noteOn).toHaveBeenLastCalledWith(69, STRONG_STRIKE_VELOCITY);
 });
 it.each([2, 3])(

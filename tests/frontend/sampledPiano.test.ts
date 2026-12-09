@@ -80,9 +80,9 @@ describe("piano volume and strike dynamics (#315)", () => {
       return rms(render(piano).left);
     });
     const peak = levels.at(-1)!;
-    expect(levels[0] / peak).toBeCloseTo(0.04, 7);
-    expect(levels[19] / peak).toBeCloseTo(0.57 ** 2, 7);
-    expect(levels[38] / peak).toBeCloseTo(0.88 ** 2, 7);
+    expect(levels[0] / peak).toBeCloseTo(0.0025, 7);
+    expect(levels[19] / peak).toBeCloseTo(0.9188679245283019 ** 2, 7);
+    expect(levels[38] / peak).toBeCloseTo(0.9773584905660377 ** 2, 7);
     expect(levels.every((level, index) => index === 0 || level > levels[index - 1])).toBe(true);
   });
 

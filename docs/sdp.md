@@ -272,7 +272,7 @@ The visible key fills on an accepted press and the fingertip has a separate
 marker. Synthetic projection, worker delivery and PDF tests precede real-paper
 alignment and paired accuracy and onset measurements.
 
-Requirement 2.4 includes a Vision onset velocity estimated from projected
-fingertip approach speed. Audio and MIDI capture use the estimate or a
-fallback on the confirmed press frame. Physical dynamic range and reliability
+Requirement 2.4 includes an onset velocity estimated from MediaPipe hand
+landmarks. Vision confirms the key press. Audio and MIDI capture use the
+MediaPipe estimate or a fixed default on the confirmed press frame. Physical dynamic range and reliability
 across camera angles remain verification targets.

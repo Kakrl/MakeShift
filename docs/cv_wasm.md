@@ -188,30 +188,23 @@ bottom do not dilute the average. The estimate uses completed frames at most
 supplies no speed. Bitmap input is reduced to at most 720 pixels on its
 longest edge. Pixel speed still uses the original capture dimensions.
 
-Vision matches fingertips in sheet coordinates and reprojects the previous
-sheet position through the current camera geometry to measure native pixels.
-It averages motion over the same 250 ms history. Both estimators use camera
-timestamps, so uneven frame intervals contribute according to their duration.
-A usable MediaPipe downstroke sets the velocity directly. When the result is
-missing, late, ambiguous or stationary, Vision supplies the contact-frame
-estimate. If neither estimate is available, the note plays immediately at
-velocity 0.42. Audio and MIDI share the latched onset value. Session, camera
-and reference changes discard history.
+Vision confirms contact and its key. A usable MediaPipe estimate sets the
+strike velocity. When landmark motion is missing, late, ambiguous or
+stationary, the note plays immediately at the default velocity of 0.42.
+Audio and MIDI share the latched onset value. Session, camera and reference
+changes discard history.
 
-The camera response maps 1, 5, 10.5, 20 and 32 pixels of motion per 25 ms to
-velocities 0.20, 0.40, 0.57, 0.88 and 1.00. It interpolates between these
-anchors and clamps at the ends. The average divides by at least 25 ms to
-limit spikes from very short intervals. Camera distance and resolution
-affect the pixel scale.
-To tune across devices, collect repeated strikes with an independent
-contact and speed reference and compare the volume spread for each speed.
+The speed calibration interpolates between 1, 5, 10.5, 20 and 32
+camera-equivalent pixels per 25 ms. The output curve maps the previous
+20% and 47% readings to 5% and 90%, with continuous interpolation up to
+100%. The average divides by at least 25 ms to limit spikes from very
+short intervals. Camera distance and resolution affect the pixel scale.
 
-Local and preview runs can compare the Vision-only estimate at
-`/?dev=1&velocity=vision`. Test both modes with repeated soft, medium and fast taps and
-chords on the same camera and lighting setup. Compare velocity spread at the
-same intended speed, correct slow-to-fast ordering, fallback rate and
-physical press-to-sound latency. Recorded and synthetic checks cover worker
-loading, motion ordering and fallback. Physical comparison remains pending.
+Use Strike diagnostics to check the source and velocity on repeated soft,
+medium and fast taps under the same camera and lighting setup. Compare
+the spread at the same intended speed, slow-to-fast ordering, and default
+frequency. Physical speed calibration and press-to-sound testing remain
+pending.
 
 ## Frontend cleanup (#297)
 

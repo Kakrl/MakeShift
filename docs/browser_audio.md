@@ -327,12 +327,12 @@ one held note's gain in response to other active voices. Near-silent leading
 frames are skipped at 0.2% of recording peak with a 1 ms margin.
 
 The sampler scales amplitude with the square of normalized velocity (#346).
-Audio check's Loud A4 and a full-strength Vision contact both send velocity 1.
+Audio check's Loud A4 and a full-strength camera strike both send velocity 1.
 At the same master setting, Loud A4 retains twice its pre-#346 digital
 amplitude (+6.02 dB) below the output protection thresholds. Audio check's
-Soft A4 uses the camera's quietest velocity (0.20) and renders at 4% of Loud
-A4's amplitude. Camera velocities 0.40, 0.57 and 0.88 render at about 16%,
-32% and 77% of peak amplitude before output protection.
+Soft A4 uses the camera's quietest velocity (0.05) and renders at 0.25% of
+Loud A4's amplitude. A velocity of 0.90 renders at 81% of peak amplitude
+before output protection.
 The stereo-linked peak protection and compressor
 still limit loud mixes. Shared events and MIDI recording use the normalized
 velocity from the producer. The single recorded dynamic layer changes
@@ -430,8 +430,8 @@ remembered as suppressed until keyup, for both Hold and Toggle.
 ## Piano volume (#228)
 
 For new webcam notes, the confirmed target uses the matched fingertip's
-estimated onset velocity. Audio and MIDI capture use that same value, with
-0.42 as a fallback when neither motion estimate is available. Held notes keep their
+MediaPipe onset velocity. Audio and MIDI capture use that same value, with
+0.42 as a fallback when MediaPipe has no usable motion estimate. Held notes keep their
 onset velocity, and playback uses the velocities saved in the recording.
 See [the camera integration](cv_wasm.md) for the speed mapping and limitations.
 

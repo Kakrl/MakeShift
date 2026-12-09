@@ -109,7 +109,6 @@ MakeShift/
 │   │   │   ├── calibration.ts       # camera signature and marker-corner geometry checks
 │   │   │   ├── keyboardLayout.ts    # octave/start/paper dimensions and validation
 │   │   │   ├── visionCameraPipeline.ts # bounded fresh-camera scheduler
-│   │   │   ├── visionFingerSpeed.ts # projected approach from camera frames
 │   │   │   ├── strikeApproach.ts    # timestamped downstroke average
 │   │   │   ├── landmarkMotionPipeline.ts # optional worker with bounded frame transport
 │   │   │   ├── landmarkStrikeVelocity.ts # palm-relative motion matched to confirmed targets
@@ -182,7 +181,6 @@ MakeShift/
 │   │   ├── midiExport.browser.mjs  # production Export UI and downloaded MIDI bytes
 │   │   ├── cameraLayout.browser.mjs # home camera feed 16:9 across viewports
 │   │   ├── keyboardLayout.test.ts   # physical layout proportions and MIDI bounds
-│   │   ├── visionFingerSpeed.test.ts # projected-motion comparison and fallback
 │   │   ├── landmarkStrikeVelocity.test.ts # landmark matching, timing and brief taps
 │   │   ├── keyBoundary.test.ts      # projected key interior and gray-band geometry
 │   │   ├── keyboardLayout.browser.mjs # production layout/override/persistence controls

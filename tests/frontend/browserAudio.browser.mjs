@@ -326,7 +326,7 @@ async function profileChords() {
     );
     assert(Math.abs(actualSamples.loudA4Ratio - 2) < 0.0001, "Loud A4 must double its former amplitude");
     assert.equal(actualSamples.peakA4Ratio, 1, "Loud A4 must match maximum velocity");
-    assert(Math.abs(actualSamples.softA4Ratio - 0.04) < 0.0001, "Soft A4 must render at 4% of Loud A4");
+    assert(Math.abs(actualSamples.softA4Ratio - 0.0025) < 0.0001, "Soft A4 must render at 0.25% of Loud A4");
     const levels = [actualSamples.softA4Ratio, ...actualSamples.intermediateA4Ratios, actualSamples.peakA4Ratio];
     assert(levels.every((level, index) => index === 0 || level > levels[index - 1]),
       "Every intermediate strike must render at a distinct level between Soft and Loud A4");
@@ -342,9 +342,14 @@ async function profileChords() {
       });
     await page.getByRole("button", { name: "Soft A4" }).click();
     await page.waitForTimeout(150);
+    const softCommand = await page.evaluate(() =>
+      window.testCommands.filter((event) => event.type === "note-on").at(-1));
+    assert.equal(softCommand.note, 69);
+    assert.equal(softCommand.velocity, 0.05);
     const soft = await readRms();
+    const softRmsThreshold = 0.00001;
     assert(
-      soft > 0.00005,
+      soft > softRmsThreshold,
       "soft recorded note must reach the browser audio graph",
     );
     await page.getByRole("button", { name: "Stop sound" }).click();
@@ -429,7 +434,7 @@ async function profileChords() {
     assert.equal(await readRms(), 0, "resume must not replay a held chord");
     await page.getByRole("button", { name: "Soft A4" }).click();
     await page.waitForTimeout(150);
-    assert((await readRms()) > 0.00005);
+    assert((await readRms()) > softRmsThreshold, "Soft A4 must reach the audio graph after resume");
     await page.context().setOffline(false);
     const range = [];
     const profile = await page.evaluate(profileChords);
