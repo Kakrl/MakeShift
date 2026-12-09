@@ -239,13 +239,9 @@ it.each([
     timestampMs: now,
     result: expect.objectContaining({ pressedKeys: [0] }),
   }));
-  const usedMediaPipe = mode === "ready" || mode === "medium descent";
   const strikeFrame = vi.mocked(options.onFrame).mock.lastCall?.[0];
   if (expected === undefined) expect(strikeFrame?.velocities.size).toBe(0);
-  else expect(strikeFrame?.velocities.get(0)?.velocity).toBeCloseTo(expected, 7);
-  expect(pipeline.diagnostics.visionFrames).toBe(3);
-  expect(pipeline.diagnostics.landmarks?.completedFrames).toBe(usedMediaPipe || mode === "retreating" ? 2 : 1);
-  expect(pipeline.diagnostics.landmarks?.status).toBe(mode === "failed" ? "unavailable" : "ready");
+  else expect(strikeFrame?.velocities.get(0)).toBeCloseTo(expected, 7);
   if (mode === "late") {
     time += 0.04;
     pipeline.tick();

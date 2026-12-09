@@ -1,5 +1,14 @@
 # MakeShift Testing
 
+## Strike diagnostics removal (PR #349)
+
+The camera panel no longer offers the Strike diagnostics control or readout.
+The page test verifies their absence after scan and confirms that accepted
+onset velocity still reaches audio and MIDI. Estimator and producer tests
+continue to cover prediction, the velocity floor, and rapid-repeat reuse.
+A production Chrome replay confirmed the control and readout were absent
+after scan and during play, with all 32 onsets reaching the AudioWorklet.
+
 ## Additional piano gain (PR #349)
 
 The sampler doubles digital amplitude relative to the preceding #346 build

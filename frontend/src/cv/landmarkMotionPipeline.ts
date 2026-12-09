@@ -33,7 +33,6 @@ export class LandmarkMotionPipeline {
   private worker?: Worker;
   private available = true;
   private ready = false;
-  private completedFrames = 0;
   private sessionId: string | null = null;
   private generation = 0;
   private id = 0;
@@ -47,12 +46,6 @@ export class LandmarkMotionPipeline {
     private acquireWorker = (): (() => void) => acquireResource("workers"),
   ) {}
 
-  get diagnostics() {
-    const status: "unavailable" | "ready" | "starting" =
-      !this.available ? "unavailable" : this.ready ? "ready" : "starting";
-    return { status, completedFrames: this.completedFrames };
-  }
-
   reset() {
     this.generation++;
     this.motion.reset();
@@ -61,10 +54,7 @@ export class LandmarkMotionPipeline {
   offer(canvas: HTMLCanvasElement, cameraTimeMs: number, timestampMs: number, sessionId: string | null) {
     if (!this.available || !Number.isFinite(cameraTimeMs)) return;
     this.setSession(sessionId);
-    if (typeof createImageBitmap !== "function") {
-      this.dispose();
-      return;
-    }
+    if (typeof createImageBitmap !== "function") return;
     if (!this.worker) this.start();
     if (!this.ready || !this.worker || this.pending || !sessionId) return;
 
@@ -118,7 +108,6 @@ export class LandmarkMotionPipeline {
           this.finish();
           if (pending.generation === this.generation) {
             this.motion.observe(pending.cameraTimeMs, pending.width, pending.height, data.hands);
-            this.completedFrames++;
           }
         } else {
           this.dispose();

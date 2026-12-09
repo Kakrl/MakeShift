@@ -4,7 +4,6 @@ import {
   type KeyboardLayout,
 } from "./keyboardLayout";
 import type { CameraSignature } from "./calibration";
-import type { CameraStrikeEstimate } from "../events/noteEvents";
 import { createTargetPressMatcher } from "./keyboardGeometry";
 import type { TargetContact } from "./keyboardGeometry";
 import { LandmarkMotionPipeline } from "./landmarkMotionPipeline";
@@ -21,7 +20,7 @@ export interface VisionFrame {
   camera: CameraSignature;
   timestampMs: number;
   sessionId: string | null;
-  velocities: ReadonlyMap<number, CameraStrikeEstimate>;
+  velocities: ReadonlyMap<number, number>;
   contacts: ReadonlyMap<number, readonly TargetContact[]>;
 }
 export interface VisionCameraOptions {
@@ -72,7 +71,6 @@ export class VisionCameraPipeline {
   private readonly matchTargets;
   private readonly landmarks: LandmarkMotionPipeline;
   private landmarkRevision?: number;
-  private completedFrames = 0;
 
   constructor(
     private options: VisionCameraOptions,
@@ -83,10 +81,6 @@ export class VisionCameraPipeline {
   ) {
     this.matchTargets = createTargetPressMatcher(options.layout);
     this.landmarks = createLandmarkMotion();
-  }
-
-  get diagnostics() {
-    return { visionFrames: this.completedFrames, landmarks: this.landmarks.diagnostics };
   }
 
   start() {
@@ -268,7 +262,6 @@ export class VisionCameraPipeline {
       this.fail("Vision returned an invalid key snapshot. Reload the tracker.");
       return;
     }
-    this.completedFrames++;
     pipelineMetrics.record("detection", data.processMs);
     const presses = this.matchTargets(result);
     const sheetReady = result.referenceReady && result.homographyReady;
@@ -281,7 +274,7 @@ export class VisionCameraPipeline {
     // A missing landmark estimate uses the producer's default without waiting.
     const velocities = sheetReady && sessionId && sessionId === pending.sessionId
       ? this.landmarks.motion.atPress(pending.cameraTimeMs, presses)
-      : new Map<number, CameraStrikeEstimate>();
+      : new Map<number, number>();
     this.options.onFrame({
       ...pending,
       result: { ...result, pressedKeys: [...presses.keys()] },

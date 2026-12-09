@@ -1,6 +1,5 @@
 import type { TargetContact } from "./keyboardGeometry";
 import type { Point } from "./types";
-import type { CameraStrikeEstimate } from "../events/noteEvents";
 import { appendApproach, averageApproach, strikeVelocity, type ApproachSegment } from "./strikeApproach";
 
 // Thumb IP/tip and DIP/tip for the other four fingers.
@@ -27,7 +26,7 @@ type Tip = {
 type HandPose = { wrist: Point; palm: number; side?: string };
 type Hand = HandPose & { tips: Tip[] };
 type Frame = { at: number; hands: Hand[]; width: number; height: number };
-type Match = { key: number; tip: Tip; predicted: boolean };
+type Match = { key: number; tip: Tip };
 
 function localImagePoint(point: Point, aspect: number) {
   return { x: point.x, y: point.y * aspect };
@@ -148,7 +147,7 @@ export class LandmarkStrikeVelocity {
   atPress(at: number, contacts: ReadonlyMap<number, readonly TargetContact[]>) {
     const previous = this.pressed;
     this.pressed = new Set(contacts.keys());
-    const velocities = new Map<number, CameraStrikeEstimate>();
+    const velocities = new Map<number, number>();
     const frame = this.frame;
     if (!contacts.size || !frame || frame.at > at || at - frame.at > MAX_RESULT_AGE_MS) return velocities;
     const tips = frame.hands.flatMap(hand => hand.tips);
@@ -163,7 +162,7 @@ export class LandmarkStrikeVelocity {
         const [nearest, second] = nearby;
         if (nearest && nearest.gap <= 0.4) {
           if (!second || second.gap - nearest.gap >= 0.12)
-            matches.push({ key, tip: nearest.tip, predicted: false });
+            matches.push({ key, tip: nearest.tip });
           continue;
         }
         // Extrapolate only for an otherwise unmatched contact. Keep competing
@@ -172,10 +171,10 @@ export class LandmarkStrikeVelocity {
           tip, gap: predicted ? Math.min(distance(image, predicted) / tip.palm, gap) : gap,
         })).sort((a, b) => a.gap - b.gap);
         if (projected && projected.gap <= 0.3 && (!runnerUp || runnerUp.gap - projected.gap >= 0.12))
-          matches.push({ key, tip: projected.tip, predicted: true });
+          matches.push({ key, tip: projected.tip });
       }
     }
-    for (const { key, tip, predicted } of matches) {
+    for (const { key, tip } of matches) {
       if (matches.some(other => other.key !== key && other.tip === tip)) continue;
       const speed = previous.has(key) ? undefined : averageApproach(tip.motion, at);
       // Discard downstroke and held motion, including frames still in flight.
@@ -186,9 +185,7 @@ export class LandmarkStrikeVelocity {
       tip.forecast = undefined;
       if (speed === undefined) continue;
       const velocity = strikeVelocity(speed);
-      const current = velocities.get(key);
-      if (!current || velocity > current.velocity || (velocity === current.velocity && !predicted))
-        velocities.set(key, { velocity, source: predicted ? "MediaPipe predicted" : "MediaPipe" });
+      velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
     }
     return velocities;
   }

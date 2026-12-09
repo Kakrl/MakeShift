@@ -3,7 +3,6 @@ import { act, createElement, StrictMode, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Recorder, Recording } from "../../frontend/src/app/midi/midiUtils";
-import type { CameraStrikeEstimate } from "../../frontend/src/events/noteEvents";
 
 // These cases advance tens of seconds of simulated video/React updates. Allow
 // enough wall time on busy machines without changing any simulated deadlines.
@@ -12,7 +11,7 @@ vi.setConfig({ testTimeout: 20_000 });
 const fixtures = vi.hoisted(() => ({
   invalidate: null as null | (() => void),
   keys: null as null | ((keys: number[]) => void),
-  keyVelocities: new Map<number, CameraStrikeEstimate>(),
+  keyVelocities: new Map<number, number>(),
   initializeAudio: vi.fn(async () => {}),
   prepareClicks: vi.fn(async () => true),
   deferredClickMessages: null as null | (() => void)[],
@@ -437,18 +436,18 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
 });
 
-it("uses measured and predicted velocity for audio, MIDI and diagnostics, preserving the original held note", async () => {
+it("preserves live onset velocity in audio and MIDI with the strike diagnostics removed", async () => {
   await start();
-  await click(button("Strike diagnostics"));
-  fixtures.keyVelocities.set(0, { velocity: 0.3, source: "MediaPipe" });
+  expect([...host.querySelectorAll("button")].some(button => button.textContent?.trim() === "Strike diagnostics")).toBe(false);
+  expect(host.querySelector("[data-strike-diagnostics]")).toBeNull();
+  fixtures.keyVelocities.set(0, 0.3);
   await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.3);
-  fixtures.keyVelocities.set(0, { velocity: 0.95, source: "MediaPipe" });
-  fixtures.keyVelocities.set(4, { velocity: 0.85, source: "MediaPipe predicted" });
+  fixtures.keyVelocities.set(0, 0.95);
+  fixtures.keyVelocities.set(4, 0.85);
   await keys(0, 4);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
   expect(browserAudio.noteOn).toHaveBeenLastCalledWith(52, 0.85);
-  expect(host.querySelector("[data-strike-diagnostics]")?.textContent).toContain("E3 85% (MediaPipe predicted)");
   expect(browserAudio.noteOff).not.toHaveBeenCalled();
   await advance(40);
   await keys();

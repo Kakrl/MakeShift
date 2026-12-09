@@ -203,11 +203,10 @@ camera pixels per 25 ms. The output curve maps the previous
 The average divides by at least 25 ms to limit spikes from very
 short intervals. Camera distance and resolution affect the pixel scale.
 
-Use Strike diagnostics to check the source and velocity on repeated soft,
-medium and fast taps under the same camera and lighting setup. Compare
-the spread at the same intended speed, slow-to-fast ordering, and default
-frequency. Physical speed calibration and press-to-sound testing remain
-pending.
+Physical verification uses repeated soft, medium and fast taps under the
+same camera and lighting setup. Compare recorded MIDI velocities at the
+same intended speed and across speeds. Physical speed calibration and
+press-to-sound testing remain pending.
 
 ## Frontend cleanup (#297)
 

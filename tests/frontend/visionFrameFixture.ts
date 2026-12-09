@@ -1,5 +1,4 @@
 // Synthetic Vision output for recording UI tests. These tests do not exercise CV.
-import type { CameraStrikeEstimate } from "../../frontend/src/events/noteEvents";
 import { getKeyTargets, getWhiteKeyPolygons } from "../../frontend/src/cv/keyboardGeometry";
 import { pianoKeyIndexToMidi } from "../../frontend/src/cv/noteMap";
 import {
@@ -14,12 +13,11 @@ import type {
 
 export function recordingVisionFixture(fixtures: {
   keys: null | ((keys: number[]) => void);
-  keyVelocities: ReadonlyMap<number, CameraStrikeEstimate>;
+  keyVelocities: ReadonlyMap<number, number>;
   markerShift: number;
   missNextDetection: boolean;
 }) {
   return class Fixture {
-    readonly diagnostics = { visionFrames: 0, landmarks: { status: "ready" as const, completedFrames: 0 } };
     private keys: number[] = [];
     private disposed = false;
     private geometry: VisionResult["geometry"] = null;

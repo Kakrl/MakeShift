@@ -37,8 +37,8 @@ it("keeps a short fast tap louder than a slower sustained approach even if conta
   const fast = capture([0, 0, 51.2, 51.2]);
   const slow = capture([0, 6, 12, 18]);
   const fastPress = new Map([[0, [contact(hand(51.2))]]]);
-  expect(fast.atPress(120, fastPress).get(0)?.velocity).toBe(1);
-  expect(slow.atPress(120, new Map([[0, [contact(hand(18))]]])).get(0)?.velocity).toBeCloseTo(0.53194444, 8);
+  expect(fast.atPress(120, fastPress).get(0)).toBe(1);
+  expect(slow.atPress(120, new Map([[0, [contact(hand(18))]]])).get(0)).toBeCloseTo(0.53194444, 8);
   expect(fast.atPress(130, fastPress).size).toBe(0);
   fast.atPress(135, noPresses);
   expect(fast.atPress(140, fastPress).size).toBe(0);
@@ -55,14 +55,14 @@ it.each([
     tracker.observe(at, width, height, [hand(offset)]);
   }
   const taps = new Map([[0, [contact(hand(38.4))]]]);
-  expect(Math.abs(tracker.atPress(240, taps).get(0)!.velocity - 0.79141414)).toBeLessThan(0.03);
+  expect(Math.abs(tracker.atPress(240, taps).get(0)! - 0.79141414)).toBeLessThan(0.03);
 });
 
 it("discards a fast descent after an upward reversal and uses only the next descent", () => {
   const tap = new Map([[0, [contact(hand(43))]]]);
   const direct = capture([39, 43]).atPress(40, tap).get(0);
   const afterLift = capture([0, 45, 39, 43]).atPress(120, tap).get(0);
-  expect(direct?.velocity).toBeCloseTo(0.35833333, 8);
+  expect(direct).toBeCloseTo(0.35833333, 8);
   expect(afterLift).toEqual(direct);
 });
 
@@ -84,7 +84,7 @@ it("clips landmark motion to the last 250 ms of an observed descent", () => {
     const offset = Math.min(at, 150) * 0.1 + Math.max(0, at - 150) * 0.42;
     tracker.observe(at, width, height, [hand(offset)]);
   }
-  expect(tracker.atPress(400, new Map([[0, [contact(hand(120))]]])).get(0)?.velocity).toBeCloseTo(0.91886792, 8);
+  expect(tracker.atPress(400, new Map([[0, [contact(hand(120))]]])).get(0)).toBeCloseTo(0.91886792, 8);
 });
 
 it.each([
@@ -99,8 +99,8 @@ it.each([
   const contacts = new Map([[0, [contact(hand(finalOffset))]]]);
   const atBottom = capture([0, 0, finalOffset]);
   const afterSettling = capture([0, 0, finalOffset, finalOffset, finalOffset]);
-  expect(atBottom.atPress(80, contacts).get(0)?.velocity).toBeCloseTo(velocity, 8);
-  expect(afterSettling.atPress(160, contacts).get(0)?.velocity).toBeCloseTo(velocity, 8);
+  expect(atBottom.atPress(80, contacts).get(0)).toBeCloseTo(velocity, 8);
+  expect(afterSettling.atPress(160, contacts).get(0)).toBeCloseTo(velocity, 8);
 });
 
 it("keeps finger identity through hand reorder and duplicate handedness in a chord", () => {
@@ -110,7 +110,7 @@ it("keeps finger identity through hand reorder and duplicate handedness in a cho
   tracker.observe(0, width, height, [hand(), right]);
   tracker.observe(40, width, height, [right, fastLeft]);
   const presses = new Map([[0, [contact(fastLeft)]], [2, [contact(fastLeft, 12)]], [4, [contact(right)]]]);
-  expect(tracker.atPress(40, presses)).toEqual(new Map([[0, { velocity: 1, source: "MediaPipe" }]]));
+  expect(tracker.atPress(40, presses)).toEqual(new Map([[0, 1]]));
 });
 
 it.each([7, 8])("ignores an isolated vertical jump at landmark %s", index => {
@@ -152,7 +152,7 @@ it.each([["future", 39], ["stale", 131]])("ignores %s landmark results", (_, at)
 
 it("uses completed motion up to 90 ms old without waiting for a new landmark frame", () => {
   const tracker = capture([0, 32]);
-  expect(tracker.atPress(130, new Map([[0, [contact(hand(32))]]])).get(0)?.velocity).toBeCloseTo(0.97735849, 8);
+  expect(tracker.atPress(130, new Map([[0, [contact(hand(32))]]])).get(0)).toBeCloseTo(0.97735849, 8);
 });
 
 function movingTips(offset: number, secondTip: boolean) {
@@ -175,9 +175,8 @@ function predictDownstroke(offsets: readonly number[] = [0, 50, 100], secondTip 
 it("predicts contact position across one missing landmark frame using observed strike speed", () => {
   const current = predictDownstroke().atPress(120, new Map([[0, [contact(hand(100))]]])).get(0);
   const projected = predictDownstroke().atPress(120, new Map([[0, [contact(hand(150))]]])).get(0);
-  expect(current?.source).toBe("MediaPipe");
-  expect(projected?.source).toBe("MediaPipe predicted");
-  expect(projected?.velocity).toBe(current?.velocity);
+  expect(current).toBeGreaterThan(0);
+  expect(projected).toBe(current);
 });
 
 it("rejects predictions across long gaps, reversals, ambiguous fingers, and lost tracking", () => {
@@ -208,7 +207,7 @@ it("keeps lifts and expired downstrokes from making a new contact loud", () => {
   expect(retreat.atPress(80, new Map([[0, [contact(hand(18))]]])).size).toBe(0);
   expect(oldApproach.atPress(160, new Map([[0, [contact(hand(22))]]])).size).toBe(0);
   const paused = capture([0, 22, 22, 22, 22, 26]);
-  const speed = paused.atPress(200, new Map([[0, [contact(hand(26))]]])).get(0)?.velocity;
+  const speed = paused.atPress(200, new Map([[0, [contact(hand(26))]]])).get(0);
   expect(speed).toBeCloseTo(0.35833333, 8);
 });
 
