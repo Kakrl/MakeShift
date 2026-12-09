@@ -117,6 +117,7 @@ import { browserAudio } from "../../frontend/src/app/audio/audioEngine";
 import Home from "../../frontend/src/app/page";
 import Coordinator from "../../frontend/src/app/CVOverlayCoordinator";
 import { loadKeyboardLayout, saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
+import { saveVelocityEnabled } from "../../frontend/src/lib/velocitySetting";
 import { getPlayAlong } from "../../frontend/src/app/midi/playAlong";
 
 let root: Root;
@@ -436,7 +437,15 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
 });
 
+it("plays the fixed velocity while Velocity is off by default", async () => {
+  await start();
+  fixtures.keyVelocities.set(0, 0.95);
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.45);
+});
+
 it("uses measured onset velocity for audio and MIDI and preserves the original held note", async () => {
+  expect(saveVelocityEnabled(true).ok).toBe(true);
   await start();
   fixtures.keyVelocities.set(0, 0.3);
   await keys(0);

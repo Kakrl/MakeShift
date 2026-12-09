@@ -12,7 +12,7 @@ import {
 } from "../cv/visionCameraPipeline";
 import type { Homography } from "../cv/homography";
 import { midiToPitch } from "../cv/noteMap";
-import { useVisionLayout } from "./useKeyboardLayout";
+import { useVelocityEnabled, useVisionLayout } from "./useKeyboardLayout";
 import { useCamera } from "./CameraContext";
 import FallingNotesLayer from "./cv/FallingNotesLayer";
 import VisionKeyHighlights from "./cv/VisionKeyHighlights";
@@ -41,6 +41,11 @@ export default function CVOverlayCoordinator({
   const [attempt, setAttempt] = useState(0);
   const [scanBlocked, setScanBlocked] = useState(false);
   const [devMode] = useState(isDevMode);
+  const velocityEnabled = useVelocityEnabled();
+  const velocityRef = useRef(velocityEnabled);
+  useEffect(() => {
+    velocityRef.current = velocityEnabled;
+  }, [velocityEnabled]);
   const producer = useMemo(
     () => createChromaticKeyProducer(session),
     [session],
@@ -92,7 +97,8 @@ export default function CVOverlayCoordinator({
         if (valid && next.referenceReady && next.homographyReady) {
           session.observeTracking();
           // Frame observation time and session identity were captured before worker processing.
-          producer(next.pressedKeys, timestampMs, sessionId, velocities);
+          producer(next.pressedKeys, timestampMs, sessionId,
+            velocityRef.current ? velocities : undefined);
         }
         homographyRef.current = next.geometry?.sheetToFrame ?? null;
         // Musical delivery above never waits for this drawing snapshot.
