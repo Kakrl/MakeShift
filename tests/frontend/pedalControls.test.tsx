@@ -101,6 +101,29 @@ it("cancels capture with Escape or Tab without closing, then closes on Escape", 
   fireEvent.keyDown(dialog()!, { code: "Escape", key: "Escape" });
   expect(dialog()).toBeNull();
 });
+it("plays pedal keys while the tutorial is open, not under other dialogs (#325 review)", () => {
+  render(<PedalControls active />); assign(); closeSettings();
+  const tour = document.createElement("div");
+  tour.setAttribute("role", "dialog");
+  tour.className = "ms-tour";
+  const other = document.createElement("div");
+  other.setAttribute("role", "dialog");
+  document.body.append(tour, other);
+  fireEvent.keyDown(other, { code: "KeyS" });
+  expect(pressed(sustain())).toBe("false");
+  fireEvent.keyUp(other, { code: "KeyS" });
+  fireEvent.keyDown(tour, { code: "KeyS" });
+  expect(pressed(sustain())).toBe("true");
+  fireEvent.keyUp(tour, { code: "KeyS" });
+  tour.remove(); other.remove();
+});
+it("closes Pedal keys and opens the pedal tutorial from Pedal help", () => {
+  const onHelp = vi.fn();
+  render(<PedalControls active onHelp={onHelp} />); openSettings();
+  fireEvent.click(within(dialog()!).getByRole("button", { name: "Pedal help" }));
+  expect(onHelp).toHaveBeenCalledOnce();
+  expect(dialog()).toBeNull();
+});
 it("clears one key and returns focus to its chip", () => {
   render(<PedalControls active />); assign();
   expect(chip("Sustain").textContent).toBe("S");

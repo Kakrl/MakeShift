@@ -1,5 +1,76 @@
 # MakeShift Testing
 
+## Automatic sheet setup on Home (issue #312)
+
+The Calibration page and saved calibration are gone. Home's Scan keyboard
+button is the only setup step: a complete live marker scan of the selected
+layout readies the sheet through `LiveSession.observeSheet`. `/calibration`
+permanently redirects to `/`. Octaves, paper count and saved keyboard profiles
+moved to Home's Keyboard popover, and the too bright / too dark alert now shows
+on Home. The Calibration tab, the "Calibrate first!" prompts and locks, and the
+calibration intro are removed. The tutorial's Set up flow is print, position,
+Scan the keyboard, then Turn on sound.
+
+`calibrationWorkflow.test.tsx`, `sheetAlignment.test.tsx` and the homePage,
+recordingControls, liveSession and walkthrough cases for saved calibration were
+removed or rewritten. The inventory retires 1.1.2, 4.1.9, 6.2.3, 6.2.4,
+CPROF-02, CPROF-03, CHELP-01 and REC-02, marks 3.2.3 and 3.4.4 as partly
+retired, and rewrites 1.1.5 for the camera and marker-corner checks. No Vitest
+case covers profile save, load, rename or delete in the Keyboard popover yet.
+
+Local macOS run on 2026-12-08:
+
+- Lint and TypeScript passed.
+- Vitest: 1019 tests passed with `NODE_OPTIONS=--no-experimental-webstorage`.
+- Not run locally: the production build and the Selenium and Playwright browser
+  suites (`uiNavigation`, `accessibility`, `keyboardA11y`, `keyboardLayout`,
+  `deployment`, `recovery`, `cameraLayout`, `visionLive`). CI runs most of them;
+  Actions evidence is pending.
+
+## Tutorial walkthrough and welcome screen (issues #310 and #311)
+
+The tutorial page is now a walkthrough over Home (TOUR-01 to TOUR-03). Only the
+print, scan and sound steps run their control; other steps preview theirs. Set up
+waits at Scan the keyboard and Turn on sound until each is done. The #325 review
+removed the separate Calibrate step. Since #312 there is no calibration page:
+the scan step runs Home's Scan keyboard control directly. Dev mode (`?dev=1`)
+skips the scan and sound waits. The full-page welcome screen has a
+greeting, subhead, camera access note and two buttons (3.1.3). `/tutorial` redirects to `/?tutorial=1`.
+A first visit starts in Set up; Back reaches the menu. Touch screens are told to
+tap Next instead of pressing Enter. The highlight now moves on layout, resize and
+scroll changes instead of on every animation frame.
+
+Local macOS run on 2026-12-02, Node 25.9.0, with fake media:
+
+- Lint, TypeScript, all contrast pairs and the production build passed.
+- Vitest: 53 files / 1009 tests passed with
+  `NODE_OPTIONS=--no-experimental-webstorage`. Without it, 14 tests in
+  `pedalControls` and `volume` fail because Node 25 supplies its own
+  `localStorage`.
+- Selenium: 3.1.1, 3.1.2, 6.2.1 and TOUR-03 passed at every size.
+- Chromium deployment, keyboard layout and audio checks passed; the database
+  was unconfigured.
+The About page (#313) now matches Home and Calibration: a centered title in the
+dark stage, a release pill in its corner, and the open source note and GitHub
+link under the side keys, which now include Print piano sheets. The Requirements
+and Output cards are gone. Checked by eye in headless Chrome at 1440x900 and
+500px wide.
+
+- Re-run on 2026-12-04 after review changes: lint, TypeScript, contrast and
+  build passed; Vitest 53 files / 1011 tests passed; Selenium 3.1.1, 3.1.2,
+  6.2.1 and TOUR-03 passed at every size.
+
+The first Actions run failed TOUR-03 at 1024x768
+([run](https://github.com/Kakrl/MakeShift/actions/runs/47036380409)): the card
+glided in from the top-left corner, so the click missed it. The glide now starts
+after the first placement, and the test waits for the card to stop.
+
+The voice reads only the two look-down steps. It is on by default and uses the browser's own speech. Tests mock it, so
+real speech was not heard. On Home, A turns on piano audio when it is ready.
+
+Screen readers, other browsers and real players were not
+tested. 6.3.1 to 6.3.3 still need a manual review of the new record copy.
+
 See [CV measurements](../docs/cv_measurements.md) for the latest latency,
 accuracy, octave counts, pooled averages and links to raw results.
 

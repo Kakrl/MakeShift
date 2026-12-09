@@ -2,7 +2,7 @@
  * Measures the home camera feed with getBoundingClientRect at desktop and
  * mobile viewports, in the default state and with the audio error alert
  * shown. Record and Stop must sit below the feed and above the fold. On lg
- * the feed must match the calibration camera and about content boxes.
+ * the feed must match the about content box.
  * The error is seeded through Home's LiveSession; the lookup is guarded so a
  * session change fails this test explicitly.
  * Uses Playwright's bundled Chromium unless LAYOUT_BROWSER_CHANNEL is set.
@@ -48,7 +48,7 @@ async function seed(page, state) {
     }
     throw new Error("Audio-error fixture no longer matches Home's LiveSession");
   });
-  // Uncalibrated copy outranks audio copy; the error state still raises the alert.
+  // Missing-marker copy outranks audio copy; the error state still raises the alert.
   await page.locator('p[role="alert"]').first().waitFor();
 }
 
@@ -73,7 +73,6 @@ const results = [];
 try {
   for (const viewport of VIEWPORTS) {
     const references = viewport.width >= LG ? {
-      calibration: await referenceBox(viewport, "/calibration", "video >> xpath=.."),
       about: await referenceBox(viewport, "/about", "h1 >> xpath=../.."),
     } : {};
     for (const state of STATES) {
@@ -128,7 +127,7 @@ try {
     }
   }
   console.log(results.join("\n"));
-  console.log(`PASS: camera feed 16:9, contained and sized like calibration/about in ${results.length} layouts (${await browser.version()})`);
+  console.log(`PASS: camera feed 16:9, contained and sized like about in ${results.length} layouts (${await browser.version()})`);
 } finally {
   await browser.close();
 }

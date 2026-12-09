@@ -186,7 +186,7 @@ export default function RecordingsLibrary({ ref, onStatusChange, onPlayAlong }: 
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="ms-key flex-1 px-3 py-2 text-[14px] whitespace-nowrap" onClick={() => setSongsTab("mine")}>
+        <button type="button" data-tour="recordings" className="ms-key flex-1 px-3 py-2 text-[14px] whitespace-nowrap" onClick={() => setSongsTab("mine")}>
           {recordings.length > 0 ? `My recordings (${recordings.length})` : "My recordings"}
         </button>
         <button type="button" className="ms-key flex-1 px-3 py-2 text-[14px] whitespace-nowrap" onClick={() => setSongsTab("shared")}>

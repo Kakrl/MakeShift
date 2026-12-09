@@ -4,9 +4,8 @@ import { createChromaticKeyProducer } from "../../frontend/src/events/chromaticK
 import { connectPianoConsumers } from "../../frontend/src/events/pianoConsumers";
 import { createRecorder } from "../../frontend/src/app/midi/midiUtils";
 import type { BrowserAudio } from "../../frontend/src/app/audio/audioEngine";
-import { CURRENT_LAYOUT, SHEET_ID } from "../../frontend/src/cv/calibration";
 import { Synth } from "../../frontend/public/audio/synth.js";
-import { startingNotes, type KeyboardLayout } from "../../frontend/src/cv/keyboardLayout";
+import { startingNotes } from "../../frontend/src/cv/keyboardLayout";
 import { midiToPitch } from "../../frontend/src/cv/noteMap";
 
 let now: number;
@@ -20,14 +19,10 @@ let audio: { noteOn: ReturnType<typeof vi.fn>; noteOff: ReturnType<typeof vi.fn>
 let detach: () => void;
 let disconnect: ReturnType<typeof connectPianoConsumers>;
 
-function observe(layout: KeyboardLayout = CURRENT_LAYOUT) {
+function observe() {
   const camera = { deviceId: "fixture", width: 1000, height: 1000, facingMode: "" };
   const corners = [{ x: 100, y: 100 }, { x: 900, y: 100 }, { x: 900, y: 900 }, { x: 100, y: 900 }];
-  gate.observeCalibration({
-    version: 2, coordinates: "unmirrored-frame-pixels/marker-unit-square",
-    sheet: SHEET_ID, camera, corners, layout,
-    detector: "vision-reference-v1",
-  }, camera, corners);
+  gate.observeSheet(camera, corners);
   gate.observeTracking();
 }
 
@@ -36,7 +31,7 @@ it.each([1, 2, 3].flatMap(octaves => startingNotes(octaves).map(startingMidi => 
 }))))("renders and records every white key for $octaves octaves starting at MIDI $startingMidi", async (layout) => {
   gate.stop();
   gate.setLayout(layout);
-  observe(layout);
+  observe();
   expect(await gate.prepare()).toBe(true);
   snapshotId = gate.play()!;
   snapshot = createChromaticKeyProducer(gate);

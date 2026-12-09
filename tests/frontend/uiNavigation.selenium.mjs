@@ -1,5 +1,5 @@
 /* Selenium UI navigation and layout checks (3.1.1, 3.1.2, 3.3.2, 6.1.1,
- * 6.1.2, 6.2.1). Run against
+ * 6.1.2, 6.2.1, TOUR-03). Run against
  * `npm run build && npm start` or a Vercel URL:
  *   MAKE_SHIFT_URL=https://make-shift-chi.vercel.app npm run test:ui-selenium
  * MAKE_SHIFT_URL defaults to http://127.0.0.1:3000. Uses headless Chrome with
@@ -24,9 +24,9 @@ const VIEWPORTS = [
   [1440, 900],
   [1920, 1080],
 ];
-const TABS = ["Calibration", "Tutorial", "About"];
-// Pages that render the shared side nav; /tutorial is a full-page dialog.
-const NAV_PAGES = ["/", "/?dev=1", "/calibration", "/about"];
+const TABS = ["Tutorial", "About"];
+// Pages that render the shared side nav; /tutorial opens over Home.
+const NAV_PAGES = ["/", "/?dev=1", "/about"];
 const LAYOUT_VIEWPORTS = [[375, 812], [768, 1024], ...VIEWPORTS];
 const TIMEOUT = 30_000;
 const TOLERANCE_PX = 1;
@@ -75,16 +75,13 @@ function navTab(driver, label) {
 }
 
 // Fully inside the viewport, page not scrolled, and the top element at its
-// centre is the control itself (or, when locked, its "Calibrate first" cover).
-async function visibility(driver, element, coverLabel) {
+// centre is the control itself.
+async function visibility(driver, element) {
   return driver.executeScript(
-    (el, cover) => {
+    (el) => {
       const r = el.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      const hitOk =
-        !!hit &&
-        (el.contains(hit) ||
-          (cover !== null && hit.closest(`[aria-label="${cover}"]`) !== null));
+      const hitOk = !!hit && el.contains(hit);
       return {
         rect: [r.left, r.top, r.width, r.height].map(Math.round),
         inViewport:
@@ -99,12 +96,11 @@ async function visibility(driver, element, coverLabel) {
       };
     },
     element,
-    coverLabel ?? null,
   );
 }
 
-async function assertVisible(driver, element, name, coverLabel) {
-  const v = await visibility(driver, element, coverLabel);
+async function assertVisible(driver, element, name) {
+  const v = await visibility(driver, element);
   assert(v.inViewport, `${name} must be inside the viewport: ${JSON.stringify(v)}`);
   assert.equal(v.scrollY, 0, `${name}: page must not be scrolled`);
   assert(v.hitOk, `${name} must not be covered: ${JSON.stringify(v)}`);
@@ -119,29 +115,16 @@ async function checkFirstLoadControls(viewport) {
       until.elementLocated(By.css('[role="dialog"][aria-labelledby="welcome-title"]')),
       TIMEOUT,
     );
-    await driver.findElement(By.xpath('//button[normalize-space(.)="Skip for now"]')).click();
+    await driver.findElement(By.xpath('//button[normalize-space(.)="Skip"]')).click();
     await driver.wait(until.stalenessOf(welcome), TIMEOUT);
 
     for (const label of TABS) {
       await assertVisible(driver, await navTab(driver, label), `${label} tab`);
     }
-    // Uncalibrated first visit: Record shows behind its "Calibrate first" cover.
     await assertVisible(
       driver,
       await driver.findElement(By.css('button[aria-label="Start recording"]')),
       "Record control",
-      "Calibrate first to play",
-    );
-
-    // Dev mode counts as calibrated, so Record itself must be on top.
-    await open(driver, "/?dev=1");
-    await assertVisible(
-      driver,
-      await driver.wait(
-        until.elementLocated(By.css('button[aria-label="Start recording"]')),
-        TIMEOUT,
-      ),
-      "Record control (dev mode)",
     );
   } finally {
     await driver.quit();
@@ -188,28 +171,133 @@ async function waitForPath(driver, path, from) {
   );
 }
 
+// Calibration moved onto Home (#312).
 async function checkCalibrationNav(viewport) {
   const driver = await newDriver(viewport);
   try {
     await open(driver, "/");
     await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
+    await driver.get(base + "/calibration");
+    await waitForPath(driver, "/", "/calibration");
+    await driver.wait(until.elementLocated(By.css('nav[aria-label="Main"]')), TIMEOUT);
+    for (const path of ["/", "/about"]) {
+      if (path !== "/") await open(driver, path);
+      const stale = await driver.findElements(
+        By.xpath('//nav[@aria-label="Main"]/*[normalize-space(.)="Calibration"]'),
+      );
+      assert.equal(stale.length, 0, `${path} still shows a Calibration tab`);
+    }
+
     await open(driver, "/");
-    // A slow CPU stalled this navigation behind home CV work (#260).
-    await driver.sendDevToolsCommand("Emulation.setCPUThrottlingRate", { rate: 6 });
-    await navTab(driver, "Calibration").click();
-    await driver.wait(
-      until.elementLocated(By.css('[role="dialog"][aria-labelledby="calibration-intro-title"]')),
+    const scan = await driver.wait(
+      until.elementLocated(By.xpath('//*[@data-tour="scan"]//button[normalize-space(.)="Scan keyboard"]')),
       TIMEOUT,
     );
-    await driver.findElement(By.xpath('//button[normalize-space(.)="Begin calibration"]')).click();
-    await waitForPath(driver, "/calibration", "Begin calibration");
-    await driver.sendDevToolsCommand("Emulation.setCPUThrottlingRate", { rate: 1 });
-    const active = await navTab(driver, "Calibration");
-    assert.equal(await active.getAttribute("aria-current"), "page");
+    // The camera status overlay covers the stage until the camera is ready.
+    await driver.wait(until.elementLocated(By.css('[data-vision-state="ready"]')), TIMEOUT);
+    await assertVisible(driver, scan, "Scan keyboard");
 
-    await open(driver, "/about");
-    await navTab(driver, "Calibration").click();
-    await waitForPath(driver, "/calibration", "the About tab");
+    const trigger = await driver.findElement(By.css('button[aria-label^="Keyboard: "]'));
+    await assertVisible(driver, trigger, "Keyboard popover trigger");
+    await trigger.click();
+    await driver.wait(async () => (await trigger.getAttribute("aria-expanded")) === "true", TIMEOUT,
+      "Keyboard popover did not open");
+    const panel = await driver.findElement(By.css('[role="group"][aria-label="Keyboard"]'));
+    for (const id of ["keyboard-profile", "octave-count", "paper-octaves"]) {
+      assert(await panel.findElement(By.id(id)).isDisplayed(), `#${id} hidden in the Keyboard popover`);
+    }
+  } finally {
+    await driver.quit();
+  }
+}
+
+const TOUR_DIALOG = '[role="dialog"][aria-label="Tutorial"]';
+const TOUR = [
+  ["setup", ["print", "camera", "scan", "sound"]],
+  ["record", ["record", "stop", "recordings"]],
+  ["pedals", ["pedals", "pedal-keys", "camera"]],
+];
+
+async function checkTutorial(viewport) {
+  const driver = await newDriver(viewport);
+  try {
+    let tour;
+    const openTour = async (path) => {
+      await driver.get(base + path);
+      tour = await driver.wait(
+        until.elementLocated(By.css(TOUR_DIALOG)),
+        TIMEOUT,
+      );
+    };
+    const press = async (label) => {
+      await cardStill();
+      await tour.findElement(By.xpath(`.//button[normalize-space(.)="${label}"]`)).click();
+    };
+    // The card glides between steps; click only once it stops.
+    const cardStill = async () => {
+      let cardAt;
+      await driver.wait(async () => {
+        const previous = cardAt;
+        cardAt = JSON.stringify(await tour.findElement(By.css(".ms-tour-card")).getRect());
+        await driver.sleep(50);
+        return cardAt === previous;
+      }, TIMEOUT);
+    };
+    // A first visit skips the menu and starts Set up.
+    await openTour("/tutorial");
+    await press("Next");
+    await press("Next");
+    await cardStill();
+    assert.equal(await tour.findElement(By.css("h2")).getText(), "Scan the keyboard");
+    const next = tour.findElement(By.xpath('.//button[normalize-space(.)="Next"]'));
+    assert.equal(await next.isEnabled(), false, "Next must wait for the keyboard scan");
+
+    // Dev mode skips the scan and sound waits, so every step is reachable.
+    await openTour("/?dev=1&tutorial=1");
+    for (const [flow, targets] of TOUR) {
+      await cardStill();
+      await tour.findElement(By.css(`[data-flow="${flow}"]`)).click();
+      for (const [i, target] of targets.entries()) {
+        const layout = () =>
+          driver.executeScript((name) => {
+            const box = (selector) => {
+              const r = document.querySelector(selector).getBoundingClientRect();
+              return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+            };
+            return {
+              target: box(`[data-tour="${name}"]`),
+              spot: box(".ms-tour-spot"),
+              card: box(".ms-tour-card"),
+              width: document.documentElement.clientWidth,
+              height: window.innerHeight,
+            };
+          }, target);
+        // The highlight glides for 320 ms, so wait for it to settle.
+        const matches = ({ target: a, spot: s }) =>
+          [a.l - s.l, a.t - s.t, s.r - a.r, s.b - a.b].every((gap) => Math.abs(gap - 6) <= TOLERANCE_PX);
+        let seen;
+        const settled = async () => {
+          const next = await layout();
+          const still = JSON.stringify(next) === JSON.stringify(seen);
+          seen = next;
+          return still && matches(next);
+        };
+        await driver.wait(settled, TIMEOUT).catch(() => {
+          throw new Error(`${flow}/${target} highlight misses its control: ${JSON.stringify(seen)}`);
+        });
+        const { target: a, card: c, width, height } = seen;
+        const detail = `${flow}/${target}: ${JSON.stringify(seen)}`;
+        assert(c.l >= 0 && c.t >= 0 && c.r <= width && c.b <= height, `card off screen, ${detail}`);
+        if (target !== "camera") {
+          assert(a.l >= 0 && a.t >= 0 && a.r <= width && a.b <= height, `control off screen, ${detail}`);
+          assert(c.r <= a.l || c.l >= a.r || c.b <= a.t || c.t >= a.b, `card covers control, ${detail}`);
+        }
+        if (i < targets.length - 1) await press("Next");
+      }
+      if (flow !== TOUR.at(-1)[0]) for (let i = 0; i < targets.length; i++) await press("Back");
+    }
+    await press("Done");
+    await driver.wait(until.stalenessOf(tour), TIMEOUT);
   } finally {
     await driver.quit();
   }
@@ -319,13 +407,13 @@ async function checkDocumentationNav(viewport) {
   try {
     await open(driver, "/");
     await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
-    await open(driver, "/");
-    await navTab(driver, "Tutorial").click();
-    await waitForPath(driver, "/tutorial", "the main navigation");
-    await driver.wait(
-      until.elementLocated(By.css('[role="dialog"][aria-labelledby="tutorial-title"]')),
-      TIMEOUT,
-    );
+    for (const path of ["/", "/about"]) {
+      await open(driver, path);
+      await navTab(driver, "Tutorial").click();
+      await driver.wait(until.elementLocated(By.css(TOUR_DIALOG)), TIMEOUT,
+        `Tutorial tab on ${path} did not open the tutorial`);
+      await waitForPath(driver, "/", path);
+    }
   } finally {
     await driver.quit();
   }
@@ -337,50 +425,56 @@ const UNFINISHED_TEXT = ["To get started, edit the page.tsx file", "Deploy Now"]
 async function checkDocumentationContent(viewport) {
   const driver = await newDriver(viewport);
   try {
-    await driver.get(base + "/tutorial");
-    await driver.wait(until.elementLocated(By.css("#tutorial-title")), TIMEOUT);
+    await open(driver, "/");
+    await driver.executeScript(() => localStorage.setItem("hasVisited", "true"));
+    // Old /documentation bookmarks land on the Tutorial.
+    await driver.get(base + "/documentation");
+    let tour = await driver.wait(until.elementLocated(By.css(TOUR_DIALOG)), TIMEOUT);
+    await waitForPath(driver, "/", "/documentation");
+    const flowCount = (await tour.findElements(By.css("[data-flow]"))).length;
+    const steps = [];
+    for (let i = 0; i < flowCount; i++) {
+      await (await tour.findElements(By.css("[data-flow]")))[i].click();
+      steps.push((await tour.findElements(By.css(".ms-tour-dot"))).length);
+      // Left on a first step returns to the menu.
+      await driver.actions().sendKeys(Key.ARROW_LEFT).perform();
+      await driver.wait(async () => (await tour.findElements(By.css("[data-flow]"))).length > 0, TIMEOUT);
+    }
+    await tour.findElements(By.css("[data-flow]")).then((all) => all[0].click());
+    await driver.wait(until.elementLocated(By.css(".ms-tour-image")), TIMEOUT);
     const page = await driver.executeAsyncScript((unfinished, done) => {
-      const text = document.body.innerText;
-      const links = [...document.querySelectorAll("a[href]")].map((a) => a.href);
-      const internal = links.filter((href) => new URL(href).origin === location.origin);
-      const anchors = internal
-        .map((href) => new URL(href))
-        .filter((url) => url.pathname === location.pathname && url.hash)
-        .filter((url) => !document.getElementById(decodeURIComponent(url.hash.slice(1))))
-        .map((url) => url.hash);
-      Promise.all(
-        [...new Set(internal)].map((href) =>
-          fetch(href).then((r) => (r.ok ? null : `${href} ${r.status}`)),
-        ),
-      ).then((statuses) =>
+      const dialog = document.querySelector('[role="dialog"][aria-label="Tutorial"]');
+      const text = dialog.innerText;
+      const images = [...dialog.querySelectorAll("img")];
+      Promise.all(images.map((img) => img.decode().catch(() => null))).then(() =>
         done({
           unfinished: unfinished.filter((t) => text.toLowerCase().includes(t.toLowerCase())),
-          brokenInternal: statuses.filter(Boolean),
-          missingAnchors: anchors,
-          links: internal.length,
-          brokenImages: [...document.images]
-            .filter((img) => !img.complete || img.naturalWidth === 0)
-            .map((img) => img.src),
+          images: images.length,
+          brokenImages: images.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.src),
           scrollWidth: document.documentElement.scrollWidth,
           viewport: document.documentElement.clientWidth,
-          steps: document.querySelectorAll('[role="dialog"] ol > li').length,
         }),
       );
     }, UNFINISHED_TEXT);
+    page.flows = flowCount;
+    page.steps = steps.reduce((a, b) => a + b, 0);
+    assert.equal(page.flows, 3, "tutorial menu must offer three flows");
+    assert(steps.every((n) => n > 0), `a flow has no steps: ${steps}`);
     assert.deepEqual(page.unfinished, [], "unfinished content");
-    assert.deepEqual(page.brokenInternal, [], "broken internal links");
-    assert.deepEqual(page.missingAnchors, [], "links to missing sections");
+    assert(page.images > 0, "the print step shows no sheet picture");
     assert.deepEqual(page.brokenImages, [], "broken images");
     assert(page.scrollWidth <= page.viewport + 1, `scrolls sideways: ${page.scrollWidth} > ${page.viewport}`);
-    assert(page.steps > 0, "no tutorial steps");
-    // Pedal help links target this section.
-    assert(
-      await driver.executeScript(() => !!document.getElementById("pedal-recording")),
-      "#pedal-recording section missing",
+    // Pedal help in the Pedal keys dialog opens the pedal flow.
+    await open(driver, "/?dev=1");
+    await driver.findElement(By.css('[role="group"][aria-label="Piano pedals"] button[aria-label="Pedal keys"]')).click();
+    const pedalKeys = await driver.wait(
+      until.elementLocated(By.css('[role="dialog"][aria-labelledby="pedal-settings-title"]')),
+      TIMEOUT,
     );
-    // Old /documentation bookmarks land on the Tutorial.
-    await driver.get(base + "/documentation#pedal-recording");
-    await waitForPath(driver, "/tutorial", "/documentation");
+    await pedalKeys.findElement(By.xpath('.//button[normalize-space(.)="Pedal help"]')).click();
+    tour = await driver.wait(until.elementLocated(By.css(TOUR_DIALOG)), TIMEOUT);
+    await driver.wait(async () => (await tour.findElement(By.css("h2")).getText()) === "Use the pedals", TIMEOUT,
+      "Pedal help did not open the pedal flow");
     return page;
   } finally {
     await driver.quit();
@@ -407,10 +501,14 @@ async function record(id, key, check, describe) {
 for (const viewport of VIEWPORTS) {
   const name = viewportName(viewport);
   await record("3.1.1", name, () => checkFirstLoadControls(viewport), () =>
-    "Calibration, Tutorial, About and Record visible without scrolling");
+    "Tutorial, About and Record visible without scrolling");
   await record("3.1.2", name, () => checkStableTabs(viewport), (tabs) =>
     `tabs fixed across ${NAV_PAGES.join(", ")}: ` +
     TABS.map((label) => `${label} ${tabs[label].join(",")}`).join("; "));
+}
+for (const viewport of [[320, 700], ...VIEWPORTS]) {
+  await record("TOUR-03", viewportName(viewport), () => checkTutorial(viewport), () =>
+    "all three flows highlight their controls with the card on screen");
 }
 for (const viewport of LAYOUT_VIEWPORTS) {
   await record("3.3.2", viewportName(viewport), () => checkKeyboardClear(viewport), (states) =>
@@ -421,11 +519,11 @@ for (const viewport of LAYOUT_VIEWPORTS) {
       .join(" | "));
 }
 await record("6.1.1", viewportName(VIEWPORTS[1]), () => checkDocumentationNav(VIEWPORTS[1]), () =>
-  "main navigation Tutorial tab opens the /tutorial documentation dialog");
+  "Tutorial tab on Home and About opens the tutorial over Home");
 await record("6.1.2", viewportName(VIEWPORTS[1]), () => checkDocumentationContent(VIEWPORTS[1]), (page) =>
-  `${page.steps} steps, ${page.links} internal links and images load, #pedal-recording present, /documentation redirects, no starter content, no sideways scroll`);
+  `${page.flows} flows, ${page.steps} steps, sheet picture loads, /documentation opens the tutorial, Pedal help opens the pedal flow, no starter content, no sideways scroll`);
 await record("6.2.1", viewportName(VIEWPORTS[1]), () => checkCalibrationNav(VIEWPORTS[1]), () =>
-  "home tab → intro → Begin calibration and About tab both reach /calibration");
+  "/calibration redirects to /, no Calibration tab, Scan keyboard and the Keyboard popover are reachable on Home");
 
 console.log(JSON.stringify(results, null, 2));
 if (failed) process.exit(1);

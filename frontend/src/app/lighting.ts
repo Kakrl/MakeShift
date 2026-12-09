@@ -1,5 +1,5 @@
 /**
- * Frame brightness sampling for the lighting calibration step.
+ * Frame brightness sampling for the Home lighting alert.
  *
  * A webcam cannot report lux, so we score the frame itself: mean relative
  * luminance over a downscaled copy. Too dark and finger/shadow contrast
