@@ -326,11 +326,12 @@ levels before bass shaping, not universal perceived loudness. It never adjusts
 one held note's gain in response to other active voices. Near-silent leading
 frames are skipped at 0.2% of recording peak with a 1 ms margin.
 
-The sampler uses a `velocity ** 1.5` base curve. Above velocity 0.6, a quadratic
-emphasis increases the strike gain multiplier to 2.1 at velocity 0.95. Audio
-check's Loud A4 and a full-strength Vision contact both send velocity 0.95.
-That renders A4 at about three times the previous test tone's amplitude at
-equal master volume. Shared events and MIDI recording keep the normalized
+The sampler scales amplitude linearly with normalized velocity (#346). Audio
+check's Loud A4 and a full-strength Vision contact both send velocity 1.
+At the same master setting, Loud A4 has twice its previous digital amplitude
+(+6.02 dB) below the output protection thresholds. The new slope also raises
+the level of softer strikes. The stereo-linked peak protection and compressor
+still limit loud mixes. Shared events and MIDI recording use the normalized
 velocity from the producer. The single recorded dynamic layer changes
 amplitude with velocity and retains the same source timbre. Multi-layer
 samples, pedal resonance, release-noise samples and reverb remain future work.

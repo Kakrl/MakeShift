@@ -293,17 +293,18 @@ async function profileChords() {
           peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
         }
       }
-      const rmsA4 = (velocity, previousGain) => {
+      const rmsA4 = (velocity, gain) => {
         const single = new SampledPiano(rate, bank);
         single.handle({ type: "reset", session: 1 });
         single.handle({ type: "note-on", session: 1, press: 1, note: 69, velocity });
-        if (previousGain) single.voices[0].gain = velocity ** 1.5;
+        if (gain !== undefined) single.voices[0].gain = gain;
         single.render(left, right, new Float32Array([1]));
         return Math.sqrt((left.reduce((sum, x) => sum + x * x, 0) +
           right.reduce((sum, x) => sum + x * x, 0)) / (2 * left.length));
       };
-      const previousA4 = rmsA4(0.75, true);
-      const strongA4 = rmsA4(STRONG_STRIKE_VELOCITY, false);
+      const previousA4 = rmsA4(0.95, 2.1 * 0.95 ** 1.5);
+      const strongA4 = rmsA4(STRONG_STRIKE_VELOCITY);
+      const maximumA4 = rmsA4(1);
       return {
         count: bank.length,
         decodedBytes: bank.reduce(
@@ -313,6 +314,8 @@ async function profileChords() {
         rate,
         tenVoicePeak: peak,
         loudA4Ratio: strongA4 / previousA4,
+        peakA4Ratio: strongA4 / maximumA4,
+        softA4Ratio: rmsA4(0.25) / strongA4,
         strongStrikeVelocity: STRONG_STRIKE_VELOCITY,
       };
     });
@@ -320,7 +323,9 @@ async function profileChords() {
       actualSamples.tenVoicePeak <= 0.950001,
       "real recordings must retain coherent chord headroom",
     );
-    assert(Math.abs(actualSamples.loudA4Ratio - 3) < 0.02, "loud A4 must be about three times the former amplitude");
+    assert(Math.abs(actualSamples.loudA4Ratio - 2) < 0.0001, "Loud A4 must double its former amplitude");
+    assert.equal(actualSamples.peakA4Ratio, 1, "Loud A4 must match maximum velocity");
+    assert(Math.abs(actualSamples.softA4Ratio - 0.25) < 0.0001, "A4 amplitude must scale linearly");
     // All assets are loaded; even an offline page must still play live notes.
     await page.context().setOffline(true);
     const readRms = () =>
@@ -344,7 +349,7 @@ async function profileChords() {
     await page.getByRole("button", { name: "Loud A4" }).click();
     await page.waitForTimeout(150);
     const loud = await readRms();
-    assert(loud / soft > 8, "velocity increases recorded-note amplitude");
+    assert(loud / soft > 2, "Loud A4 must sound louder through the live graph");
     const loudCommand = await page.evaluate(() =>
       window.testCommands.filter((event) => event.type === "note-on").at(-1));
     assert.equal(loudCommand.note, 69);

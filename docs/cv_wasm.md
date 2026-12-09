@@ -167,7 +167,7 @@ For velocity, the camera client projects detected fingertip positions into
 sheet coordinates and matches tips across adjacent frames using mutual
 nearest neighbors. It rejects ambiguous matches and samples outside 5–100 ms
 of camera time. The strongest of up to two recent approach segments within
-100 ms maps 25–220 mm/s to normalized velocity 0.30–0.95, clamped at the ends.
+100 ms maps 25–220 mm/s to normalized velocity 0.30–1.00, clamped at the ends.
 These are starting values for tuning. A confirmed target anchor must match
 the current fingertip to use its estimate. Missing or invalid history uses
 0.45, and held notes keep their onset velocity. Reference and session changes

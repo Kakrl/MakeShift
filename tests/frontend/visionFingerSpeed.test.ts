@@ -18,7 +18,7 @@ it("gives a faster fingertip a stronger onset even when fingertip order changes"
   const result = tracker.observe(40, 1, "session", identity, [fast, slow],
     new Map([[2, [slow.point]], [4, [fast.point]]]));
   expect(result.get(2)).toBeCloseTo(0.3);
-  expect(result.get(4)).toBeCloseTo(0.95);
+  expect(result.get(4)).toBe(1);
 });
 
 it("uses a recent approach segment when the fingertip slows at contact", () => {

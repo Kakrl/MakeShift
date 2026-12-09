@@ -143,7 +143,7 @@ it("passes the estimated onset immediately using camera frame time", () => {
   expect(options.onFrame).toHaveBeenCalledTimes(2);
   expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({
     timestampMs: 112,
-    velocities: new Map([[0, 0.95]]),
+    velocities: new Map([[0, 1]]),
     result: expect.objectContaining({ pressedKeys: [0] }),
   }));
 

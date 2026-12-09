@@ -1,5 +1,18 @@
 # MakeShift Testing
 
+## Linear strike volume (issue #346)
+
+On Windows with Node 22 and Chromium 151.0.7922.34, the browser audio check
+rendered the production A4 sample bank at 48 kHz. At the same master level,
+Loud A4 measured 2.00× the former RMS amplitude, matched full velocity, and
+Soft A4 measured 0.25× the new Loud A4. The volume runner's 129 maximum-volume
+pedal chord cases peaked at 0.8855 or lower after compression.
+
+All 1,023 Vitest cases passed, including linear single-note amplitude across
+velocity levels and camera saturation at velocity 1. Lint, TypeScript,
+contrast and the production build passed. Physical listening and Actions
+verification are pending.
+
 ## Automatic sheet setup on Home (issue #312)
 
 The Calibration page and saved calibration are gone. Home's Scan keyboard

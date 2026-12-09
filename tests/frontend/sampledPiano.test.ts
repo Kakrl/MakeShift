@@ -58,13 +58,15 @@ describe("piano volume and strike dynamics (#315)", () => {
     expect(rms(maximum) / rms(baseline)).toBeCloseTo(2, 6);
     expect(boosted.voices.find(v => v.press)?.gain).toBe(normal.voices.find(v => v.press)?.gain);
   });
-  it("retains the soft and medium curve and increases gain through the loud end", () => {
-    let previousGain = 0;
-    for (const velocity of [0.25, 0.45, 0.6, 0.65, 0.75, 0.85, 0.95, 1]) {
-      const { gain } = start(48000, 69, velocity).voices[0];
-      if (velocity <= 0.6) expect(gain).toBeCloseTo(velocity ** 1.5, 10);
-      expect(gain).toBeGreaterThan(previousGain);
-      previousGain = gain;
+  it("doubles the former Loud A4 and scales rendered amplitude linearly with velocity", () => {
+    const previousLoudA4 = start(48000, 69, 0.95);
+    previousLoudA4.voices[0].gain = 2.1 * 0.95 ** 1.5;
+    const previousLevel = rms(render(previousLoudA4).left);
+    const peakLevel = rms(render(start(48000, 69, 1)).left);
+    expect(peakLevel / previousLevel).toBeCloseTo(2, 6);
+    for (const velocity of [0.1, 0.25, 0.45, 0.6, 0.75, 0.95]) {
+      const level = rms(render(start(48000, 69, velocity)).left);
+      expect(level / peakLevel).toBeCloseTo(velocity, 6);
     }
   });
   it("scales downward, mutes held notes and processes audio-rate changes without changing strike velocity", () => {
@@ -75,7 +77,7 @@ describe("piano volume and strike dynamics (#315)", () => {
     piano.render(changed, new Float32Array(4800), ramp);
     expect(rms(changed.subarray(0, 2400)) / rms(baseline.subarray(0, 2400))).toBeCloseTo(0.25, 6);
     expect(changed.subarray(2400).every(x => x === 0)).toBe(true);
-    expect(piano.voices.find(v => v.press)?.gain).toBeCloseTo(0.3 ** 1.5, 10);
+    expect(piano.voices.find(v => v.press)?.gain).toBe(reference.voices.find(v => v.press)?.gain);
   });
 });
 

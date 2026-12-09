@@ -1,5 +1,4 @@
 import { LegacySynth } from "./synth.js";
-import { STRONG_STRIKE_VELOCITY } from "./strike-velocity.js";
 
 /** Same 19 recordings and fixed headroom used in the accepted listening prototype. */
 export const PIANO_SAMPLES = Object.freeze(
@@ -33,8 +32,8 @@ export const PIANO_BOOST_DB = 6;
 const OUTPUT_GAIN = 10 ** (PIANO_BOOST_DB / 20);
 const VOICE_PEAK = 0.085;
 const MAX_BLEND_BOOST = 10 ** (3 / 20);
-const MEDIUM_STRIKE_VELOCITY = 0.6;
-const STRONG_STRIKE_BOOST = 2.1;
+// Full velocity doubles the gain of the previous Audio check Loud A4 (velocity 0.95).
+const MAX_STRIKE_GAIN = 2 * (2.1 * 0.95 ** 1.5);
 const MIX_KNEE = 0.75;
 const MIX_HEADROOM = 0.35;
 
@@ -291,10 +290,7 @@ export class SampledPiano extends LegacySynth {
     }
     selected.held = true;
     selected.captured = false;
-    // Expand the loud end of the curve without raising soft and medium strikes.
-    const emphasis = Math.min(1, Math.max(0, (event.velocity - MEDIUM_STRIKE_VELOCITY) /
-      (STRONG_STRIKE_VELOCITY - MEDIUM_STRIKE_VELOCITY)));
-    const strikeGain = event.velocity ** 1.5 * (1 + (STRONG_STRIKE_BOOST - 1) * emphasis ** 2);
+    const strikeGain = event.velocity * MAX_STRIKE_GAIN;
     selected.gain = strikeGain * (this.pedals.soft ? 0.65 : 1);
     selected.age = 0;
     selected.oldL = oldL;
