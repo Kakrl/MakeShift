@@ -203,8 +203,10 @@ async function checkCalibrationNav(viewport) {
     await driver.wait(async () => (await trigger.getAttribute("aria-expanded")) === "true", TIMEOUT,
       "Keyboard popover did not open");
     const panel = await driver.findElement(By.css('[role="group"][aria-label="Keyboard"]'));
+    // The popover animates in, so wait for each control.
     for (const id of ["keyboard-profile", "octave-count", "paper-octaves"]) {
-      assert(await panel.findElement(By.id(id)).isDisplayed(), `#${id} hidden in the Keyboard popover`);
+      await driver.wait(until.elementIsVisible(panel.findElement(By.id(id))), TIMEOUT,
+        `#${id} hidden in the Keyboard popover`);
     }
   } finally {
     await driver.quit();
@@ -212,6 +214,20 @@ async function checkCalibrationNav(viewport) {
 }
 
 const TOUR_DIALOG = '[role="dialog"][aria-label="Tutorial"]';
+// The card glides after each change and moves under a click.
+async function waitForTourStill(driver) {
+  await driver.wait(() => driver.executeAsyncScript((done) => {
+    const card = document.querySelector(".ms-tour-card");
+    if (!card) return done(false);
+    const before = card.getBoundingClientRect();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const after = card.getBoundingClientRect();
+      done(card.getAnimations({ subtree: true }).length === 0 &&
+        before.x === after.x && before.y === after.y);
+    }));
+  }), TIMEOUT, "tutorial card kept moving");
+}
+
 const TOUR = [
   ["setup", ["print", "camera", "scan", "sound"]],
   ["record", ["record", "stop", "recordings"]],
@@ -434,12 +450,16 @@ async function checkDocumentationContent(viewport) {
     const flowCount = (await tour.findElements(By.css("[data-flow]"))).length;
     const steps = [];
     for (let i = 0; i < flowCount; i++) {
+      await waitForTourStill(driver);
       await (await tour.findElements(By.css("[data-flow]")))[i].click();
+      await driver.wait(async () => (await tour.findElements(By.css("[data-flow]"))).length === 0, TIMEOUT,
+        `flow ${i + 1} did not open`);
       steps.push((await tour.findElements(By.css(".ms-tour-dot"))).length);
       // Left on a first step returns to the menu.
       await driver.actions().sendKeys(Key.ARROW_LEFT).perform();
       await driver.wait(async () => (await tour.findElements(By.css("[data-flow]"))).length > 0, TIMEOUT);
     }
+    await waitForTourStill(driver);
     await tour.findElements(By.css("[data-flow]")).then((all) => all[0].click());
     await driver.wait(until.elementLocated(By.css(".ms-tour-image")), TIMEOUT);
     const page = await driver.executeAsyncScript((unfinished, done) => {
