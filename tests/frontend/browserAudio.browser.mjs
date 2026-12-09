@@ -302,7 +302,9 @@ async function profileChords() {
         return Math.sqrt((left.reduce((sum, x) => sum + x * x, 0) +
           right.reduce((sum, x) => sum + x * x, 0)) / (2 * left.length));
       };
-      const previousA4 = rmsA4(0.95, 2.1 * 0.95 ** 1.5);
+      const legacyGain = 2.1 * 0.95 ** 1.5;
+      const previousA4 = rmsA4(0.95, legacyGain);
+      const precedingA4 = rmsA4(STRONG_STRIKE_VELOCITY, 2 * legacyGain);
       const strongA4 = rmsA4(STRONG_STRIKE_VELOCITY);
       const maximumA4 = rmsA4(1);
       return {
@@ -314,6 +316,7 @@ async function profileChords() {
         rate,
         tenVoicePeak: peak,
         loudA4Ratio: strongA4 / previousA4,
+        precedingA4Ratio: strongA4 / precedingA4,
         peakA4Ratio: strongA4 / maximumA4,
         softA4Ratio: rmsA4(CAMERA_SOFT_VELOCITY) / strongA4,
         intermediateA4Ratios: [0.4, 0.57, 0.75, 0.88].map(velocity => rmsA4(velocity) / strongA4),
@@ -324,7 +327,8 @@ async function profileChords() {
       actualSamples.tenVoicePeak <= 0.950001,
       "real recordings must retain coherent chord headroom",
     );
-    assert(Math.abs(actualSamples.loudA4Ratio - 2) < 0.0001, "Loud A4 must double its former amplitude");
+    assert(Math.abs(actualSamples.loudA4Ratio - 4) < 0.0001, "Loud A4 must quadruple its pre-#346 amplitude");
+    assert(Math.abs(actualSamples.precedingA4Ratio - 2) < 0.0001, "Loud A4 must double its preceding #346 amplitude");
     assert.equal(actualSamples.peakA4Ratio, 1, "Loud A4 must match maximum velocity");
     assert(Math.abs(actualSamples.softA4Ratio - 0.0225) < 0.0001, "Soft A4 must render at 2.25% of Loud A4");
     const levels = [actualSamples.softA4Ratio, ...actualSamples.intermediateA4Ratios, actualSamples.peakA4Ratio];

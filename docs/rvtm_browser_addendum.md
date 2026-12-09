@@ -251,8 +251,9 @@ volume control shared by live notes and recording playback. Smooth gain and
 post-render compression preserve note data, register balance and velocity
 data while controlling peaks. #315 maps 50% to unity and 100% to twice the
 signal before peak protection and compression. Loud A4 shares the strongest
-camera strike velocity and uses the same sampled-piano gain curve. Master
-volume scales the mix and recorded velocities retain their original values.
+camera strike velocity and uses the same sampled-piano gain curve. #346
+adds a 2× gain increase over the preceding piano build. Master volume
+scales the mix and recorded velocities retain their original values.
 VOL-01 covers UI/storage, VOL-02 owner routing
 and lifecycle, VOL-03 decoded PCM/keyboard verification, and VOL-04 speaker and
 headphone listening. No physical latency or acoustic distortion pass is implied

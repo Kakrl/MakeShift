@@ -1,5 +1,16 @@
 # MakeShift Testing
 
+## Additional piano gain (PR #349)
+
+The sampler doubles digital amplitude relative to the preceding #346 build
+at the same master setting below output protection, while keeping the
+quadratic velocity curve. Loud A4 is four times its pre-#346 reference.
+The volume browser test compares full-strength A4 before and after the
+production compressor and checks maximum-volume pedal chord peaks.
+Chromium measured 2× RMS before and after the production compressor at the
+default slider setting. All 129 maximum-volume sustained chord cases stayed
+below full scale, with a maximum peak of 0.89012. These are digital results.
+
 ## Downward-only camera velocity (PR #349)
 
 Synthetic landmarks verify that sideways movement, depth changes, whole-hand

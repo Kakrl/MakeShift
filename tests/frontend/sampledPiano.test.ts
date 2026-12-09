@@ -59,14 +59,17 @@ describe("piano volume and strike dynamics (#315)", () => {
     expect(rms(maximum) / rms(baseline)).toBeCloseTo(2, 6);
     expect(boosted.voices.find(v => v.press)?.gain).toBe(normal.voices.find(v => v.press)?.gain);
   });
-  it("doubles the former Loud A4 and softens quieter strikes while preserving velocity order", () => {
+  it("doubles the preceding piano gain across the strike curve and preserves velocity order", () => {
     const previousLoudA4 = start(48000, 69, 0.95);
     previousLoudA4.voices[0].gain = 2.1 * 0.95 ** 1.5;
     const previousLevel = rms(render(previousLoudA4).left);
     const peakLevel = rms(render(start(48000, 69, 1)).left);
-    expect(peakLevel / previousLevel).toBeCloseTo(2, 6);
-    for (const velocity of [0.1, 0.25, 0.45, 0.6, 0.75, 0.95]) {
+    expect(peakLevel / previousLevel).toBeCloseTo(4, 6);
+    for (const velocity of [0.15, 0.42, 0.6, 0.9, 1]) {
+      const preceding = start(48000, 69, velocity);
+      preceding.voices[0].gain = 2 * (2.1 * 0.95 ** 1.5) * velocity ** 2;
       const level = rms(render(start(48000, 69, velocity)).left);
+      expect(level / rms(render(preceding).left)).toBeCloseTo(2, 6);
       expect(level / peakLevel).toBeCloseTo(velocity ** 2, 6);
     }
   });

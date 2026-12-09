@@ -32,8 +32,8 @@ export const PIANO_BOOST_DB = 6;
 const OUTPUT_GAIN = 10 ** (PIANO_BOOST_DB / 20);
 const VOICE_PEAK = 0.085;
 const MAX_BLEND_BOOST = 10 ** (3 / 20);
-// Full velocity doubles the gain of the previous Audio check Loud A4 (velocity 0.95).
-const MAX_STRIKE_GAIN = 2 * (2.1 * 0.95 ** 1.5);
+// Full velocity is 4× the pre-#346 Loud A4 gain, before peak protection.
+const MAX_STRIKE_GAIN = 4 * (2.1 * 0.95 ** 1.5);
 const MIX_KNEE = 0.75;
 const MIX_HEADROOM = 0.35;
 

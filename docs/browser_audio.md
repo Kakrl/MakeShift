@@ -328,8 +328,9 @@ frames are skipped at 0.2% of recording peak with a 1 ms margin.
 
 The sampler scales amplitude with the square of normalized velocity (#346).
 Audio check's Loud A4 and a full-strength camera strike both send velocity 1.
-At the same master setting, Loud A4 retains twice its pre-#346 digital
-amplitude (+6.02 dB) below the output protection thresholds. Audio check's
+The sampler applies an additional 2× gain (+6.02 dB) to live playing,
+recording playback and Audio check. At equal master settings, Loud A4 is
+4× its pre-#346 amplitude below the output protection thresholds. Audio check's
 Soft A4 uses the camera's quietest velocity (0.15) and renders at 2.25% of
 Loud A4's amplitude. A velocity of 0.90 renders at 81% of peak amplitude
 before output protection.
