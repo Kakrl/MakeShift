@@ -4567,3 +4567,8 @@ available to the reporting tester, superseding the historical lack-of-access
 notes above, but Safari 17+ coverage remains pending. Fresh-profile status,
 app About version and deployed commit were not supplied. No source fix,
 independent Safari reproduction or complete 5.1.1 pass is claimed.
+
+Follow-up 2026-12-09: Jadden Picardal reported that the recording count-in
+works on up-to-date Safari 27.0.1 (macOS 27.0.1). The stuck count-in screen
+appears limited to unsupported Safari 16.6, so no defect is filed. The full
+5.1.1 checklist on current Safari remains unrecorded.
