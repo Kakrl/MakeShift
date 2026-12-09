@@ -2,7 +2,8 @@ import type { TargetContact } from "./keyboardGeometry";
 import type { Point } from "./types";
 import { appendApproach, averageApproach, strikeVelocity, type ApproachSegment } from "./strikeApproach";
 
-const FINGERTIPS = [4, 8, 12, 16, 20];
+// Thumb MCP/IP/tip, then MCP/DIP/tip for the other four fingers.
+const FINGER_JOINTS = [[2, 3, 4], [5, 7, 8], [9, 11, 12], [13, 15, 16], [17, 19, 20]];
 const MAX_SAMPLE_GAP_MS = 100;
 const MAX_RESULT_AGE_MS = 55;
 const MIN_SAMPLE_MS = 5;
@@ -12,8 +13,9 @@ const STRONG_SPEED = 3.3;
 const REJECT_SPEED = 16;
 
 type Landmark = Point & { z: number };
-export type LandmarkHand = { points: Landmark[]; side?: string };
-type Tip = { image: Point; relative: Landmark; motion: ApproachSegment[]; palm: number; lastContact: number };
+export type LandmarkHand = { points: Landmark[]; worldPoints?: Landmark[]; side?: string };
+type DistalDepth = { joint: number; tip: number };
+type Tip = { image: Point; depth?: DistalDepth; motion: ApproachSegment[]; palm: number; lastContact: number };
 type HandPose = { wrist: Point; palm: number; side?: string };
 type Hand = HandPose & { tips: Tip[] };
 type Frame = { at: number; hands: Hand[]; width: number; height: number };
@@ -25,6 +27,30 @@ function localImagePoint(point: Point, aspect: number) {
 
 function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function palmFrame(points: readonly Landmark[]) {
+  const wrist = points[0];
+  const index = { x: points[5].x - wrist.x, y: points[5].y - wrist.y, z: points[5].z - wrist.z };
+  const pinky = { x: points[17].x - wrist.x, y: points[17].y - wrist.y, z: points[17].z - wrist.z };
+  const normal = {
+    x: index.y * pinky.z - index.z * pinky.y,
+    y: index.z * pinky.x - index.x * pinky.z,
+    z: index.x * pinky.y - index.y * pinky.x,
+  };
+  const length = Math.hypot(points[9].x - wrist.x, points[9].y - wrist.y, points[9].z - wrist.z);
+  const area = Math.hypot(normal.x, normal.y, normal.z);
+  if (length <= 0 || area < 0.08 * length ** 2 || Math.abs(normal.z) < 0.2 * area) return undefined;
+
+  // Orient the palm normal away from an overhead camera. Its sign is
+  // unreliable when the hand is nearly edge-on, so those poses use Vision.
+  const scale = Math.sign(normal.z) / (area * length);
+  return { x: normal.x * scale, y: normal.y * scale, z: normal.z * scale };
+}
+
+function palmDepth(point: Landmark, knuckle: Landmark, normal: Landmark) {
+  return (point.x - knuckle.x) * normal.x + (point.y - knuckle.y) * normal.y +
+    (point.z - knuckle.z) * normal.z;
 }
 
 function nearestHand<T extends HandPose>(pose: HandPose, candidates: readonly T[]) {
@@ -47,7 +73,7 @@ function nearestHand<T extends HandPose>(pose: HandPose, candidates: readonly T[
   return second - closest >= 0.18 ? nearest : undefined;
 }
 
-/** Timestamped, palm-relative fingertip motion. Only Vision can declare a press. */
+/** Timestamped distal-joint motion in the hand's coordinate frame. Only Vision confirms contact. */
 export class LandmarkStrikeVelocity {
   private frame: Frame | undefined;
   private pressed = new Set<number>();
@@ -63,43 +89,45 @@ export class LandmarkStrikeVelocity {
     if (elapsed >= 0 && elapsed < MIN_SAMPLE_MS) return;
     const sameCamera = previous?.width === width && previous.height === height;
     const aspect = height / width;
-    const poses = detected.flatMap(({ side, points }) => {
+    const poses = detected.flatMap(({ side, points, worldPoints }) => {
       if (points.length !== 21 || points.some(({ x, y, z }) => ![x, y, z].every(Number.isFinite))) return [];
       const wrist = localImagePoint(points[0], aspect);
       const palm = distance(wrist, localImagePoint(points[9], aspect));
-      return palm >= 0.01 ? [{ side, points, wrist, palm }] : [];
+      return palm >= 0.01 ? [{ side, points, worldPoints, wrist, palm }] : [];
     });
     const prior = sameCamera && elapsed >= MIN_SAMPLE_MS && elapsed <= MAX_SAMPLE_GAP_MS ? previous.hands : [];
     const hands = poses.map((pose): Hand => {
-      const { side, points, wrist, palm } = pose;
+      const { side, points, worldPoints, wrist, palm } = pose;
+      const normal = worldPoints?.length === 21 && worldPoints.every(({ x, y, z }) => [x, y, z].every(Number.isFinite))
+        ? palmFrame(worldPoints) : undefined;
       const candidate = nearestHand(pose, prior);
       const matched = candidate && nearestHand(candidate, poses) === pose ? candidate : undefined;
-      const tips = FINGERTIPS.map((index, finger): Tip => {
-        const point = points[index];
-        const image = localImagePoint(point, aspect);
-        const relative = {
-          x: image.x - wrist.x,
-          y: image.y - wrist.y,
-          z: point.z - points[0].z,
-        };
+      const tips = FINGER_JOINTS.map(([base, joint, tip], finger): Tip => {
+        const image = localImagePoint(points[tip], aspect);
+        const depth = normal && worldPoints ? {
+          joint: palmDepth(worldPoints[joint], worldPoints[base], normal),
+          tip: palmDepth(worldPoints[tip], worldPoints[base], normal),
+        } : undefined;
         const last = matched?.tips[finger];
         let motion: ApproachSegment[] = [];
         const lastContact = last?.lastContact ?? -Infinity;
-        if (last && at > lastContact && at - elapsed >= lastContact) {
-          const dx = relative.x - last.relative.x;
-          const dy = relative.y - last.relative.y;
-          const dz = relative.z - last.relative.z;
-          const scale = (palm + last.palm) / 2;
-          const rawSpeed = Math.hypot(dx, dy, dz) * 1000 / (elapsed * scale);
-          if (rawSpeed <= REJECT_SPEED) {
-            // For a camera above the sheet, increasing wrist-relative depth
-            // approximates lowering the finger toward the paper.
+        if (depth && last?.depth && at > lastContact && at - elapsed >= lastContact) {
+          const jointDelta = depth.joint - last.depth.joint;
+          const tipDelta = depth.tip - last.depth.tip;
+          const maxDelta = REJECT_SPEED * elapsed / 1000;
+          if (Math.max(Math.abs(jointDelta), Math.abs(tipDelta)) <= maxDelta) {
+            // For a large disagreement, count only the smaller corroborated
+            // displacement so a jump in either landmark can't drive the gain.
+            const shared = Math.abs(jointDelta) <= Math.abs(tipDelta) ? jointDelta : tipDelta;
+            const agrees = Math.abs(tipDelta - jointDelta) <= 0.05 + Math.abs(shared);
+            const measured = agrees ? jointDelta * 0.75 + tipDelta * 0.25 : shared;
+            const delta = jointDelta * tipDelta < 0 ? 0 : measured;
             motion = appendApproach(last.motion, {
-              startMs: at - elapsed, endMs: at, x: 0, y: 0, z: dz / scale,
+              startMs: at - elapsed, endMs: at, x: 0, y: 0, z: delta,
             });
           }
         }
-        return { image, relative, motion, palm, lastContact };
+        return { image, depth, motion, palm, lastContact };
       });
       return { side, wrist, palm, tips };
     });

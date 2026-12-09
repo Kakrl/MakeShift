@@ -1,5 +1,19 @@
 # MakeShift Testing
 
+## Palm-relative distal joint velocity (PR #349)
+
+The same synthetic downstroke produces the same velocity with a tilted or
+translated palm. An isolated jump at the adjacent joint or fingertip leaves
+the estimate soft, and missing 3D points or edge-on palms use Vision motion.
+All 1,060 Vitest cases passed along with lint, TypeScript, contrast, the
+production build, Chromium deployment, keyboard layout and worklet audio.
+
+The production Home camera path replayed `one_octave_1.mov` in Chrome
+159.0.8154.58. The worker returned complete, finite 3D landmarks for all 257
+detected hand observations, and the live audio path emitted 32 note-ons.
+The clip has no labeled physical strike speeds. Webcam repeatability and
+physical speed calibration remain pending.
+
 ## One-second strike history (PR #349)
 
 The shared downstroke history increased from 240 ms to one second. A

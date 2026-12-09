@@ -170,9 +170,14 @@ asset. See [MediaPipe attribution](../frontend/public/models/NOTICE.md). The mod
 in flight and drops work when busy. The hand worker only takes motion samples
 while there is a live session.
 
-The estimator matches wrists across timestamped frames and measures fingertip
-motion relative to the wrist in palm lengths per second. For a camera above
-the keyboard, increasing relative depth approximates the downstroke. At shadow
+The estimator matches hands by wrist position across timestamped frames
+and uses each anatomical fingertip for key association. For velocity it
+uses the last finger joint before the tip (DIP, or IP for the thumb) and
+checks its motion against the fingertip. It measures displacement relative
+to that finger's base along the palm normal, using MediaPipe's 3D landmarks
+and scaling by palm length. This reduces the influence of hand tilt and
+isolated landmark jumps. Poses without reliable 3D geometry, including
+edge-on palms, leave velocity to Vision. At shadow
 confirmation it searches up to one second for the most recent raised position,
 then divides net downward displacement by the time to the last meaningful
 movement. The initial lift, high hold and a brief settled interval at the

@@ -14,7 +14,23 @@ function hand(z = 0, side = "Left", shift = 0): LandmarkHand {
   for (const [finger, index] of [4, 8, 12, 16, 20].entries()) {
     points[index] = { x: 0.28 + finger * 0.06 + shift, y: 0.36, z: index === 8 ? z : 0 };
   }
-  return { points, side };
+  const worldPoints = points.map(point => ({ ...point, y: point.y * height / width }));
+  worldPoints[5] = { x: 0.35 + shift, y: 0.205, z: 0 };
+  worldPoints[17] = { x: 0.45 + shift, y: 0.205, z: 0 };
+  worldPoints[7] = { x: worldPoints[8].x, y: 0.1925, z };
+  return { points, worldPoints, side };
+}
+
+function rotatePalm(sample: LandmarkHand, angle: number): LandmarkHand {
+  const sin = Math.sin(angle), cos = Math.cos(angle);
+  return {
+    ...sample,
+    worldPoints: sample.worldPoints!.map(({ x, y, z }) => ({
+      x: x + 0.02,
+      y: y * cos - z * sin,
+      z: y * sin + z * cos + 0.08,
+    })),
+  };
 }
 
 function contact(hand: LandmarkHand, finger = 8) {
@@ -87,6 +103,42 @@ it("keeps finger identity through hand reorder and a duplicate handedness label 
   tracker.observe(40, width, height, [right, fastLeft]);
   const presses = new Map([[0, [contact(fastLeft)]], [2, [contact(fastLeft, 12)]], [4, [contact(right)]]]);
   expect(tracker.atPress(40, presses)).toEqual(new Map([[0, 1], [2, 0.3], [4, 0.3]]));
+});
+
+it("measures the same downstroke when the palm tilts and translates", () => {
+  const reference = hand();
+  const descent = hand(0.012);
+  const press = new Map([[0, [contact(reference)]]]);
+  const still = new LandmarkStrikeVelocity();
+  const untilted = new LandmarkStrikeVelocity();
+  const tilted = new LandmarkStrikeVelocity();
+  for (const tracker of [still, untilted, tilted]) tracker.observe(0, width, height, [reference]);
+  still.observe(40, width, height, [rotatePalm(reference, Math.PI / 4)]);
+  untilted.observe(40, width, height, [descent]);
+  tilted.observe(40, width, height, [rotatePalm(descent, Math.PI / 4)]);
+  expect(still.atPress(40, press).get(0)).toBeCloseTo(0.3, 8);
+  expect(untilted.atPress(40, press).get(0)).toBeCloseTo(0.733333333, 8);
+  expect(tilted.atPress(40, press).get(0)).toBeCloseTo(0.733333333, 8);
+});
+
+it.each([7, 8])("ignores an isolated jump at landmark %s", index => {
+  const reference = hand();
+  const noisy = hand();
+  noisy.worldPoints![index].z += 0.05;
+  const tracker = new LandmarkStrikeVelocity();
+  tracker.observe(0, width, height, [reference]);
+  tracker.observe(40, width, height, [noisy]);
+  expect(tracker.atPress(40, new Map([[0, [contact(noisy)]]])).get(0)).toBeCloseTo(0.3, 8);
+});
+
+it.each(["edge-on", "missing 3D points"])("leaves the note to Vision for %s", kind => {
+  const reference = hand();
+  const tracker = new LandmarkStrikeVelocity();
+  tracker.observe(0, width, height, [reference]);
+  const moved = kind === "edge-on" ? rotatePalm(hand(0.022), Math.PI / 2)
+    : { ...hand(0.022), worldPoints: undefined };
+  tracker.observe(40, width, height, [moved]);
+  expect(tracker.atPress(40, new Map([[0, [contact(moved)]]])).size).toBe(0);
 });
 
 it("discounts whole-hand translation and rejects ambiguous or duplicate matches", () => {

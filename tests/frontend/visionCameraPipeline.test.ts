@@ -198,7 +198,11 @@ it.each([
     const points = Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.7, z: 0 }));
     points[9] = { x: 0.4, y: 0.5, z: 0 };
     points[8] = { x: point.x / 2, y: point.y / 2, z: depth };
-    return [{ side: "Left", points }];
+    const worldPoints = points.map(point => ({ ...point }));
+    worldPoints[5] = { x: 0.35, y: 0.5, z: 0 };
+    worldPoints[17] = { x: 0.45, y: 0.5, z: 0 };
+    worldPoints[7] = { x: 0.4, y: 0.47, z: depth };
+    return [{ side: "Left", points, worldPoints }];
   };
   const complete = (depth: number) => landmarkWorker.onmessage?.({
     data: { type: "motion", id: landmarkWorker.postMessage.mock.lastCall?.[0].id, hands: motions(depth) },
