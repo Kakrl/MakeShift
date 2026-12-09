@@ -3,18 +3,16 @@ import { projectPoint, type Homography } from "./homography";
 import { MARKER_HEIGHT_MM } from "./keyboardGeometry";
 import { keyboardWidthMm, MARKER_INSET_MM, paperOctaves, type KeyboardLayout } from "./keyboardLayout";
 import type { Point } from "./types";
+import { appendApproach, averageApproach, type ApproachSegment } from "./strikeApproach";
 
 const MIN_SAMPLE_MS = 5;
 const MAX_SAMPLE_MS = 100;
-const MOTION_WINDOW_MS = 160;
-const MAX_SEGMENTS = 3;
 const MAX_TRACK_SPEED = 650;
 const AMBIGUITY_MM = 2;
 const SOFT_SPEED = 25;
 const STRONG_SPEED = 220;
 
-type MotionSegment = { startMs: number; durationMs: number; delta: Point };
-type Sample = { point: Point; sheet: Point; motion: MotionSegment[] };
+type Sample = { point: Point; sheet: Point; motion: ApproachSegment[] };
 type Frame = {
   cameraTimeMs: number;
   revision: number;
@@ -40,34 +38,6 @@ function nearestTip(point: Point, tips: readonly Sample[], limit: number) {
   return nearest && closest <= limit && second - closest > AMBIGUITY_MM
     ? nearest
     : null;
-}
-
-function estimateSpeed(segments: readonly MotionSegment[]) {
-  // Measure progress toward the confirmed contact point. A finger that moves
-  // away and comes back should not get two fast samples from that excursion.
-  let x = 0, y = 0;
-  let distance = 0, duration = 0;
-  const speeds = segments.map(() => 0);
-  for (let i = segments.length - 1; i >= 0; i--) {
-    const { delta, durationMs } = segments[i];
-    const remaining = Math.hypot(x, y);
-    x += delta.x;
-    y += delta.y;
-    const progress = Math.max(0, Math.hypot(x, y) - remaining);
-    speeds[i] = progress * 1000 / durationMs;
-    distance += progress;
-    duration += durationMs;
-  }
-  const ordered = [...speeds].sort((a, b) => a - b);
-  const typical = ordered.length === MAX_SEGMENTS ? ordered[1] : distance * 1000 / duration;
-  const peak = Math.min(STRONG_SPEED, ordered[ordered.length - 1]);
-  const latest = segments.at(-1)!;
-  const before = segments.at(-2);
-  const reverses = before && latest.delta.x * before.delta.x + latest.delta.y * before.delta.y < 0;
-  // A clear burst in the contact interval carries more weight. An immediate
-  // reversal can be a tracking correction, so it retains only the bounded peak.
-  const contact = reverses ? 0 : Math.min(STRONG_SPEED, speeds[speeds.length - 1]) * 0.9;
-  return Math.max(typical, peak * 0.55, contact);
 }
 
 /** Projected approach speed is a camera-dependent proxy for physical strike speed. */
@@ -115,21 +85,23 @@ export class VisionFingerSpeed {
       // independently of the contact flag, which can change during an approach.
       const match = nearestTip(tip.sheet, previous.tips, limit);
       if (!match || nearestTip(match.sheet, tips, limit) !== tip) continue;
-      tip.motion = match.motion.filter(({ startMs }) => cameraTimeMs - startMs <= MOTION_WINDOW_MS)
-        .slice(-(MAX_SEGMENTS - 1));
-      tip.motion.push({
+      tip.motion = appendApproach(match.motion, {
         startMs: previous.cameraTimeMs,
-        durationMs: elapsed,
-        delta: { x: tip.sheet.x - match.sheet.x, y: tip.sheet.y - match.sheet.y },
+        endMs: cameraTimeMs,
+        x: tip.sheet.x - match.sheet.x,
+        y: tip.sheet.y - match.sheet.y,
+        z: 0,
       });
     }
 
     for (const [key, contactPoints] of presses) {
-      if (previous.pressedKeys.has(key)) continue;
       for (const contactPoint of contactPoints) {
         const tip = tips.find(({ point }) => point === contactPoint);
-        if (!tip?.motion.length) continue;
-        const speed = estimateSpeed(tip.motion);
+        if (!tip) continue;
+        const speed = previous.pressedKeys.has(key)
+          ? undefined : averageApproach(tip.motion, cameraTimeMs, "sheet");
+        tip.motion = [];
+        if (speed === undefined) continue;
         const amount = Math.max(0, Math.min(1, (speed - SOFT_SPEED) / (STRONG_SPEED - SOFT_SPEED)));
         const velocity = CAMERA_SOFT_VELOCITY + amount * (STRONG_STRIKE_VELOCITY - CAMERA_SOFT_VELOCITY);
         velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));

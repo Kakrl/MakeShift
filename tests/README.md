@@ -1,5 +1,20 @@
 # MakeShift Testing
 
+## Raised-finger downstroke average (PR #349)
+
+The estimator uses a 240 ms history and averages net displacement from the
+most recent raised position to the last sample available at contact. Tests
+cover lifting, holding high, slow and fast descents, a missing start frame,
+and equivalent motion sampled at uneven intervals. The live path still
+dispatches the note on the shadow-confirmed frame. All 1,048 Vitest cases
+passed along with lint, TypeScript, contrast, production build, Chromium
+deployment, worklet audio, layout, MIDI, local library, meter and recovery.
+
+A normal-speed Chrome replay of `one_octave_1.mov` produced 30 note-ons.
+The recording has no strike-speed labels. This verifies browser playback
+through the averaging path. Live repeatability, physical velocity ordering
+and acoustic latency remain pending.
+
 ## Camera strike consistency (PR #349 follow-up)
 
 The revised estimator uses Vision motion toward the confirmed contact as the

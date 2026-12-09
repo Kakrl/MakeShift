@@ -35,11 +35,26 @@ it("keeps a short fast tap louder than a slower sustained approach even if conta
   const taps = new Map([[0, [contact(hand())]]]);
   const fast = capture([0, 0, 0.022, 0.022]);
   const slow = capture([0, 0.006, 0.012, 0.018]);
-  expect(fast.atPress(120, taps).get(0)).toBe(1);
-  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.38);
+  expect(fast.atPress(120, taps).get(0)).toBeCloseTo(0.658333333);
+  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.45);
   expect(fast.atPress(130, taps).size).toBe(0);
   fast.atPress(135, noPresses);
   expect(fast.atPress(140, taps).size).toBe(0);
+});
+
+it.each([
+  { label: "steady sampling", times: [0, 40, 80, 120, 160, 200, 240] },
+  { label: "uneven sampling", times: [0, 20, 40, 52, 73, 80, 100, 115, 142, 159, 174, 191, 209, 221, 240] },
+  { label: "a missed start frame", times: [0, 20, 40, 52, 77, 100, 115, 142, 159, 174, 191, 209, 221, 240] },
+])("averages the downstroke after lifting and holding high with $label", ({ times }) => {
+  const tracker = new LandmarkStrikeVelocity();
+  for (const at of times) {
+    const depth = at < 40 ? 0.024 * (1 - at / 40) : Math.max(0, at - 80) * 0.00024;
+    tracker.observe(at, width, height, [hand(depth)]);
+  }
+  const taps = new Map([[0, [contact(hand())]]]);
+  // An unsampled change in direction can shift the start by a few milliseconds.
+  expect(Math.abs(tracker.atPress(240, taps).get(0)! - 0.6)).toBeLessThan(0.015);
 });
 
 it("keeps finger identity through hand reorder and a duplicate handedness label in a chord", () => {

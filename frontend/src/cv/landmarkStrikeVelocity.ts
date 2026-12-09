@@ -1,20 +1,19 @@
 import { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../public/audio/strike-velocity.js";
 import type { TargetContact } from "./keyboardGeometry";
 import type { Point } from "./types";
+import { appendApproach, averageApproach, type ApproachSegment } from "./strikeApproach";
 
 const FINGERTIPS = [4, 8, 12, 16, 20];
-const WINDOW_MS = 70;
+const MAX_SAMPLE_GAP_MS = 100;
 const MAX_RESULT_AGE_MS = 55;
 const MIN_SAMPLE_MS = 5;
-const MAX_SAMPLES = Math.ceil(WINDOW_MS / MIN_SAMPLE_MS);
 const NOISE_SPEED = 0.5;
 const STRONG_SPEED = 4;
 const REJECT_SPEED = 16;
 
 type Landmark = Point & { z: number };
 export type LandmarkHand = { points: Landmark[]; side?: string };
-type Speed = { at: number; value: number };
-type Tip = { image: Point; relative: Landmark; speeds: Speed[]; palm: number; lastPress: number };
+type Tip = { image: Point; relative: Landmark; motion: ApproachSegment[]; palm: number; lastContact: number };
 type HandPose = { wrist: Point; palm: number; side?: string };
 type Hand = HandPose & { tips: Tip[] };
 type Frame = { at: number; hands: Hand[]; width: number; height: number };
@@ -48,20 +47,6 @@ function nearestHand<T extends HandPose>(pose: HandPose, candidates: readonly T[
   return second - closest >= 0.18 ? nearest : undefined;
 }
 
-function estimateVelocity(speeds: readonly Speed[], at: number) {
-  let peak: number | undefined;
-  for (const speed of speeds) {
-    // A short approach may occupy one sample. Preserve its peak through
-    // contact, and never use a sample newer than the triggering camera frame.
-    if (speed.at <= at && at - speed.at <= WINDOW_MS) {
-      peak = Math.max(peak ?? 0, speed.value);
-    }
-  }
-  if (peak === undefined) return undefined;
-  const amount = Math.max(0, Math.min(1, (peak - NOISE_SPEED) / (STRONG_SPEED - NOISE_SPEED)));
-  return CAMERA_SOFT_VELOCITY + amount * (STRONG_STRIKE_VELOCITY - CAMERA_SOFT_VELOCITY);
-}
-
 /** Timestamped, palm-relative fingertip motion. Only Vision can declare a press. */
 export class LandmarkStrikeVelocity {
   private frame: Frame | undefined;
@@ -84,7 +69,7 @@ export class LandmarkStrikeVelocity {
       const palm = distance(wrist, localImagePoint(points[9], aspect));
       return palm >= 0.01 ? [{ side, points, wrist, palm }] : [];
     });
-    const prior = sameCamera && elapsed >= MIN_SAMPLE_MS && elapsed <= WINDOW_MS ? previous.hands : [];
+    const prior = sameCamera && elapsed >= MIN_SAMPLE_MS && elapsed <= MAX_SAMPLE_GAP_MS ? previous.hands : [];
     const hands = poses.map((pose): Hand => {
       const { side, points, wrist, palm } = pose;
       const candidate = nearestHand(pose, prior);
@@ -98,24 +83,23 @@ export class LandmarkStrikeVelocity {
           z: point.z - points[0].z,
         };
         const last = matched?.tips[finger];
-        const speeds: Speed[] = [];
-        const lastPress = last?.lastPress ?? -Infinity;
-        if (last && at > lastPress && at - elapsed >= lastPress) {
+        let motion: ApproachSegment[] = [];
+        const lastContact = last?.lastContact ?? -Infinity;
+        if (last && at > lastContact && at - elapsed >= lastContact) {
           const dx = relative.x - last.relative.x;
           const dy = relative.y - last.relative.y;
           const dz = relative.z - last.relative.z;
-          const scale = 1000 / (elapsed * (palm + last.palm) / 2);
-          const rawSpeed = Math.hypot(dx, dy, dz) * scale;
+          const scale = (palm + last.palm) / 2;
+          const rawSpeed = Math.hypot(dx, dy, dz) * 1000 / (elapsed * scale);
           if (rawSpeed <= REJECT_SPEED) {
-            const imageMotion = Math.max(0, Math.hypot(dx, dy) * scale - 0.5) * 0.35;
-            // In a camera above the sheet, increasing relative depth approaches
-            // the paper. Motion back toward the camera cannot add strike gain.
-            const intoDepth = Math.max(0, dz * scale - 0.35);
-            speeds.push(...last.speeds.filter(speed => at - speed.at <= WINDOW_MS).slice(-(MAX_SAMPLES - 1)));
-            speeds.push({ at, value: Math.hypot(imageMotion, intoDepth) });
+            // For a camera above the sheet, increasing wrist-relative depth
+            // approximates lowering the finger toward the paper.
+            motion = appendApproach(last.motion, {
+              startMs: at - elapsed, endMs: at, x: 0, y: 0, z: dz / scale,
+            });
           }
         }
-        return { image, relative, speeds, palm, lastPress };
+        return { image, relative, motion, palm, lastContact };
       });
       return { side, wrist, palm, tips };
     });
@@ -142,13 +126,15 @@ export class LandmarkStrikeVelocity {
       }
     }
     for (const { key, tip } of matches) {
-      if (previous.has(key) || matches.some(other => other.key !== key && other.tip === tip)) continue;
-      const velocity = estimateVelocity(tip.speeds, at);
-      // A frame already in flight can complete after this press. Motion
-      // through this onset belongs to this strike, even if it arrived late.
-      tip.lastPress = at;
-      tip.speeds = [];
-      if (velocity !== undefined) velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
+      if (matches.some(other => other.key !== key && other.tip === tip)) continue;
+      const speed = previous.has(key) ? undefined : averageApproach(tip.motion, at, "depth");
+      // Discard downstroke and held motion, including frames still in flight.
+      tip.lastContact = at;
+      tip.motion = [];
+      if (speed === undefined) continue;
+      const amount = Math.max(0, Math.min(1, (speed - NOISE_SPEED) / (STRONG_SPEED - NOISE_SPEED)));
+      const velocity = CAMERA_SOFT_VELOCITY + amount * (STRONG_STRIKE_VELOCITY - CAMERA_SOFT_VELOCITY);
+      velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
     }
     return velocities;
   }

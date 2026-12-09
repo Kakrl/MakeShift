@@ -171,15 +171,20 @@ in flight and drops work when busy. The hand worker only takes motion samples
 while there is a live session.
 
 The estimator matches wrists across timestamped frames and measures fingertip
-motion relative to the wrist in palm lengths per second. It favors increasing
-depth toward the paper for a camera above the keyboard and gives less weight
-to sideways motion. Depth is relative to the hand. It keeps plausible recent
-peaks over 70 ms, using completed frames at most 55 ms old.
+motion relative to the wrist in palm lengths per second. For a camera above
+the keyboard, increasing relative depth approximates the downstroke. At
+contact it searches up to 240 ms for the most recent raised position, then
+divides net downward displacement by the elapsed time. Holding the finger
+high before the stroke is excluded. Frames spent lifting the finger before
+it reaches that raised position are also excluded. The estimate uses
+completed frames at most 55 ms old. A long dwell near the paper supplies no
+downstroke speed.
 
-Vision measures how fast the fingertip moved toward the confirmed contact
-point in sheet coordinates. It weights motion in the contact interval more
-than older motion and limits the effect of an immediate reversal. This
-estimate is available on the same frame as note-on. A unique MediaPipe match
+Vision averages projected approach in sheet coordinates over the same
+240 ms history, using the most recent point near the farthest distance from
+the contact. Both estimates use camera timestamps, so uneven frame intervals
+contribute according to their duration. Vision's estimate is available on
+the same frame as note-on. A unique MediaPipe match
 can increase it by a bounded amount, with less influence when Vision already
 measures a firmer strike. A missing, late or ambiguous MediaPipe result leaves
 the contact-frame estimate in place. If neither estimate is available, the

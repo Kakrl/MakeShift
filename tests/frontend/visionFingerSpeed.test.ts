@@ -23,10 +23,9 @@ it("gives a faster fingertip a stronger onset even when fingertip order changes"
 
 it.each([
   { label: "steady motion", times: [0, 30, 75, 120], positions: [133, 136, 140.5, 145], speed: 100 },
-  { label: "a single fast jump", times: [0, 40, 80, 120], positions: [126, 130, 141, 145], speed: 121 },
-  { label: "a slow contact frame", times: [0, 40, 80, 120], positions: [136, 140, 144, 145], speed: 100 },
-  { label: "a brief, fast tap", times: [0, 40, 80, 120], positions: [133, 133, 133, 145], speed: 198 },
-  { label: "an immediate reversal", times: [0, 40, 80, 120], positions: [145, 145, 133, 145], speed: 121 },
+  { label: "a single fast interval", times: [0, 40, 80, 120], positions: [126, 130, 141, 145], speed: 19 * 1000 / 120 },
+  { label: "a slow contact frame", times: [0, 40, 80, 120], positions: [136, 140, 144, 145], speed: 75 },
+  { label: "a brief, fast tap after a high hold", times: [0, 40, 80, 120], positions: [133, 133, 133, 145], speed: 220 },
 ])("bounds the estimate with $label and a flickering contact flag", ({ times, positions, speed }) => {
   const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
   for (let i = 0; i < 3; i++) {
@@ -47,7 +46,21 @@ it("uses elapsed time when only two motion segments are available", () => {
   const pressed = tip(30, 145, true);
   const presses = new Map([[2, [pressed.point]]]);
   expect(tracker.observe(80, 1, "session", identity, [pressed], presses).get(2))
-    .toBeCloseTo(0.3 + (110 - 25) / (220 - 25) * 0.7);
+    .toBeCloseTo(0.3 + (100 - 25) / (220 - 25) * 0.7);
+});
+
+it.each([
+  { times: [0, 33, 66, 99, 132, 165, 198, 231, 264, 297] },
+  { times: [0, 17, 36, 54, 73, 90, 113, 137, 150, 170, 200, 231, 249, 268, 285, 297] },
+])("averages the same approach with long, unevenly spaced histories ($times)", ({ times }) => {
+  const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
+  const contactTime = times.at(-1)!;
+  const end = tip(30, 145, true);
+  for (const at of times.slice(0, -1)) {
+    tracker.observe(at, 1, "session", identity, [tip(30, 145 - (contactTime - at) / 10)], empty);
+  }
+  expect(tracker.observe(contactTime, 1, "session", identity, [end],
+    new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.3 + (100 - 25) / (220 - 25) * 0.7);
 });
 
 it.each([

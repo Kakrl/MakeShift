@@ -109,7 +109,8 @@ MakeShift/
 │   │   │   ├── calibration.ts       # camera signature and marker-corner geometry checks
 │   │   │   ├── keyboardLayout.ts    # octave/start/paper dimensions and validation
 │   │   │   ├── visionCameraPipeline.ts # bounded fresh-camera scheduler
-│   │   │   ├── visionFingerSpeed.ts # Vision-only comparison estimator
+│   │   │   ├── visionFingerSpeed.ts # projected approach from camera frames
+│   │   │   ├── strikeApproach.ts    # timestamped downstroke average
 │   │   │   ├── landmarkMotionPipeline.ts # optional worker with bounded frame transport
 │   │   │   ├── landmarkStrikeVelocity.ts # palm-relative motion matched to confirmed targets
 │   │   │   ├── visionReplay.ts      # ordered offline production-worker client
