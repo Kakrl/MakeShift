@@ -1,5 +1,6 @@
-import { CAMERA_FALLBACK_VELOCITY } from "../../public/audio/strike-velocity.js";
+import { CAMERA_FALLBACK_VELOCITY, CAMERA_SOFT_VELOCITY } from "../../public/audio/strike-velocity.js";
 import type { LiveSession } from "./liveSession";
+import type { CameraStrikeEstimate, CameraStrikeSource } from "./noteEvents";
 
 const RAPID_REPEAT_MS = 250;
 
@@ -8,14 +9,14 @@ export function createChromaticKeyProducer(session: LiveSession) {
   let owner: string | null = null;
   let press = 0;
   let previousStart: number | undefined;
-  const recent = new Map<number, { timestampMs: number; velocity: number; measured: boolean }>();
+  const recent = new Map<number, { timestampMs: number; velocity: number; source: CameraStrikeSource }>();
   const active = new Map<number, { pressId: number; pitch: number }>();
   const observe = (
     keys: readonly number[],
     timestampMs: number,
     capturedSessionId: string | null,
-    velocities?: ReadonlyMap<number, number>,
-    onStrike?: (pitch: number, velocity: number, measured: boolean, repeated: boolean) => void,
+    velocities?: ReadonlyMap<number, CameraStrikeEstimate>,
+    onStrike?: (pitch: number, velocity: number, source: CameraStrikeSource, repeated: boolean) => void,
   ) => {
     const id = capturedSessionId;
     if (!id || !session.acceptsFrame(id, timestampMs)) return;
@@ -51,10 +52,11 @@ export function createChromaticKeyProducer(session: LiveSession) {
       const previous = recent.get(key);
       const repeated = previous !== undefined && timestampMs >= previous.timestampMs &&
         timestampMs - previous.timestampMs <= RAPID_REPEAT_MS;
-      const measured = velocities?.get(key);
-      const validMeasurement = measured !== undefined && measured > 0 && measured <= 1;
-      const velocity = repeated ? previous.velocity : validMeasurement ? measured : CAMERA_FALLBACK_VELOCITY;
-      const fromMeasurement = repeated ? previous.measured : validMeasurement;
+      const estimate = velocities?.get(key);
+      const valid = estimate && estimate.velocity > 0 && estimate.velocity <= 1;
+      const velocity = repeated ? previous.velocity
+        : valid ? Math.max(CAMERA_SOFT_VELOCITY, estimate.velocity) : CAMERA_FALLBACK_VELOCITY;
+      const source = repeated ? previous.source : valid ? estimate.source : "Default";
       const pressId = ++press;
       const pitch = start + key;
       const result = session.noteOn(
@@ -67,8 +69,8 @@ export function createChromaticKeyProducer(session: LiveSession) {
       if (result !== "accepted" && result !== "suppressed") return;
       active.set(key, { pressId, pitch });
       if (result === "accepted") {
-        recent.set(key, { timestampMs, velocity, measured: fromMeasurement });
-        onStrike?.(pitch, velocity, fromMeasurement, repeated);
+        recent.set(key, { timestampMs, velocity, source });
+        onStrike?.(pitch, velocity, source, repeated);
       } else {
         recent.delete(key);
       }

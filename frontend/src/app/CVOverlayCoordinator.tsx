@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DEBUG_FLAGS, isDevMode } from "../debugFlags";
 import type { LiveSession } from "../events/liveSession";
+import type { CameraStrikeSource } from "../events/noteEvents";
 import { createChromaticKeyProducer } from "../events/chromaticKeyProducer";
 import { cameraSignature } from "../cv/calibration";
 import {
@@ -17,7 +18,7 @@ import { useCamera } from "./CameraContext";
 import FallingNotesLayer from "./cv/FallingNotesLayer";
 import VisionKeyHighlights from "./cv/VisionKeyHighlights";
 
-type Strike = { pitch: number; velocity: number; source: "MediaPipe" | "Default"; repeated: boolean };
+type Strike = { pitch: number; velocity: number; source: CameraStrikeSource; repeated: boolean };
 type FrameRates = {
   camera: number | null;
   vision: number;
@@ -110,8 +111,7 @@ export default function CVOverlayCoordinator({
           // Frame observation time and session identity were captured before worker processing.
           if (showDiagnosticsRef.current) {
             const strikes: Strike[] = [];
-            producer(next.pressedKeys, timestampMs, sessionId, velocities, (pitch, velocity, measured, repeated) => {
-              const source = measured ? "MediaPipe" : "Default";
+            producer(next.pressedKeys, timestampMs, sessionId, velocities, (pitch, velocity, source, repeated) => {
               strikes.push({ pitch, velocity, source, repeated });
             });
             if (strikes.length) setLastStrikes(strikes);

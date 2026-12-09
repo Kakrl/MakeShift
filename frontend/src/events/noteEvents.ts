@@ -15,6 +15,13 @@ export type NoteEvent = Readonly<
     )
 >;
 
+/** Local camera estimate. The wire event carries only the resulting velocity. */
+export type CameraStrikeSource = "MediaPipe" | "MediaPipe predicted" | "Default";
+export type CameraStrikeEstimate = {
+  velocity: number;
+  source: Exclude<CameraStrikeSource, "Default">;
+};
+
 const positiveInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 const finiteTime = (value: unknown): value is number =>

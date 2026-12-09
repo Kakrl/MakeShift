@@ -326,7 +326,7 @@ async function profileChords() {
     );
     assert(Math.abs(actualSamples.loudA4Ratio - 2) < 0.0001, "Loud A4 must double its former amplitude");
     assert.equal(actualSamples.peakA4Ratio, 1, "Loud A4 must match maximum velocity");
-    assert(Math.abs(actualSamples.softA4Ratio - 0.0144) < 0.0001, "Soft A4 must render at 1.44% of Loud A4");
+    assert(Math.abs(actualSamples.softA4Ratio - 0.0225) < 0.0001, "Soft A4 must render at 2.25% of Loud A4");
     const levels = [actualSamples.softA4Ratio, ...actualSamples.intermediateA4Ratios, actualSamples.peakA4Ratio];
     assert(levels.every((level, index) => index === 0 || level > levels[index - 1]),
       "Every intermediate strike must render at a distinct level between Soft and Loud A4");
@@ -345,7 +345,7 @@ async function profileChords() {
     const softCommand = await page.evaluate(() =>
       window.testCommands.filter((event) => event.type === "note-on").at(-1));
     assert.equal(softCommand.note, 69);
-    assert.equal(softCommand.velocity, 0.12);
+    assert.equal(softCommand.velocity, 0.15);
     const soft = await readRms();
     const softRmsThreshold = 0.00005;
     assert(

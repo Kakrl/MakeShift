@@ -1,5 +1,19 @@
 # MakeShift Testing
 
+## MediaPipe gap prediction and 15% floor (PR #349)
+
+Landmark tests verify projection across a missing frame, unchanged speed
+for the projected contact, and rejection after an older gap, a direction
+change, an ambiguous match, or a lost hand. Camera dispatch tests verify
+the 15% minimum and that the predicted source remains linked to the
+original velocity during a repeat run. The sampled piano checks Soft A4 at
+2.25% of peak digital amplitude.
+
+A standalone production Chrome replay of `one_octave_1.mov` emitted 32
+notes, with a minimum of 15%, eight observed MediaPipe estimates and 24
+defaults. This clip did not produce a predicted strike. Synthetic
+landmarks exercise prediction and the page integration checks its label.
+
 ## Rapid same-key strikes (PR #349)
 
 The camera's softest measured velocity is 12%, and the firm calibration

@@ -1,11 +1,13 @@
 import type { TargetContact } from "./keyboardGeometry";
 import type { Point } from "./types";
+import type { CameraStrikeEstimate } from "../events/noteEvents";
 import { appendApproach, averageApproach, strikeVelocity, type ApproachSegment } from "./strikeApproach";
 
 // Thumb MCP/IP/tip, then MCP/DIP/tip for the other four fingers.
 const FINGER_JOINTS = [[2, 3, 4], [5, 7, 8], [9, 11, 12], [13, 15, 16], [17, 19, 20]];
 const MAX_SAMPLE_GAP_MS = 150;
 const MAX_RESULT_AGE_MS = 90;
+const MAX_PREDICTION_MS = 60;
 const MIN_SAMPLE_MS = 5;
 const REJECT_SPEED = 16;
 const MAX_IMAGE_SPEED = 2400;
@@ -13,9 +15,12 @@ const MAX_IMAGE_SPEED = 2400;
 type Landmark = Point & { z: number };
 export type LandmarkHand = { points: Landmark[]; worldPoints?: Landmark[]; side?: string };
 type DistalDepth = { joint: number; tip: number };
+type ImageStep = Point & { elapsedMs: number };
 type Tip = {
   image: Point;
   joint: Point;
+  imageStep?: ImageStep;
+  forecast?: ImageStep;
   depth?: DistalDepth;
   motion: ApproachSegment[];
   imageMotion: ApproachSegment[];
@@ -25,7 +30,7 @@ type Tip = {
 type HandPose = { wrist: Point; palm: number; side?: string };
 type Hand = HandPose & { tips: Tip[] };
 type Frame = { at: number; hands: Hand[]; width: number; height: number };
-type Match = { key: number; tip: Tip };
+type Match = { key: number; tip: Tip; predicted: boolean };
 
 function localImagePoint(point: Point, aspect: number) {
   return { x: point.x, y: point.y * aspect };
@@ -33,6 +38,31 @@ function localImagePoint(point: Point, aspect: number) {
 
 function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function consistentImageMotion(current: ImageStep, previous: ImageStep | undefined, palm: number) {
+  if (!previous) return undefined;
+  const speed = Math.hypot(current.x, current.y);
+  const priorSpeed = Math.hypot(previous.x, previous.y);
+  const dot = current.x * previous.x + current.y * previous.y;
+  if (speed * current.elapsedMs < palm * 0.015 ||
+      speed < priorSpeed / 2 || speed > priorSpeed * 2 || dot < 0.75 * speed * priorSpeed)
+    return undefined;
+  return {
+    x: (current.x + previous.x) / 2,
+    y: (current.y + previous.y) / 2,
+    elapsedMs: Math.min(current.elapsedMs, previous.elapsedMs),
+  };
+}
+
+function predictTip(tip: Tip, ageMs: number) {
+  const forecast = tip.forecast;
+  if (!forecast || ageMs <= 0 || ageMs > forecast.elapsedMs || ageMs > MAX_PREDICTION_MS)
+    return undefined;
+  const x = forecast.x * ageMs;
+  const y = forecast.y * ageMs;
+  if (Math.hypot(x, y) > tip.palm * 0.45) return undefined;
+  return { x: tip.image.x + x, y: tip.image.y + y };
 }
 
 function palmFrame(points: readonly Landmark[]) {
@@ -49,7 +79,7 @@ function palmFrame(points: readonly Landmark[]) {
   if (length <= 0 || area < 0.08 * length ** 2 || Math.abs(normal.z) < 0.2 * area) return undefined;
 
   // Orient the palm normal away from an overhead camera. Its sign is
-  // unreliable when the hand is nearly edge-on, so those poses use Vision.
+  // unreliable when the hand is nearly edge-on, so those poses use image joints.
   const scale = Math.sign(normal.z) / (area * length);
   return { x: normal.x * scale, y: normal.y * scale, z: normal.z * scale };
 }
@@ -146,7 +176,13 @@ export class LandmarkStrikeVelocity {
             });
           }
         }
-        return { image, joint: imageJoint, depth, motion, imageMotion, palm, lastContact };
+        const imageStep = contiguous && elapsed <= MAX_PREDICTION_MS ? {
+          x: (image.x - last.image.x) / elapsed,
+          y: (image.y - last.image.y) / elapsed,
+          elapsedMs: elapsed,
+        } : undefined;
+        const forecast = imageStep && consistentImageMotion(imageStep, last?.imageStep, palm);
+        return { image, joint: imageJoint, imageStep, forecast, depth, motion, imageMotion, palm, lastContact };
       });
       return { side, wrist, palm, tips };
     });
@@ -156,23 +192,34 @@ export class LandmarkStrikeVelocity {
   atPress(at: number, contacts: ReadonlyMap<number, readonly TargetContact[]>) {
     const previous = this.pressed;
     this.pressed = new Set(contacts.keys());
-    const velocities = new Map<number, number>();
+    const velocities = new Map<number, CameraStrikeEstimate>();
     const frame = this.frame;
     if (!contacts.size || !frame || frame.at > at || at - frame.at > MAX_RESULT_AGE_MS) return velocities;
     const tips = frame.hands.flatMap(hand => hand.tips);
+    const candidates = tips.map(tip => ({ tip, predicted: predictTip(tip, at - frame.at) }));
     const matches: Match[] = [];
     for (const [key, points] of contacts) {
       for (const { point } of points) {
         const image = { x: point.x / frame.width, y: point.y / frame.width };
-        const candidates = tips.map(tip => ({ tip, gap: distance(image, tip.image) / tip.palm }))
-          .sort((a, b) => a.gap - b.gap);
-        const [nearest, second] = candidates;
-        if (nearest && nearest.gap <= 0.4 && (!second || second.gap - nearest.gap >= 0.12)) {
-          matches.push({ key, tip: nearest.tip });
+        const nearby = candidates.map(candidate => ({
+          ...candidate, gap: distance(image, candidate.tip.image) / candidate.tip.palm,
+        })).sort((a, b) => a.gap - b.gap);
+        const [nearest, second] = nearby;
+        if (nearest && nearest.gap <= 0.4) {
+          if (!second || second.gap - nearest.gap >= 0.12)
+            matches.push({ key, tip: nearest.tip, predicted: false });
+          continue;
         }
+        // Extrapolate only for an otherwise unmatched contact. Keep competing
+        // fingertips in the ambiguity check, even if they cannot be projected.
+        const [projected, runnerUp] = nearby.map(({ tip, predicted, gap }) => ({
+          tip, gap: predicted ? Math.min(distance(image, predicted) / tip.palm, gap) : gap,
+        })).sort((a, b) => a.gap - b.gap);
+        if (projected && projected.gap <= 0.3 && (!runnerUp || runnerUp.gap - projected.gap >= 0.12))
+          matches.push({ key, tip: projected.tip, predicted: true });
       }
     }
-    for (const { key, tip } of matches) {
+    for (const { key, tip, predicted } of matches) {
       if (matches.some(other => other.key !== key && other.tip === tip)) continue;
       const speed = previous.has(key) ? undefined
         : averageApproach(tip.motion, at, "depth") || averageApproach(tip.imageMotion, at, "sheet");
@@ -180,9 +227,13 @@ export class LandmarkStrikeVelocity {
       tip.lastContact = at;
       tip.motion = [];
       tip.imageMotion = [];
+      tip.imageStep = undefined;
+      tip.forecast = undefined;
       if (speed === undefined || speed === 0) continue;
       const velocity = strikeVelocity(speed);
-      velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
+      const current = velocities.get(key);
+      if (!current || velocity > current.velocity || (velocity === current.velocity && !predicted))
+        velocities.set(key, { velocity, source: predicted ? "MediaPipe predicted" : "MediaPipe" });
     }
     return velocities;
   }

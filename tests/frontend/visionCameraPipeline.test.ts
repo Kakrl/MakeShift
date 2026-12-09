@@ -246,7 +246,7 @@ it.each([
   const usedMediaPipe = mode === "ready" || mode === "medium depth";
   const strikeFrame = vi.mocked(options.onFrame).mock.lastCall?.[0];
   if (expected === undefined) expect(strikeFrame?.velocities.size).toBe(0);
-  else expect(strikeFrame?.velocities.get(0)).toBeCloseTo(expected, 7);
+  else expect(strikeFrame?.velocities.get(0)?.velocity).toBeCloseTo(expected, 7);
   expect(pipeline.diagnostics.visionFrames).toBe(3);
   expect(pipeline.diagnostics.landmarks?.completedFrames).toBe(usedMediaPipe || mode === "retreating" ? 2 : 1);
   expect(pipeline.diagnostics.landmarks?.status).toBe(mode === "failed" ? "unavailable" : "ready");

@@ -4,6 +4,7 @@ import {
   type KeyboardLayout,
 } from "./keyboardLayout";
 import type { CameraSignature } from "./calibration";
+import type { CameraStrikeEstimate } from "../events/noteEvents";
 import { createTargetPressMatcher } from "./keyboardGeometry";
 import type { TargetContact } from "./keyboardGeometry";
 import { LandmarkMotionPipeline } from "./landmarkMotionPipeline";
@@ -20,7 +21,7 @@ export interface VisionFrame {
   camera: CameraSignature;
   timestampMs: number;
   sessionId: string | null;
-  velocities: ReadonlyMap<number, number>;
+  velocities: ReadonlyMap<number, CameraStrikeEstimate>;
   contacts: ReadonlyMap<number, readonly TargetContact[]>;
 }
 export interface VisionCameraOptions {
@@ -280,7 +281,7 @@ export class VisionCameraPipeline {
     // A missing landmark estimate uses the producer's default without waiting.
     const velocities = sheetReady && sessionId && sessionId === pending.sessionId
       ? this.landmarks.motion.atPress(pending.cameraTimeMs, presses)
-      : new Map<number, number>();
+      : new Map<number, CameraStrikeEstimate>();
     this.options.onFrame({
       ...pending,
       result: { ...result, pressedKeys: [...presses.keys()] },

@@ -189,7 +189,11 @@ supplies no speed. Bitmap input is reduced to at most 720 pixels on its
 longest edge. Pixel speed still uses the original capture dimensions.
 
 Vision confirms contact and its key. A usable MediaPipe estimate sets the
-strike velocity. When landmark motion is missing, late, ambiguous or
+strike velocity. For a contact outside the observed fingertip match range,
+the estimator can project the tip from two consistent recent moves. The
+projection spans at most one observed frame interval and never more than
+60 ms. It requires a unique match close to the confirmed contact, and
+uses the observed downstroke speed for velocity. When landmark motion is missing, late, ambiguous or
 stationary, a new run starts at the default velocity of 0.42. The same key
 reuses the first hit's velocity while each accepted onset is within 250 ms
 of the previous onset. Audio and MIDI share that value. Session, camera,
@@ -197,8 +201,9 @@ reference and starting pitch changes discard repeat history.
 
 The speed calibration interpolates between 1, 5, 10.5, 20 and 32
 camera-equivalent pixels per 25 ms. The output curve maps the previous
-20% and 47% readings to 12% and 90%, with continuous interpolation up to
-100%. The average divides by at least 25 ms to limit spikes from very
+20% and 47% readings to 15% and 90%, with continuous interpolation up to
+100%. Live camera dispatch clamps measured velocity to at least 15%.
+The average divides by at least 25 ms to limit spikes from very
 short intervals. Camera distance and resolution affect the pixel scale.
 
 Use Strike diagnostics to check the source and velocity on repeated soft,

@@ -3,6 +3,7 @@ import { act, createElement, StrictMode, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Recorder, Recording } from "../../frontend/src/app/midi/midiUtils";
+import type { CameraStrikeEstimate } from "../../frontend/src/events/noteEvents";
 
 // These cases advance tens of seconds of simulated video/React updates. Allow
 // enough wall time on busy machines without changing any simulated deadlines.
@@ -11,7 +12,7 @@ vi.setConfig({ testTimeout: 20_000 });
 const fixtures = vi.hoisted(() => ({
   invalidate: null as null | (() => void),
   keys: null as null | ((keys: number[]) => void),
-  keyVelocities: new Map<number, number>(),
+  keyVelocities: new Map<number, CameraStrikeEstimate>(),
   initializeAudio: vi.fn(async () => {}),
   prepareClicks: vi.fn(async () => true),
   deferredClickMessages: null as null | (() => void)[],
@@ -436,16 +437,18 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
 });
 
-it("uses measured onset velocity for audio and MIDI and preserves the original held note", async () => {
+it("uses measured and predicted velocity for audio, MIDI and diagnostics, preserving the original held note", async () => {
   await start();
-  fixtures.keyVelocities.set(0, 0.3);
+  await click(button("Strike diagnostics"));
+  fixtures.keyVelocities.set(0, { velocity: 0.3, source: "MediaPipe" });
   await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.3);
-  fixtures.keyVelocities.set(0, 0.95);
-  fixtures.keyVelocities.set(4, 0.85);
+  fixtures.keyVelocities.set(0, { velocity: 0.95, source: "MediaPipe" });
+  fixtures.keyVelocities.set(4, { velocity: 0.85, source: "MediaPipe predicted" });
   await keys(0, 4);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
   expect(browserAudio.noteOn).toHaveBeenLastCalledWith(52, 0.85);
+  expect(host.querySelector("[data-strike-diagnostics]")?.textContent).toContain("E3 85% (MediaPipe predicted)");
   expect(browserAudio.noteOff).not.toHaveBeenCalled();
   await advance(40);
   await keys();

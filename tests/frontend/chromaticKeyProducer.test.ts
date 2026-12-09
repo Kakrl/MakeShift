@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LiveSession } from "../../frontend/src/events/liveSession";
+import type { CameraStrikeEstimate } from "../../frontend/src/events/noteEvents";
 import { createChromaticKeyProducer } from "../../frontend/src/events/chromaticKeyProducer";
 import { connectPianoConsumers } from "../../frontend/src/events/pianoConsumers";
 import { createRecorder } from "../../frontend/src/app/midi/midiUtils";
@@ -24,6 +25,9 @@ const corners = [
   { x: 900, y: 900 },
   { x: 100, y: 900 },
 ];
+function landmarks(entries: readonly [number, number][], source: CameraStrikeEstimate["source"] = "MediaPipe") {
+  return new Map(entries.map(([key, velocity]) => [key, { velocity, source }] as const));
+}
 function observe() {
   session.observeSheet(camera, corners);
   session.observeTracking();
@@ -100,7 +104,7 @@ it("sends a chromatic chord to audio immediately, then MIDI and feedback, holds 
 });
 it("rejects old-session and pre-play frames and creates fresh identities after restart", async () => {
   const old = session.sessionId;
-  producer([1], now, old, new Map([[1, 0.8]]));
+  producer([1], now, old, landmarks([[1, 0.8]]));
   session.stop();
   now += 10;
   observe();
@@ -116,15 +120,15 @@ it("rejects old-session and pre-play frames and creates fresh identities after r
 it("reports only accepted new strikes, with their dispatched velocities and measurement availability", () => {
   const id = session.sessionId;
   const observeStrike = vi.fn();
-  const velocities = new Map([[0, 0.55], [1, 0.8]]);
+  const velocities = landmarks([[0, 0.55], [1, 0.8]]);
   session.pauseInput();
   producer([0], now, id, velocities, observeStrike);
   session.resumeInput();
   producer([0, 1, 2], now, id, velocities, observeStrike);
   producer([0, 1, 2], now, id, velocities, observeStrike);
   expect(observeStrike.mock.calls).toEqual([
-    [49, 0.8, true, false],
-    [50, 0.42, false, false],
+    [49, 0.8, "MediaPipe", false],
+    [50, 0.42, "Default", false],
   ]);
   expect(audio.noteOn.mock.calls).toEqual([[49, 0.8], [50, 0.42]]);
 });
@@ -140,45 +144,45 @@ it.each([
     producer([], now, id);
   };
 
-  producer([0], now, id, measured === undefined ? undefined : new Map([[0, measured]]), observeStrike);
+  producer([0], now, id, measured === undefined ? undefined : landmarks([[0, measured]], "MediaPipe predicted"), observeStrike);
   release();
   now += 80;
-  producer([1], now, id, new Map([[1, 0.9]]), observeStrike);
+  producer([1], now, id, landmarks([[1, 0.9]]), observeStrike);
   release();
   now += 80;
-  producer([0, 1], now, id, new Map([[0, 0.75]]), observeStrike);
+  producer([0, 1], now, id, landmarks([[0, 0.75]]), observeStrike);
   release();
   now += 220;
-  producer([0], now, id, new Map([[0, 0.12]]), observeStrike);
+  producer([0], now, id, landmarks([[0, 0.05]]), observeStrike);
   release();
   now += 221;
   observe();
-  producer([0], now, id, new Map([[0, 0.7]]), observeStrike);
+  producer([0], now, id, landmarks([[0, 0.7]]), observeStrike);
   release();
 
   expect(audio.noteOn.mock.calls).toEqual([
     [48, expected], [49, 0.9], [48, expected], [49, 0.9], [48, expected], [48, 0.7],
   ]);
   expect(observeStrike.mock.calls).toEqual([
-    [48, expected, measured !== undefined, false],
-    [49, 0.9, true, false],
-    [48, expected, measured !== undefined, true],
-    [49, 0.9, true, true],
-    [48, expected, measured !== undefined, true],
-    [48, 0.7, true, false],
+    [48, expected, measured === undefined ? "Default" : "MediaPipe predicted", false],
+    [49, 0.9, "MediaPipe", false],
+    [48, expected, measured === undefined ? "Default" : "MediaPipe predicted", true],
+    [49, 0.9, "MediaPipe", true],
+    [48, expected, measured === undefined ? "Default" : "MediaPipe predicted", true],
+    [48, 0.7, "MediaPipe", false],
   ]);
   session.flushNotes();
   expect(recorder.stopRecording()!.notes.map(note => note.velocity)).toEqual([
     expected * 100, 90, expected * 100, 90, expected * 100, 70,
   ]);
 });
-it("clears rapid repeat history on a new keyboard reference", () => {
+it("clears repeat history on a new keyboard reference and clamps a low incoming estimate", () => {
   const id = session.sessionId;
-  producer([0], now, id, new Map([[0, 0.9]]));
+  producer([0], now, id, landmarks([[0, 0.9]]));
   producer([], ++now, id);
   producer.clearRepeatHistory();
-  producer([0], ++now, id, new Map([[0, 0.12]]));
-  expect(audio.noteOn).toHaveBeenLastCalledWith(48, 0.12);
+  producer([0], ++now, id, landmarks([[0, 0.05]]));
+  expect(audio.noteOn).toHaveBeenLastCalledWith(48, 0.15);
 });
 it("preserves count-in suppression until release and a fresh press", () => {
   const id = session.sessionId;
@@ -199,7 +203,7 @@ it("forwards a full-strength camera A4 onset at the Audio check velocity", async
   observe();
   await session.prepare();
   const id = session.play()!;
-  producer([9], now, id, new Map([[9, strikeVelocity(1280)]]));
+  producer([9], now, id, landmarks([[9, strikeVelocity(1280)]]));
   expect(audio.noteOn).toHaveBeenLastCalledWith(69, STRONG_STRIKE_VELOCITY);
 });
 it.each([2, 3])(

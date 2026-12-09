@@ -6,7 +6,9 @@ After scanning the keyboard on Home, select **Strike diagnostics** next to
 **Scan keyboard**, then enable sound. The readout shows each new note in
 the last onset, its normalized strike velocity as a percentage, and where
 that velocity came from. **MediaPipe** means landmark motion supplied the
-value, and **Default** means MediaPipe had no usable estimate. A **repeat**
+value. **MediaPipe predicted** means the tip was projected across a short
+gap to match the contact, using MediaPipe's observed downstroke for its
+velocity. **Default** means MediaPipe had no usable estimate. A **repeat**
 label means the note reused the velocity from the first hit in the run.
 Vision's shadow detector still determines when a note starts.
 
