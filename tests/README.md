@@ -4551,3 +4551,19 @@ callback variable could still hold an earlier test's observer. The test now
 resets the callback before each test and waits for the current observer.
 Locally the file passed 15 consecutive runs, and the full Vitest suite passed
 1023 tests under Node 24.21.0.
+
+## Safari 16.6 manual observation (5.1.1, reported 2026-12-09)
+
+The tester used https://make-shift-chi.vercel.app in Safari
+16.6 (18615.3.12.11.2). Non-recording checklist items were reported working.
+The count-in was audible, but its gray screen stayed visible and recording
+could not begin. Stop exited the screen and the app remained usable. The
+tester reported no console output. See the [manual report](manual/2026-12-09_5.1.1-safari.md).
+
+This is a failed recording workflow on Safari 16.6, below the documented
+Safari 17+ target. Supported-browser impact and root cause remain unconfirmed;
+track the observation under #319 pending triage. Safari hardware is now
+available to the reporting tester, superseding the historical lack-of-access
+notes above, but Safari 17+ coverage remains pending. Fresh-profile status,
+app About version and deployed commit were not supplied. No source fix,
+independent Safari reproduction or complete 5.1.1 pass is claimed.
