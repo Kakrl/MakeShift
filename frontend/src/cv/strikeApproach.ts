@@ -2,10 +2,14 @@ import { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../public/audio
 
 const LOOKBACK_MS = 250;
 const MAX_SETTLED_MS = 90;
-const MEDIUM_STRIKE_VELOCITY = 0.5;
-const SOFT_SPEED = 40; // 1 camera pixel per 25 ms.
-const MEDIUM_SPEED = 420;
-const FULL_SPEED = 800; // 20 camera pixels per 25 ms.
+const MIN_APPROACH_MS = 25;
+const STRIKE_RESPONSE = [
+  { travel: 1, velocity: CAMERA_SOFT_VELOCITY },
+  { travel: 5, velocity: 0.4 },
+  { travel: 10.5, velocity: 0.57 },
+  { travel: 20, velocity: 0.88 },
+  { travel: 32, velocity: STRONG_STRIKE_VELOCITY },
+];
 
 export type ApproachSegment = {
   startMs: number;
@@ -20,12 +24,16 @@ export function appendApproach(segments: readonly ApproachSegment[], segment: Ap
 }
 
 export function strikeVelocity(speed: number) {
-  if (speed <= MEDIUM_SPEED) {
-    const amount = Math.max(0, (speed - SOFT_SPEED) / (MEDIUM_SPEED - SOFT_SPEED));
-    return CAMERA_SOFT_VELOCITY + amount * (MEDIUM_STRIKE_VELOCITY - CAMERA_SOFT_VELOCITY);
+  const travel = speed * 25 / 1000;
+  for (let i = 1; i < STRIKE_RESPONSE.length; i++) {
+    const upper = STRIKE_RESPONSE[i];
+    if (travel <= upper.travel) {
+      const lower = STRIKE_RESPONSE[i - 1];
+      const fraction = Math.max(0, (travel - lower.travel) / (upper.travel - lower.travel));
+      return lower.velocity + fraction * (upper.velocity - lower.velocity);
+    }
   }
-  const amount = Math.min(1, (speed - MEDIUM_SPEED) / (FULL_SPEED - MEDIUM_SPEED));
-  return MEDIUM_STRIKE_VELOCITY + amount * (STRONG_STRIKE_VELOCITY - MEDIUM_STRIKE_VELOCITY);
+  return STRONG_STRIKE_VELOCITY;
 }
 
 /** Average the observed descent, bounded by the confirmed contact frame. */
@@ -72,5 +80,6 @@ export function averageApproach(
   // Start at the most recent point near the top of the stroke, so still
   // frames while the finger was held high don't dilute the descent.
   const start = starts.find(candidate => candidate.distance >= farthest - tolerance)!;
-  return start.distance * 1000 / start.duration;
+  // One very short camera interval can amplify landmark jitter into a peak.
+  return start.distance * 1000 / Math.max(MIN_APPROACH_MS, start.duration);
 }

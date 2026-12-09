@@ -3,6 +3,7 @@ import type { Homography } from "../../frontend/src/cv/homography";
 import { MARKER_HEIGHT_MM } from "../../frontend/src/cv/keyboardGeometry";
 import { DEFAULT_LAYOUT, keyboardWidthMm, MARKER_INSET_MM } from "../../frontend/src/cv/keyboardLayout";
 import { VisionFingerSpeed } from "../../frontend/src/cv/visionFingerSpeed";
+import { strikeVelocity } from "../../frontend/src/cv/strikeApproach";
 
 const span = keyboardWidthMm(1) - 2 * MARKER_INSET_MM;
 const pixelsPerMm = 4.2;
@@ -18,15 +19,15 @@ it("gives a faster fingertip a stronger onset even when fingertip order changes"
   tracker.observe(0, 1, "session", frameToSheet, [tip(30, 144.8), tip(55, 136)], empty);
   const result = tracker.observe(40, 1, "session", frameToSheet, [fast, slow],
     new Map([[2, [slow.point]], [4, [fast.point]]]));
-  expect(result.get(2)).toBeCloseTo(0.3);
-  expect(result.get(4)).toBe(1);
+  expect(result.get(2)).toBeCloseTo(0.2);
+  expect(result.get(4)).toBeCloseTo(0.91625);
 });
 
 it.each([
   { label: "steady motion", times: [0, 30, 75, 120], positions: [133, 136, 140.5, 145], speed: 100 },
   { label: "a single fast interval", times: [0, 40, 80, 120], positions: [126, 130, 141, 145], speed: 19 * 1000 / 120 },
   { label: "a slow contact frame", times: [0, 40, 80, 120], positions: [136, 140, 144, 145], speed: 75 },
-  { label: "a brief, fast tap after a high hold", times: [0, 40, 80, 120], positions: [133, 133, 133, 145], speed: 220 },
+  { label: "a brief, fast tap after a high hold", times: [0, 40, 80, 120], positions: [133, 133, 133, 145], speed: 300 },
 ])("bounds the estimate with $label and a flickering contact flag", ({ times, positions, speed }) => {
   const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
   for (let i = 0; i < 3; i++) {
@@ -34,10 +35,7 @@ it.each([
   }
   const pressed = tip(30, positions[3], true);
   const presses = new Map([[2, [pressed.point]]]);
-  const pixelSpeed = speed * pixelsPerMm;
-  const expectedVelocity = pixelSpeed <= 420
-    ? 0.3 + (pixelSpeed - 40) / 380 * 0.2
-    : 0.5 + Math.min(1, (pixelSpeed - 420) / 380) * 0.5;
+  const expectedVelocity = strikeVelocity(speed * pixelsPerMm);
   expect(tracker.observe(times[3], 1, "session", frameToSheet, [pressed], presses).get(2))
     .toBeCloseTo(expectedVelocity);
   expect(tracker.observe(160, 1, "session", frameToSheet, [pressed], presses).size).toBe(0);
@@ -50,7 +48,7 @@ it("uses elapsed time when only two motion segments are available", () => {
   const pressed = tip(30, 145, true);
   const presses = new Map([[2, [pressed.point]]]);
   expect(tracker.observe(80, 1, "session", frameToSheet, [pressed], presses).get(2))
-    .toBeCloseTo(0.5);
+    .toBeCloseTo(0.57);
 });
 
 it.each([
@@ -64,7 +62,7 @@ it.each([
     tracker.observe(at, 1, "session", frameToSheet, [tip(30, 145 - (contactTime - at) / 10)], empty);
   }
   expect(tracker.observe(contactTime, 1, "session", frameToSheet, [end],
-    new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.5);
+    new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.57);
 });
 
 it("does not count a camera shift as movement in camera pixels", () => {
@@ -75,7 +73,7 @@ it("does not count a camera shift as movement in camera pixels", () => {
   shifted[2] = -24 * shifted[0];
   const contact = { point: { x: still.point.x + 24, y: still.point.y } };
   expect(tracker.observe(40, 1, "session", shifted, [contact],
-    new Map([[0, [contact.point]]])).get(0)).toBeCloseTo(0.3);
+    new Map([[0, [contact.point]]])).get(0)).toBeCloseTo(0.2);
 });
 
 it("includes only the final 250 ms of projected motion", () => {
@@ -86,13 +84,15 @@ it("includes only the final 250 ms of projected motion", () => {
     tracker.observe(at, 1, "session", frameToSheet, [tip(30, 90 + distance)], empty);
   }
   expect(tracker.observe(400, 1, "session", frameToSheet, [end],
-    new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.5, 8);
+    new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.57, 8);
 });
 
 it.each([
-  { travel: 1, velocity: 0.3 },
-  { travel: 10.5, velocity: 0.5 },
-  { travel: 20, velocity: 1 },
+  { travel: 1, velocity: 0.2 },
+  { travel: 5, velocity: 0.4 },
+  { travel: 10.5, velocity: 0.57 },
+  { travel: 20, velocity: 0.88 },
+  { travel: 32, velocity: 1 },
 ])("maps $travel pixels per 25 ms to $velocity through two stationary frames", ({ travel, velocity }) => {
   const speed = travel * 40 / pixelsPerMm;
   const end = tip(30, 145, true);
@@ -104,6 +104,14 @@ it.each([
     expect(tracker.observe(contactTime, 1, "session", frameToSheet, [end],
       new Map([[2, [end.point]]])).get(2)).toBeCloseTo(velocity, 8);
   }
+});
+
+it("does not amplify a short tracking interval into a full-strength strike", () => {
+  const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
+  const end = tip(30, 145, true);
+  tracker.observe(0, 1, "session", frameToSheet, [tip(30, 145 - 9 / pixelsPerMm)], empty);
+  const velocities = tracker.observe(8, 1, "session", frameToSheet, [end], new Map([[0, [end.point]]]));
+  expect(velocities.get(0)).toBeCloseTo(0.4 + (9 - 5) / (10.5 - 5) * (0.57 - 0.4), 8);
 });
 
 it.each([

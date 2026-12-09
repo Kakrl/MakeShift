@@ -137,7 +137,7 @@ it("forwards a strong Vision A4 onset at the Audio check velocity", async () => 
   const tracker = new VisionFingerSpeed(layout);
   const frameToSheet: Homography = [1 / 800, 0, 0, 0, 1 / 800, 0, 0, 0, 1];
   const contactY = 145 * 800 / MARKER_HEIGHT_MM;
-  const approach = { point: { x: 560, y: contactY - 32 }, pressed: false };
+  const approach = { point: { x: 560, y: contactY - 52 }, pressed: false };
   const contact = { point: { x: 560, y: contactY }, pressed: true };
   tracker.observe(now, 1, id, frameToSheet, [approach], new Map());
   now += 40;

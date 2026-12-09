@@ -141,7 +141,7 @@ it("passes the estimated onset immediately using camera frame time", () => {
   const ready = { geometry: pixelGeometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
   pipeline.tick();
   reply({ ...ready, fingertips: [
-    { id: 1, point: { ...anchor, y: anchor.y - 32 }, pressed: false, state: "released" },
+    { id: 1, point: { ...anchor, y: anchor.y - 52 }, pressed: false, state: "released" },
   ] });
   time += 0.04;
   now += 12;
@@ -170,15 +170,15 @@ it("passes the estimated onset immediately using camera frame time", () => {
   }));
 });
 it.each([
-  { mode: "ready", displacement: 0, expected: 1 },
-  { mode: "retreating", displacement: 0, expected: 0.3 },
-  { mode: "late", displacement: 32, expected: 1 },
-  { mode: "ready", displacement: 32, expected: 1 },
-  { mode: "failed", displacement: 32, expected: 1 },
-  { mode: "invalidated", displacement: 32, expected: 1 },
-  { mode: "ready", displacement: 16.8, expected: 1 },
-  { mode: "medium depth", displacement: 32, expected: 0.5 },
-  { mode: "late", displacement: 16.8, expected: 0.5 },
+  { mode: "ready", displacement: 0, expected: 0.88 },
+  { mode: "retreating", displacement: 0, expected: 0.2 },
+  { mode: "late", displacement: 32, expected: 0.88 },
+  { mode: "ready", displacement: 32, expected: 0.88 },
+  { mode: "failed", displacement: 32, expected: 0.88 },
+  { mode: "invalidated", displacement: 32, expected: 0.88 },
+  { mode: "ready", displacement: 16.8, expected: 0.88 },
+  { mode: "medium depth", displacement: 32, expected: 0.57 },
+  { mode: "late", displacement: 16.8, expected: 0.57 },
 ])("dispatches an immediate shadow press with $mode landmark motion and $displacement travel", async ({
   mode, displacement, expected,
 }) => {
@@ -226,7 +226,7 @@ it.each([
   now += 40;
   pipeline.tick();
   await Promise.resolve();
-  if (mode === "ready") complete(0.04);
+  if (mode === "ready") complete(0.032);
   if (mode === "retreating") complete(-0.04);
   if (mode === "medium depth") complete(0.0168);
   if (mode === "failed") landmarkWorker.onmessage?.({ data: { type: "error" } });

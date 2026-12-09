@@ -1,5 +1,17 @@
 # MakeShift Testing
 
+## Gradual strike dynamics (PR #349)
+
+A simulated camera-speed sweep renders 61 distinct intermediate levels
+between the soft floor and full strength. The browser worklet check covers
+Soft A4 at 4% of full-strength digital amplitude, four increasing
+intermediate levels, and Loud A4 at twice its pre-#346 amplitude.
+
+A production Chrome replay of `one_octave_1.mov` emitted 32 note-ons.
+One reached the soft floor, none reached the maximum, and eleven rounded
+to the fallback velocity of 0.42. The clip has no labeled strike speeds.
+Live playing consistency and physical loudness remain pending.
+
 ## MediaPipe-first pixel velocity (PR #349)
 
 A usable MediaPipe estimate now takes precedence over projected Vision

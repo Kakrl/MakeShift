@@ -198,9 +198,11 @@ estimate. If neither estimate is available, the note plays immediately at
 velocity 0.42. Audio and MIDI share the latched onset value. Session, camera
 and reference changes discard history.
 
-The camera response maps 1, 10.5 and 20 pixels of motion per 25 ms to
-velocities 0.30, 0.50 and 1.00. It interpolates between these anchors and
-clamps at the ends. Camera distance and resolution affect the pixel scale.
+The camera response maps 1, 5, 10.5, 20 and 32 pixels of motion per 25 ms to
+velocities 0.20, 0.40, 0.57, 0.88 and 1.00. It interpolates between these
+anchors and clamps at the ends. The average divides by at least 25 ms to
+limit spikes from very short intervals. Camera distance and resolution
+affect the pixel scale.
 To tune across devices, collect repeated strikes with an independent
 contact and speed reference and compare the volume spread for each speed.
 

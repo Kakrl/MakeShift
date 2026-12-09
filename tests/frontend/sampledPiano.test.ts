@@ -11,6 +11,7 @@ import {
 } from "../../frontend/public/audio/sampled-piano.js";
 import { loadPianoSamples } from "../../frontend/src/app/audio/pianoSamples";
 import { volumeGain } from "../../frontend/src/app/audio/volume";
+import { strikeVelocity } from "../../frontend/src/cv/strikeApproach";
 
 function buffer(rate = 48000, note = 69, duration = 0.5) {
   const left = Float32Array.from(
@@ -69,6 +70,22 @@ describe("piano volume and strike dynamics (#315)", () => {
       expect(level / peakLevel).toBeCloseTo(velocity ** 2, 6);
     }
   });
+  it("renders distinct, increasing levels over the camera's entire usable velocity range", () => {
+    const piano = new SampledPiano(48000, bank());
+    const levels = Array.from({ length: 63 }, (_, index) => {
+      const session = index + 1;
+      const velocity = strikeVelocity((1 + index / 2) * 40);
+      piano.handle({ type: "reset", session });
+      piano.handle({ type: "note-on", session, press: 1, note: 69, velocity });
+      return rms(render(piano).left);
+    });
+    const peak = levels.at(-1)!;
+    expect(levels[0] / peak).toBeCloseTo(0.04, 7);
+    expect(levels[19] / peak).toBeCloseTo(0.57 ** 2, 7);
+    expect(levels[38] / peak).toBeCloseTo(0.88 ** 2, 7);
+    expect(levels.every((level, index) => index === 0 || level > levels[index - 1])).toBe(true);
+  });
+
   it("scales downward, mutes held notes and processes audio-rate changes without changing strike velocity", () => {
     const reference = start(48000, 60, 0.3), piano = start(48000, 60, 0.3);
     const baseline = new Float32Array(4800), changed = new Float32Array(4800);

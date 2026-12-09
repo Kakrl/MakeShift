@@ -267,7 +267,7 @@ async function profileChords() {
     const initializationMs = Date.now() - initializationStart;
     const actualSamples = await page.evaluate(async () => {
       const { SampledPiano } = await import("/audio/sampled-piano.js");
-      const { STRONG_STRIKE_VELOCITY } = await import("/audio/strike-velocity.js");
+      const { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } = await import("/audio/strike-velocity.js");
       const bank = window.testPianoSamples;
       if (bank.length !== 19)
         throw new Error("All 19 recordings must be ready");
@@ -315,7 +315,8 @@ async function profileChords() {
         tenVoicePeak: peak,
         loudA4Ratio: strongA4 / previousA4,
         peakA4Ratio: strongA4 / maximumA4,
-        softA4Ratio: rmsA4(0.25) / strongA4,
+        softA4Ratio: rmsA4(CAMERA_SOFT_VELOCITY) / strongA4,
+        intermediateA4Ratios: [0.4, 0.57, 0.75, 0.88].map(velocity => rmsA4(velocity) / strongA4),
         strongStrikeVelocity: STRONG_STRIKE_VELOCITY,
       };
     });
@@ -325,7 +326,10 @@ async function profileChords() {
     );
     assert(Math.abs(actualSamples.loudA4Ratio - 2) < 0.0001, "Loud A4 must double its former amplitude");
     assert.equal(actualSamples.peakA4Ratio, 1, "Loud A4 must match maximum velocity");
-    assert(Math.abs(actualSamples.softA4Ratio - 0.0625) < 0.0001, "Soft A4 must render at one sixteenth of Loud A4");
+    assert(Math.abs(actualSamples.softA4Ratio - 0.04) < 0.0001, "Soft A4 must render at 4% of Loud A4");
+    const levels = [actualSamples.softA4Ratio, ...actualSamples.intermediateA4Ratios, actualSamples.peakA4Ratio];
+    assert(levels.every((level, index) => index === 0 || level > levels[index - 1]),
+      "Every intermediate strike must render at a distinct level between Soft and Loud A4");
     // All assets are loaded; even an offline page must still play live notes.
     await page.context().setOffline(true);
     const readRms = () =>
