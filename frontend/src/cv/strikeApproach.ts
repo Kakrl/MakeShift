@@ -17,13 +17,13 @@ const STRIKE_RESPONSE = [
 export type ApproachSegment = {
   startMs: number;
   endMs: number;
-  x: number;
-  y: number;
-  z: number;
+  downPx: number;
 };
 
 export function appendApproach(segments: readonly ApproachSegment[], segment: ApproachSegment) {
-  return [...segments.filter(previous => previous.endMs > segment.endMs - LOOKBACK_MS), segment];
+  const last = segments.at(-1);
+  const current = last && segment.startMs - last.endMs <= MAX_SETTLED_MS ? segments : [];
+  return [...current.filter(previous => previous.endMs > segment.endMs - LOOKBACK_MS), segment];
 }
 
 export function strikeVelocity(speed: number) {
@@ -47,49 +47,23 @@ export function strikeVelocity(speed: number) {
 }
 
 /** Average the observed descent, bounded by the confirmed contact frame. */
-export function averageApproach(
-  segments: readonly ApproachSegment[],
-  contactMs: number,
-  axis: "depth" | "sheet",
-): number | undefined {
+export function averageApproach(segments: readonly ApproachSegment[], contactMs: number) {
+  const end = segments.findLastIndex(segment => segment.endMs <= contactMs);
+  if (end === -1 || contactMs - segments[end].endMs > MAX_SETTLED_MS) return undefined;
+
   const limit = contactMs - LOOKBACK_MS;
-  const tolerance = 0.75;
-  const quietSpeed = 8;
-  const lastObserved = segments.findLastIndex(segment => segment.endMs <= contactMs);
-  if (lastObserved === -1) return undefined;
-
-  // Shadows may register a press a frame or two after the fingertip settles.
-  // Don't include that stationary time in the elapsed time of the downstroke.
-  const end = segments.findLastIndex(segment => {
-    if (segment.endMs > contactMs) return false;
-    const distance = axis === "depth" ? Math.abs(segment.z) : Math.hypot(segment.x, segment.y);
-    return distance * 1000 > quietSpeed * (segment.endMs - segment.startMs);
-  });
-  if (end === -1 || contactMs - segments[end].endMs > MAX_SETTLED_MS) return 0;
-  let x = 0, y = 0, z = 0;
-  let duration = 0;
-  let farthest = 0;
-  const starts: { distance: number; duration: number }[] = [];
-
+  let startMs = segments[end].endMs;
+  let distance = 0;
   for (let i = end; i >= 0; i--) {
     const segment = segments[i];
-    const elapsed = segment.endMs - Math.max(segment.startMs, limit);
+    const start = Math.max(segment.startMs, limit);
+    const elapsed = segment.endMs - start;
     if (elapsed <= 0) break;
-
-    const fraction = elapsed / (segment.endMs - segment.startMs);
-    x += segment.x * fraction;
-    y += segment.y * fraction;
-    z += segment.z * fraction;
-    duration += elapsed;
-    const distance = axis === "depth" ? Math.max(0, z) : Math.hypot(x, y);
-    farthest = Math.max(farthest, distance);
-    starts.push({ distance, duration });
+    startMs = start;
+    distance += segment.downPx * elapsed / (segment.endMs - segment.startMs);
   }
 
-  if (farthest <= tolerance) return 0;
-  // Start at the most recent point near the top of the stroke, so still
-  // frames while the finger was held high don't dilute the descent.
-  const start = starts.find(candidate => candidate.distance >= farthest - tolerance)!;
-  // One very short camera interval can amplify landmark jitter into a peak.
-  return start.distance * 1000 / Math.max(MIN_APPROACH_MS, start.duration);
+  if (distance <= 0.75) return undefined;
+  // Fit to observed motion time. A delayed contact adds no stationary time.
+  return distance * 1000 / Math.max(MIN_APPROACH_MS, segments[end].endMs - startMs);
 }

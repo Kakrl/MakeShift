@@ -170,23 +170,20 @@ asset. See [MediaPipe attribution](../frontend/public/models/NOTICE.md). The mod
 in flight and drops work when busy. The hand worker only takes motion samples
 while there is a live session.
 
-The estimator matches hands by wrist position across timestamped frames
-and uses each anatomical fingertip for key association. For velocity it
-uses the last finger joint before the tip (DIP, or IP for the thumb) and
-checks its motion against the fingertip. It measures displacement relative
-to that finger's base along the palm normal, using MediaPipe's 3D landmarks
-and converting palm-relative movement to camera-equivalent pixels using
-the measured palm span in the native camera image. This reduces the influence
-of hand tilt and isolated landmark jumps. If the 3D geometry is unreliable or shows no
-descent, the worker's tracked image joints can supply velocity relative
-to the wrist. At shadow confirmation
-it searches up to 250 ms for the most recent raised position,
-then divides net downward displacement by the time to the last meaningful
-movement. The initial lift, high hold and a brief settled interval at the
-bottom do not dilute the average. The estimate uses completed frames at most
-90 ms old. A downstroke that ended more than 90 ms before confirmation
-supplies no speed. Bitmap input is reduced to at most 720 pixels on its
-longest edge. Pixel speed still uses the original capture dimensions.
+The estimator matches hands by wrist position across timestamped frames and
+uses each anatomical fingertip for key association. Velocity comes from
+positive camera-image Y movement, checked against the last finger joint
+before the tip (DIP, or IP for the thumb). Wrist-relative movement filters
+whole-hand translation. Sideways movement and MediaPipe depth do not add
+to velocity.
+
+An upward reversal of more than 0.75 camera pixels clears the previous
+downstroke, including a lift spread across several subpixel observations.
+The estimate uses the next downstroke over at most 250 ms, from its first
+observed descent to its last downward progress. A high hold or a short wait
+for shadow contact does not dilute that speed. Motion results and finished
+downstrokes expire after 90 ms. MediaPipe receives a bitmap reduced to at
+most 720 pixels on its longest edge, and velocity uses native capture pixels.
 
 Vision confirms contact and its key. A usable MediaPipe estimate sets the
 strike velocity. For a contact outside the observed fingertip match range,
@@ -200,7 +197,7 @@ of the previous onset. Audio and MIDI share that value. Session, camera,
 reference and starting pitch changes discard repeat history.
 
 The speed calibration interpolates between 1, 5, 10.5, 20 and 32
-camera-equivalent pixels per 25 ms. The output curve maps the previous
+camera pixels per 25 ms. The output curve maps the previous
 20% and 47% readings to 15% and 90%, with continuous interpolation up to
 100%. Live camera dispatch clamps measured velocity to at least 15%.
 The average divides by at least 25 ms to limit spikes from very

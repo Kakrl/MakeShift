@@ -17,7 +17,6 @@ self.onmessage = async ({ data: { image, id, timestampMs } }) => {
     const result = detector.detectForVideo(image, timestampMs);
     const hands = result.landmarks.map((points, index) => ({
       points,
-      worldPoints: result.worldLandmarks[index],
       side: result.handedness[index]?.[0]?.categoryName,
     }));
     self.postMessage({ type: "motion", id, hands });

@@ -1,5 +1,18 @@
 # MakeShift Testing
 
+## Downward-only camera velocity (PR #349)
+
+Synthetic landmarks verify that sideways movement, depth changes, whole-hand
+translation and lifts do not contribute to velocity. A fast descent followed
+by a lift and a slow descent produces the same velocity as that slow descent
+alone. Tests include cumulative subpixel lifts, jitter without net progress,
+uneven frame timing, shadow contact delays and prediction across a missing
+frame. Worker integration uses signed camera-pixel motion.
+
+A production Chrome replay produced 32 notes. Six used MediaPipe, with
+measured velocities spanning 15% to 71%, and 26 used the 42% default.
+The clip provides no independent physical strike-speed reference.
+
 ## MediaPipe gap prediction and 15% floor (PR #349)
 
 Landmark tests verify projection across a missing frame, unchanged speed

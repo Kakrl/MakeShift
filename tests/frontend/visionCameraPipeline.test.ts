@@ -176,7 +176,7 @@ it.each([
   { mode: "failed", displacement: 32, expected: undefined },
   { mode: "invalidated", displacement: 32, expected: undefined },
   { mode: "ready", displacement: 16.8, expected: 0.97735849 },
-  { mode: "medium depth", displacement: 32, expected: 0.91886792 },
+  { mode: "medium descent", displacement: 32, expected: 0.91886792 },
   { mode: "late", displacement: 16.8, expected: undefined },
 ])("dispatches an immediate shadow press with $mode landmark motion and $displacement travel", async ({
   mode, displacement, expected,
@@ -200,24 +200,21 @@ it.each([
   reply({ ...ready, fingertips: [] });
   landmarkWorker.onmessage?.({ data: { type: "ready" } });
 
-  const motions = (depth: number) => {
-    const points = Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.7, z: 0 }));
-    points[9] = { x: 0.4, y: 0.5, z: 0 };
-    points[8] = { x: point.x / 1000, y: point.y / 1000, z: depth };
-    const worldPoints = points.map(point => ({ ...point }));
-    worldPoints[5] = { x: 0.35, y: 0.5, z: 0 };
-    worldPoints[17] = { x: 0.45, y: 0.5, z: 0 };
-    worldPoints[7] = { x: 0.4, y: 0.47, z: depth };
-    return [{ side: "Left", points, worldPoints }];
+  const motions = (offsetPx: number) => {
+    const points = Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.7 }));
+    points[9] = { x: 0.4, y: 0.5 };
+    points[8] = { x: point.x / 1000, y: (point.y + offsetPx) / 1000 };
+    points[7] = { x: point.x / 1000, y: (point.y + offsetPx + 8) / 1000 };
+    return [{ side: "Left", points }];
   };
-  const complete = (depth: number) => landmarkWorker.onmessage?.({
-    data: { type: "motion", id: landmarkWorker.postMessage.mock.lastCall?.[0].id, hands: motions(depth) },
+  const complete = (offsetPx: number) => landmarkWorker.onmessage?.({
+    data: { type: "motion", id: landmarkWorker.postMessage.mock.lastCall?.[0].id, hands: motions(offsetPx) },
   });
   time += 0.04;
   now += 40;
   pipeline.tick();
   await Promise.resolve();
-  complete(0);
+  complete(mode === "medium descent" ? -16.8 : -32);
   reply({ ...ready, fingertips: [
     { id: 4, point: { ...point, y: point.y - displacement }, pressed: false, state: "released" },
   ] });
@@ -225,13 +222,12 @@ it.each([
   now += 40;
   pipeline.tick();
   await Promise.resolve();
-  if (mode === "ready") complete(0.032);
-  if (mode === "retreating") complete(-0.04);
-  if (mode === "medium depth") complete(0.0168);
+  if (mode === "ready" || mode === "medium descent") complete(0);
+  if (mode === "retreating") complete(-48);
   if (mode === "failed") landmarkWorker.onmessage?.({ data: { type: "error" } });
   if (mode === "invalidated") {
     pipeline.setReference();
-    complete(-0.04);
+    complete(-48);
   }
 
   const press = {
@@ -243,7 +239,7 @@ it.each([
     timestampMs: now,
     result: expect.objectContaining({ pressedKeys: [0] }),
   }));
-  const usedMediaPipe = mode === "ready" || mode === "medium depth";
+  const usedMediaPipe = mode === "ready" || mode === "medium descent";
   const strikeFrame = vi.mocked(options.onFrame).mock.lastCall?.[0];
   if (expected === undefined) expect(strikeFrame?.velocities.size).toBe(0);
   else expect(strikeFrame?.velocities.get(0)?.velocity).toBeCloseTo(expected, 7);
@@ -254,7 +250,7 @@ it.each([
     time += 0.04;
     pipeline.tick();
     expect(snapshot).toHaveBeenCalledTimes(2);
-    complete(-0.04);
+    complete(-48);
     reply(press);
     expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({ velocities: new Map() }));
   }
