@@ -65,6 +65,17 @@ it.each([
     new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.5);
 });
 
+it("includes the slower start of an 800 ms projected descent", () => {
+  const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
+  const end = tip(30, 145, true);
+  for (let at = 0; at < 800; at += 40) {
+    const distance = Math.min(at, 400) * 0.05 + Math.max(0, at - 400) * 0.15;
+    tracker.observe(at, 1, "session", identity, [tip(30, 65 + distance)], empty);
+  }
+  expect(tracker.observe(800, 1, "session", identity, [end],
+    new Map([[2, [end.point]]])).get(2)).toBeCloseTo(0.5, 8);
+});
+
 it.each([
   { speed: 100, velocity: 0.5 },
   { speed: 180, velocity: 1 },

@@ -57,6 +57,15 @@ it.each([
   expect(Math.abs(tracker.atPress(240, taps).get(0)! - (0.5 + 0.5 * (2 - 1.8) / (3.3 - 1.8)))).toBeLessThan(0.015);
 });
 
+it("clips landmark motion to the last second of an observed descent", () => {
+  const tracker = new LandmarkStrikeVelocity();
+  for (let at = 0; at <= 1200; at += 40) {
+    const depth = (Math.min(at, 200) * 3.3 + Math.max(0, at - 200) * 1.8) * 0.12 / 1000;
+    tracker.observe(at, width, height, [hand(depth)]);
+  }
+  expect(tracker.atPress(1200, new Map([[0, [contact(hand())]]])).get(0)).toBeCloseTo(0.5, 8);
+});
+
 it.each([
   { speed: 1.8, velocity: 0.5 },
   { speed: 3.3, velocity: 1 },

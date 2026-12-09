@@ -1,5 +1,14 @@
 # MakeShift Testing
 
+## One-second strike history (PR #349)
+
+The shared downstroke history increased from 240 ms to one second. A
+projected-motion regression includes the slower first half of an 800 ms
+descent. A landmark regression excludes the first 200 ms of a 1.2 second
+descent at the one-second boundary. All 1,055 Vitest tests, lint, TypeScript,
+contrast and the production build passed. Live-camera repeatability remains
+pending.
+
 ## Contact timing and strike response (PR #349)
 
 On the same synthetic downstroke, counting one extra stationary camera frame

@@ -173,7 +173,7 @@ while there is a live session.
 The estimator matches wrists across timestamped frames and measures fingertip
 motion relative to the wrist in palm lengths per second. For a camera above
 the keyboard, increasing relative depth approximates the downstroke. At shadow
-confirmation it searches up to 240 ms for the most recent raised position,
+confirmation it searches up to one second for the most recent raised position,
 then divides net downward displacement by the time to the last meaningful
 movement. The initial lift, high hold and a brief settled interval at the
 bottom do not dilute the average. The estimate uses completed frames at most
@@ -181,7 +181,7 @@ bottom do not dilute the average. The estimate uses completed frames at most
 supplies no speed.
 
 Vision averages projected approach in sheet coordinates over the same
-240 ms history, using the most recent point near the farthest distance from
+one-second history, using the most recent point near the farthest distance from
 the contact. Both estimates use camera timestamps, so uneven frame intervals
 contribute according to their duration. Vision's estimate is available on
 the same frame as note-on. With motion from both sources, a unique MediaPipe

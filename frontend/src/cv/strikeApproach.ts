@@ -1,6 +1,6 @@
 import { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../public/audio/strike-velocity.js";
 
-const LOOKBACK_MS = 240;
+const LOOKBACK_MS = 1000;
 const MAX_SETTLED_MS = 90;
 const MEDIUM_STRIKE_VELOCITY = 0.5;
 
