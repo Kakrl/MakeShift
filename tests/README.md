@@ -4559,3 +4559,13 @@ Local execution on macOS, Node 24.21.0, production server: four consecutive
 with all page animations slowed 10x through CDP `Animation.setPlaybackRate`.
 The CI failure did not reproduce locally before the fix, so the CI run on
 this PR is the deciding evidence.
+
+`songsDialogFind.test.tsx` ("does not render a recording twice when rankings
+change between pages", REPLAY-03) then failed once in PR #342 CI with
+`Unable to find an element with the text: Ranked c`. The test fired the stubbed
+IntersectionObserver callback as soon as the first page rendered, but the
+dialog creates its observer in an effect that can run later; the shared
+callback variable could still hold an earlier test's observer. The test now
+resets the callback before each test and waits for the current observer.
+Locally the file passed 15 consecutive runs, and the full Vitest suite passed
+1023 tests under Node 24.21.0.

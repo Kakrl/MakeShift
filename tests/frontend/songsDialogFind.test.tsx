@@ -36,6 +36,7 @@ let observeMore: IntersectionObserverCallback | null;
 describe("finding songs in the dialog (#281, #282)", () => {
   beforeEach(() => {
     window.history.pushState({}, "", "/?mock=1");
+    observeMore = null;
     vi.stubGlobal("IntersectionObserver", class {
       constructor(callback: IntersectionObserverCallback) { observeMore = callback; }
       observe() {}
@@ -76,6 +77,8 @@ describe("finding songs in the dialog (#281, #282)", () => {
       .mockResolvedValueOnce({ recordings: [row("a"), row("b")], nextCursor: "replays:6" })
       .mockResolvedValueOnce({ recordings: [row("b"), row("c")], nextCursor: null });
     open(); await screen.findByText("Ranked a");
+    // The observer is created in an effect after the first page renders.
+    await waitFor(() => expect(observeMore).not.toBeNull());
     await act(async () => observeMore!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
     await screen.findByText("Ranked c");
     expect(screen.getAllByText("Ranked b")).toHaveLength(1);
