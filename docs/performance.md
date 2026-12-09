@@ -1,5 +1,26 @@
 # Pipeline performance diagnostics
 
+## Live strike diagnostics
+
+After scanning the keyboard on Home, select **Strike diagnostics** next to
+**Scan keyboard**, then enable sound. The readout shows each new note in
+the last onset, its normalized strike velocity as a percentage, and where
+that velocity came from. **MediaPipe** means landmark motion supplied the
+value, **Vision** means projected fingertip motion supplied it, and
+**Default** means neither source had a usable estimate. Vision's shadow
+detector still determines when a note starts.
+
+Each rate covers approximately one second. Camera FPS counts frames
+presented by the browser. Vision and MediaPipe count completed worker jobs.
+Vision samples when the video's playback time advances, so it can submit
+the same camera image twice. Worker jobs per second can exceed camera FPS.
+MediaPipe processes landmark jobs during play and skips new inputs while
+its worker is busy. A low camera rate limits both estimates. A lower
+worker rate than camera rate means that worker completes fewer jobs than
+the browser presents frames. Healthy rates can still coincide with
+ambiguous tracking, a settled finger, or a landmark reply that arrives
+after shadow contact.
+
 The [#320 verification suite](cv_verification.md) automatically measures
 frame-to-AudioWorklet output for every normal-speed recorded-video latency run,
 without enabling the optional diagnostics panel. It records the first nonzero

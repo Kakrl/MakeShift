@@ -22,6 +22,7 @@ export interface VisionFrame {
   timestampMs: number;
   sessionId: string | null;
   velocities: ReadonlyMap<number, number>;
+  landmarkVelocityKeys?: ReadonlySet<number>;
   contacts: ReadonlyMap<number, readonly TargetContact[]>;
 }
 export interface VisionCameraOptions {
@@ -74,6 +75,7 @@ export class VisionCameraPipeline {
   private readonly fingerSpeed: VisionFingerSpeed;
   private readonly landmarks?: LandmarkMotionPipeline;
   private landmarkRevision?: number;
+  private completedFrames = 0;
 
   constructor(
     private options: VisionCameraOptions,
@@ -85,6 +87,10 @@ export class VisionCameraPipeline {
     this.matchTargets = createTargetPressMatcher(options.layout);
     this.fingerSpeed = new VisionFingerSpeed(options.layout);
     if (options.velocityMode !== "vision") this.landmarks = createLandmarkMotion();
+  }
+
+  get diagnostics() {
+    return { visionFrames: this.completedFrames, landmarks: this.landmarks?.diagnostics };
   }
 
   start() {
@@ -267,6 +273,7 @@ export class VisionCameraPipeline {
       this.fail("Vision returned an invalid key snapshot. Reload the tracker.");
       return;
     }
+    this.completedFrames++;
     pipelineMetrics.record("detection", data.processMs);
     const presses = this.matchTargets(result);
     const sheetReady = result.referenceReady && result.homographyReady;
@@ -282,11 +289,13 @@ export class VisionCameraPipeline {
       result.fingertips, new Map([...presses].map(([key, contacts]) =>
         [key, contacts.map(({ point }) => point)])),
     );
+    let landmarkVelocityKeys: Set<number> | undefined;
     if (this.landmarks && sheetReady && sessionId && sessionId === pending.sessionId) {
       // Prefer observed 3D downstroke motion. A missing or late estimate
       // leaves the same-frame Vision velocity in place without delaying playback.
       for (const [key, velocity] of this.landmarks.motion.atPress(pending.cameraTimeMs, presses)) {
         velocities.set(key, velocity);
+        (landmarkVelocityKeys ??= new Set()).add(key);
       }
     }
     this.options.onFrame({
@@ -294,6 +303,7 @@ export class VisionCameraPipeline {
       result: { ...result, pressedKeys: [...presses.keys()] },
       contacts: presses,
       velocities,
+      landmarkVelocityKeys,
     });
   }
 

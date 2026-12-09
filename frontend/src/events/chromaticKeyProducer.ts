@@ -11,6 +11,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
     timestampMs: number,
     capturedSessionId: string | null,
     velocities?: ReadonlyMap<number, number>,
+    onStrike?: (key: number, pitch: number, velocity: number, measured: boolean) => void,
   ) => {
     const id = capturedSessionId;
     if (!id || !session.acceptsFrame(id, timestampMs)) return;
@@ -41,8 +42,8 @@ export function createChromaticKeyProducer(session: LiveSession) {
     for (const key of current) {
       if (active.has(key)) continue;
       const measured = velocities?.get(key);
-      const velocity = measured !== undefined && measured > 0 && measured <= 1
-        ? measured : CAMERA_FALLBACK_VELOCITY;
+      const validMeasurement = measured !== undefined && measured > 0 && measured <= 1;
+      const velocity = validMeasurement ? measured : CAMERA_FALLBACK_VELOCITY;
       const pressId = ++press;
       const pitch = start + key;
       const result = session.noteOn(
@@ -54,6 +55,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
       );
       if (result !== "accepted" && result !== "suppressed") return;
       active.set(key, { pressId, pitch });
+      if (result === "accepted") onStrike?.(key, pitch, velocity, validMeasurement);
     }
   };
 }

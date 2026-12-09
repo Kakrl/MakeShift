@@ -115,6 +115,21 @@ it("rejects old-session and pre-play frames and creates fresh identities after r
   producer([1], now, current);
   expect(audio.noteOn).toHaveBeenLastCalledWith(49, 0.42);
 });
+it("reports only accepted new strikes, with their dispatched velocities and measurement availability", () => {
+  const id = session.sessionId;
+  const observeStrike = vi.fn();
+  const velocities = new Map([[0, 0.55], [1, 0.8]]);
+  session.pauseInput();
+  producer([0], now, id, velocities, observeStrike);
+  session.resumeInput();
+  producer([0, 1, 2], now, id, velocities, observeStrike);
+  producer([0, 1, 2], now, id, velocities, observeStrike);
+  expect(observeStrike.mock.calls).toEqual([
+    [1, 49, 0.8, true],
+    [2, 50, 0.42, false],
+  ]);
+  expect(audio.noteOn.mock.calls).toEqual([[49, 0.8], [50, 0.42]]);
+});
 it("preserves count-in suppression until release and a fresh press", () => {
   const id = session.sessionId;
   session.pauseInput();

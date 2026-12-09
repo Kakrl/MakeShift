@@ -17,6 +17,15 @@ import { useCamera } from "./CameraContext";
 import FallingNotesLayer from "./cv/FallingNotesLayer";
 import VisionKeyHighlights from "./cv/VisionKeyHighlights";
 
+type Strike = { pitch: number; velocity: number; source: "MediaPipe" | "Vision" | "Default" };
+type FrameRates = {
+  camera: number | null;
+  vision: number;
+  landmarks: number;
+  landmarkStatus: "unavailable" | "ready" | "starting" | "off";
+};
+const formatRate = (rate: number | null | undefined, unit: string) => rate == null ? "—" : `${Math.round(rate)} ${unit}`;
+
 export default function CVOverlayCoordinator({
   videoRef,
   session,
@@ -41,6 +50,10 @@ export default function CVOverlayCoordinator({
   const [attempt, setAttempt] = useState(0);
   const [scanBlocked, setScanBlocked] = useState(false);
   const [devMode] = useState(isDevMode);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [lastStrikes, setLastStrikes] = useState<Strike[]>([]);
+  const [rates, setRates] = useState<FrameRates | null>(null);
+  const showDiagnosticsRef = useRef(false);
   const producer = useMemo(
     () => createChromaticKeyProducer(session),
     [session],
@@ -59,6 +72,7 @@ export default function CVOverlayCoordinator({
       if (!disposed) {
         setResult(null);
         setContacts(null);
+        setLastStrikes([]);
         setScanBlocked(false);
       }
     };
@@ -83,6 +97,7 @@ export default function CVOverlayCoordinator({
         timestampMs,
         sessionId,
         velocities,
+        landmarkVelocityKeys,
         contacts,
       }) => {
         if (disposed) return;
@@ -94,7 +109,16 @@ export default function CVOverlayCoordinator({
         if (valid && next.referenceReady && next.homographyReady) {
           session.observeTracking();
           // Frame observation time and session identity were captured before worker processing.
-          producer(next.pressedKeys, timestampMs, sessionId, velocities);
+          if (showDiagnosticsRef.current) {
+            const strikes: Strike[] = [];
+            producer(next.pressedKeys, timestampMs, sessionId, velocities, (key, pitch, velocity, measured) => {
+              const source = !measured ? "Default" : landmarkVelocityKeys?.has(key) ? "MediaPipe" : "Vision";
+              strikes.push({ pitch, velocity, source });
+            });
+            if (strikes.length) setLastStrikes(strikes);
+          } else {
+            producer(next.pressedKeys, timestampMs, sessionId, velocities);
+          }
         }
         homographyRef.current = next.geometry?.sheetToFrame ?? null;
         // Musical delivery above never waits for this drawing snapshot.
@@ -156,6 +180,44 @@ export default function CVOverlayCoordinator({
     devMode,
   ]);
 
+  useEffect(() => {
+    const video = videoRef.current;
+    const pipeline = pipelineRef.current;
+    if (!showDiagnostics || !cameraReady || !pipeline || !video) return;
+
+    let presentedFrames: number | null = null;
+    let previousPresentedFrames: number | null = null;
+    let previous = pipeline.diagnostics;
+    let previousTime = performance.now();
+    let callback: number | undefined;
+    const observe: VideoFrameRequestCallback = (_now, metadata) => {
+      previousPresentedFrames ??= metadata.presentedFrames;
+      presentedFrames = metadata.presentedFrames;
+      callback = video.requestVideoFrameCallback(observe);
+    };
+    if (video.requestVideoFrameCallback) callback = video.requestVideoFrameCallback(observe);
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const seconds = (now - previousTime) / 1000;
+      const current = pipeline.diagnostics;
+      setRates({
+        camera: presentedFrames === null || previousPresentedFrames === null
+          ? null : (presentedFrames - previousPresentedFrames) / seconds,
+        vision: (current.visionFrames - previous.visionFrames) / seconds,
+        landmarkStatus: current.landmarks?.status ?? "off",
+        landmarks: ((current.landmarks?.completedFrames ?? 0) -
+          (previous.landmarks?.completedFrames ?? 0)) / seconds,
+      });
+      previousPresentedFrames = presentedFrames;
+      previous = current;
+      previousTime = now;
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+      if (callback !== undefined) video.cancelVideoFrameCallback(callback);
+    };
+  }, [cameraReady, showDiagnostics, stream, videoRef, visionLayout, attempt, session]);
+
   const tracking = ready && !failed && result?.referenceReady === true;
   const compact = tracking && !scanBlocked;
   return (
@@ -193,7 +255,7 @@ export default function CVOverlayCoordinator({
       />
       <div
         data-tour="scan"
-        className={`absolute bottom-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 text-xs ${compact ? "ms-pill py-1 pl-3 pr-1" : "right-3 rounded-lg bg-surface px-3 py-2 text-ink"}`}
+        className={`absolute bottom-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 text-xs ${compact ? `ms-pill py-1 pl-3 pr-1 ${showDiagnostics ? "rounded-lg" : ""}` : "right-3 rounded-lg bg-surface px-3 py-2 text-ink"}`}
         data-vision-state={failed ? "error" : ready ? "ready" : "loading"}
       >
         {tracking && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
@@ -230,6 +292,35 @@ export default function CVOverlayCoordinator({
               Scan keyboard
             </button>
           </>
+        )}
+        {tracking && (
+          <button
+            type="button"
+            aria-expanded={showDiagnostics}
+            className="ms-key ms-key-glass shrink-0 px-2.5 py-1 text-xs"
+            onClick={() => {
+              showDiagnosticsRef.current = !showDiagnostics;
+              setShowDiagnostics(!showDiagnostics);
+              setLastStrikes([]);
+              setRates(null);
+            }}
+          >
+            Strike diagnostics
+          </button>
+        )}
+        {tracking && showDiagnostics && (
+          <div className="basis-full space-y-1 pb-1 pr-2 tabular-nums">
+            <p>Camera {formatRate(rates?.camera, "FPS")} · Vision {formatRate(rates?.vision, "jobs/s")} · MediaPipe {rates?.landmarkStatus === "ready"
+              ? formatRate(rates.landmarks, "jobs/s") : rates?.landmarkStatus ?? "—"}</p>
+            <p data-strike-diagnostics>
+              {!enabled
+                ? "Enable sound and play to see strike velocity."
+                : lastStrikes.length === 0
+                  ? "Play a note to see its velocity and source."
+                  : lastStrikes.map(({ pitch, velocity, source }) =>
+                    `${midiToPitch(pitch)} ${Math.round(velocity * 100)}% (${source})`).join(" · ")}
+            </p>
+          </div>
         )}
         {enabled && activePitches.size > 0 && (
           <p aria-label="Sounding notes" className={devMode ? undefined : "sr-only"}>

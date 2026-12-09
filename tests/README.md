@@ -1,5 +1,19 @@
 # MakeShift Testing
 
+## Live strike diagnostics (PR #349)
+
+Vitest covers source attribution, completed worker jobs, and reporting
+the velocity dispatched for accepted strikes. A production Chrome replay
+of `one_octave_1.mov` verified the opt-in readout, the displayed
+percentage against the latest AudioWorklet note-on, and the camera and
+worker rates. The 32 strikes used MediaPipe 10 times, Vision 10 times,
+and the default 12 times. A second replay at a 390px viewport verified
+the final display fit and measured eight MediaPipe strikes, eleven Vision
+strikes and thirteen defaults. After startup both runs presented about
+30 camera FPS, with 43–58 Vision jobs and 16–21 MediaPipe jobs per
+second. Vision can process a camera image more than once. These rates
+describe the recorded-video test, not a hardware speed or latency result.
+
 ## Gradual strike dynamics (PR #349)
 
 A simulated camera-speed sweep renders 61 distinct intermediate levels
