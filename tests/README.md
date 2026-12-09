@@ -4539,3 +4539,23 @@ supplemental check does not exercise the Poppler pytest fixture.
 Ruff passed for the generator and sheet test file. No browser code changed.
 Physical printing, shadow-detection improvements, latency and new CI execution
 remain unverified.
+
+## Selenium tutorial and popover flake fix (PR #342, 2026-12-08)
+
+After #325 merged, `uiNavigation.selenium.mjs` failed intermittently in
+frontend CI on `main` and on PR #342 with different 6.1.2 errors: `a flow has
+no steps: 0,3,3`, and clicks on a tutorial flow button intercepted by the
+dialog backdrop or by another flow button. The tutorial card re-places itself
+and glides for 320 ms whenever layout changes, and 6.1.2 clicked flow buttons
+without waiting for it to stop and counted step dots immediately after the
+click. TOUR-03 already waited for the card. 6.1.2 now waits until the card has
+not moved for 400 ms after fonts load, and waits for step dots before counting.
+6.2.1 failed once locally with `#keyboard-profile hidden in the Keyboard
+popover` because the popover fades in from opacity 0, which Selenium reports
+as hidden; it now waits up to 5 seconds for each field to display.
+
+Local execution on macOS, Node 24.21.0, production server: four consecutive
+`npm run test:ui-selenium` runs passed all 18 cases, and 6.1.2 also passed
+with all page animations slowed 10x through CDP `Animation.setPlaybackRate`.
+The CI failure did not reproduce locally before the fix, so the CI run on
+this PR is the deciding evidence.

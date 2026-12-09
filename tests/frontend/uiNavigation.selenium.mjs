@@ -203,8 +203,10 @@ async function checkCalibrationNav(viewport) {
     await driver.wait(async () => (await trigger.getAttribute("aria-expanded")) === "true", TIMEOUT,
       "Keyboard popover did not open");
     const panel = await driver.findElement(By.css('[role="group"][aria-label="Keyboard"]'));
+    // The popover fades in from opacity 0, which Selenium reports as hidden.
     for (const id of ["keyboard-profile", "octave-count", "paper-octaves"]) {
-      assert(await panel.findElement(By.id(id)).isDisplayed(), `#${id} hidden in the Keyboard popover`);
+      const field = await panel.findElement(By.id(id));
+      await driver.wait(() => field.isDisplayed(), 5_000, `#${id} hidden in the Keyboard popover`);
     }
   } finally {
     await driver.quit();
@@ -422,6 +424,23 @@ async function checkDocumentationNav(viewport) {
 // Starter-template copy means content was never written.
 const UNFINISHED_TEXT = ["To get started, edit the page.tsx file", "Deploy Now"];
 
+// The card re-places and glides (320 ms) on layout changes; clicks mid-glide miss.
+async function settleTour(driver) {
+  await driver.wait(() => driver.executeAsyncScript((done) => {
+    const card = document.querySelector(".ms-tour-card");
+    const moving = () => document.getAnimations().some((a) =>
+      a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+    document.fonts.ready.then(() => {
+      const before = card?.getBoundingClientRect();
+      setTimeout(() => {
+        const after = card?.getBoundingClientRect();
+        done(!moving() && before?.x === after?.x && before?.y === after?.y
+          && before?.height === after?.height);
+      }, 400);
+    });
+  }), TIMEOUT, "tutorial card did not settle");
+}
+
 async function checkDocumentationContent(viewport) {
   const driver = await newDriver(viewport);
   try {
@@ -431,14 +450,19 @@ async function checkDocumentationContent(viewport) {
     await driver.get(base + "/documentation");
     let tour = await driver.wait(until.elementLocated(By.css(TOUR_DIALOG)), TIMEOUT);
     await waitForPath(driver, "/", "/documentation");
+    await settleTour(driver);
     const flowCount = (await tour.findElements(By.css("[data-flow]"))).length;
     const steps = [];
     for (let i = 0; i < flowCount; i++) {
       await (await tour.findElements(By.css("[data-flow]")))[i].click();
+      await driver.wait(async () => (await tour.findElements(By.css(".ms-tour-dot"))).length > 0, TIMEOUT)
+        .catch(() => {});
       steps.push((await tour.findElements(By.css(".ms-tour-dot"))).length);
+      await settleTour(driver);
       // Left on a first step returns to the menu.
       await driver.actions().sendKeys(Key.ARROW_LEFT).perform();
       await driver.wait(async () => (await tour.findElements(By.css("[data-flow]"))).length > 0, TIMEOUT);
+      await settleTour(driver);
     }
     await tour.findElements(By.css("[data-flow]")).then((all) => all[0].click());
     await driver.wait(until.elementLocated(By.css(".ms-tour-image")), TIMEOUT);
