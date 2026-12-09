@@ -1,5 +1,21 @@
 # MakeShift Testing
 
+## Softer strikes and camera velocity (issue #346 follow-up)
+
+All 1,026 Vitest cases passed on Windows and Node 22. Synthetic fingertip
+motion checks produced the same velocity under steady motion, a single fast
+jump and a slow contact frame, with uneven frame timing and raw contact
+flicker represented. The camera pipeline uses the current matched tip when
+the confirmed press anchor differs. Audio and MIDI use a 0.30 fallback when
+motion is unavailable. Lint, TypeScript, contrast and the production build
+passed.
+
+Chromium 151.0.7922.34 rendered Soft A4 at 0.0625× the RMS of Loud A4 at
+48 kHz. Loud A4 retained 2.00× its pre-#346 amplitude and matched full
+velocity. The 129 maximum-volume pedal chord renders peaked at 0.8855 or
+lower after compression. Real-camera repeatability and physical listening
+remain pending.
+
 ## Linear strike volume (issue #346)
 
 On Windows with Node 22 and Chromium 151.0.7922.34, the browser audio check

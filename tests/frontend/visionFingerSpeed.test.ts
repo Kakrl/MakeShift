@@ -21,15 +21,31 @@ it("gives a faster fingertip a stronger onset even when fingertip order changes"
   expect(result.get(4)).toBe(1);
 });
 
-it("uses a recent approach segment when the fingertip slows at contact", () => {
+it.each([
+  { label: "steady motion", times: [0, 30, 75, 120], positions: [133, 136, 140.5, 145] },
+  { label: "a single fast jump", times: [0, 40, 80, 120], positions: [126, 130, 141, 145] },
+  { label: "a slow contact frame", times: [0, 40, 80, 120], positions: [136, 140, 144, 145] },
+])("estimates the same velocity with $label and a flickering contact flag", ({ times, positions }) => {
   const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
-  tracker.observe(0, 1, "session", identity, [tip(30, 136)], empty);
-  tracker.observe(40, 1, "session", identity, [tip(30, 144)], empty);
+  for (let i = 0; i < 3; i++) {
+    tracker.observe(times[i], 1, "session", identity, [tip(30, positions[i], i === 2)], empty);
+  }
+  const pressed = tip(30, positions[3], true);
+  const presses = new Map([[2, [pressed.point]]]);
+  const velocityAt100MmPerSecond = 0.3 + (100 - 25) / (220 - 25) * 0.7;
+  expect(tracker.observe(times[3], 1, "session", identity, [pressed], presses).get(2))
+    .toBeCloseTo(velocityAt100MmPerSecond);
+  expect(tracker.observe(160, 1, "session", identity, [pressed], presses).size).toBe(0);
+});
+
+it("uses elapsed time when only two motion segments are available", () => {
+  const tracker = new VisionFingerSpeed(DEFAULT_LAYOUT);
+  tracker.observe(0, 1, "session", identity, [tip(30, 137)], empty);
+  tracker.observe(20, 1, "session", identity, [tip(30, 141)], empty);
   const pressed = tip(30, 145, true);
   const presses = new Map([[2, [pressed.point]]]);
   expect(tracker.observe(80, 1, "session", identity, [pressed], presses).get(2))
-    .toBeGreaterThan(0.85);
-  expect(tracker.observe(120, 1, "session", identity, [pressed], presses).size).toBe(0);
+    .toBeCloseTo(0.3 + (100 - 25) / (220 - 25) * 0.7);
 });
 
 it.each([

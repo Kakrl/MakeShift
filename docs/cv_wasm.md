@@ -166,11 +166,14 @@ not physical accuracy or latency verification.
 For velocity, the camera client projects detected fingertip positions into
 sheet coordinates and matches tips across adjacent frames using mutual
 nearest neighbors. It rejects ambiguous matches and samples outside 5–100 ms
-of camera time. The strongest of up to two recent approach segments within
-100 ms maps 25–220 mm/s to normalized velocity 0.30–1.00, clamped at the ends.
-These are starting values for tuning. A confirmed target anchor must match
-the current fingertip to use its estimate. Missing or invalid history uses
-0.45, and held notes keep their onset velocity. Reference and session changes
+of camera time. It keeps up to three recent motion segments within 160 ms
+and uses their median speed. With fewer than three segments, it divides
+total distance by elapsed time. The result maps 25–220 mm/s to normalized
+velocity 0.30–1.00, clamped at the ends. Motion history uses fingertip
+positions independently of their raw contact flag. A newly confirmed target
+uses the matched fingertip's current motion history on that frame. Missing
+or invalid history uses a soft velocity of 0.30, and held notes keep their
+onset velocity. Reference and session changes
 discard motion history. The estimate uses projected motion, so a nearly
 straight-down tap may show little motion. Physical soft/fast separation,
 chords and viewpoint sensitivity still require camera testing.

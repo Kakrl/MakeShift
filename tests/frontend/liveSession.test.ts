@@ -214,7 +214,7 @@ it.each([
   expect(audio.noteOn).toHaveBeenCalledTimes(1);
   const producer = createChromaticKeyProducer(gate);
   producer([layout.octaves * 12], now, next);
-  expect(audio.noteOn).toHaveBeenLastCalledWith(layout.startingMidi + layout.octaves * 12, 0.45);
+  expect(audio.noteOn).toHaveBeenLastCalledWith(layout.startingMidi + layout.octaves * 12, 0.3);
 });
 
 it("retunes live without losing the sheet scan, rejects old frames and waits for held keys to release", async () => {
@@ -234,7 +234,7 @@ it("retunes live without losing the sheet scan, rejects old frames and waits for
   producer([], ++now, id);
   expect(audio.noteOff).not.toHaveBeenCalled();
   producer([0, 1], ++now, id);
-  expect(audio.noteOn.mock.calls).toEqual([[48, 0.45], [60, 0.45], [61, 0.45]]);
+  expect(audio.noteOn.mock.calls).toEqual([[48, 0.3], [60, 0.3], [61, 0.3]]);
   expect(audio.initialize).toHaveBeenCalledTimes(1);
 });
 

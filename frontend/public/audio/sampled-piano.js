@@ -290,7 +290,7 @@ export class SampledPiano extends LegacySynth {
     }
     selected.held = true;
     selected.captured = false;
-    const strikeGain = event.velocity * MAX_STRIKE_GAIN;
+    const strikeGain = event.velocity ** 2 * MAX_STRIKE_GAIN;
     selected.gain = strikeGain * (this.pedals.soft ? 0.65 : 1);
     selected.age = 0;
     selected.oldL = oldL;

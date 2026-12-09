@@ -326,11 +326,13 @@ levels before bass shaping, not universal perceived loudness. It never adjusts
 one held note's gain in response to other active voices. Near-silent leading
 frames are skipped at 0.2% of recording peak with a 1 ms margin.
 
-The sampler scales amplitude linearly with normalized velocity (#346). Audio
-check's Loud A4 and a full-strength Vision contact both send velocity 1.
-At the same master setting, Loud A4 has twice its previous digital amplitude
-(+6.02 dB) below the output protection thresholds. The new slope also raises
-the level of softer strikes. The stereo-linked peak protection and compressor
+The sampler scales amplitude with the square of normalized velocity (#346).
+Audio check's Loud A4 and a full-strength Vision contact both send velocity 1.
+At the same master setting, Loud A4 retains twice its pre-#346 digital
+amplitude (+6.02 dB) below the output protection thresholds. Relative to the
+initial linear curve, amplitude at velocity 0.30 is 70% lower, and Audio
+check's Soft A4 (velocity 0.25) renders at one sixteenth of Loud A4.
+The stereo-linked peak protection and compressor
 still limit loud mixes. Shared events and MIDI recording use the normalized
 velocity from the producer. The single recorded dynamic layer changes
 amplitude with velocity and retains the same source timbre. Multi-layer
@@ -426,9 +428,9 @@ remembered as suppressed until keyup, for both Hold and Toggle.
 
 ## Piano volume (#228)
 
-For new webcam notes, Vision's confirmed tip anchor can carry an estimated
-onset velocity. Audio and MIDI capture use that same value, with 0.45 as a
-fallback when the motion estimate is unavailable. Held notes keep their
+For new webcam notes, the confirmed target uses the matched fingertip's
+estimated onset velocity. Audio and MIDI capture use that same value, with
+0.30 as a fallback when the motion estimate is unavailable. Held notes keep their
 onset velocity, and playback uses the velocities saved in the recording.
 See [the camera integration](cv_wasm.md) for the speed mapping and limitations.
 

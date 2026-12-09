@@ -325,7 +325,7 @@ async function profileChords() {
     );
     assert(Math.abs(actualSamples.loudA4Ratio - 2) < 0.0001, "Loud A4 must double its former amplitude");
     assert.equal(actualSamples.peakA4Ratio, 1, "Loud A4 must match maximum velocity");
-    assert(Math.abs(actualSamples.softA4Ratio - 0.25) < 0.0001, "A4 amplitude must scale linearly");
+    assert(Math.abs(actualSamples.softA4Ratio - 0.0625) < 0.0001, "Soft A4 must render at one sixteenth of Loud A4");
     // All assets are loaded; even an offline page must still play live notes.
     await page.context().setOffline(true);
     const readRms = () =>

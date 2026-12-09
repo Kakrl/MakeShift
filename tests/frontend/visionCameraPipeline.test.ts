@@ -137,8 +137,9 @@ it("passes the estimated onset immediately using camera frame time", () => {
   time += 0.04;
   now += 12;
   pipeline.tick();
+  const point = { ...anchor, y: anchor.y + 0.002 };
   reply({ ...ready, pressedKeys: [0], pressRanges: [{ anchor, outline: [] }], fingertips: [
-    { id: 5, point: anchor, pressed: true, state: "pressed" },
+    { id: 5, point, pressed: true, state: "pressed" },
   ] });
   expect(options.onFrame).toHaveBeenCalledTimes(2);
   expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({

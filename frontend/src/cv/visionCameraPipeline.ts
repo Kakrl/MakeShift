@@ -263,7 +263,7 @@ export class VisionCameraPipeline {
       pending.cameraTimeMs, result.referenceRevision, pending.sessionId,
       result.referenceReady && result.homographyReady ? result.geometry?.frameToSheet : undefined,
       result.fingertips, new Map([...presses].map(([key, contacts]) =>
-        [key, contacts.map(({ anchor }) => anchor)])),
+        [key, contacts.map(({ point }) => point)])),
     );
     this.options.onFrame({
       ...pending,
