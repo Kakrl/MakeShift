@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from "react-dom";
 import { favorites } from "../../lib/favorites";
 import VolumeControl from "../VolumeControl";
-import { RECORDING_LIMITS, recordingDurationMs, type RecordingSort, type RecordingSummary, type SharedRecording } from "../../lib/recordings";
+import { RECORDING_LIMITS, recordingDurationMs, SHARED_RETENTION_DAYS, type RecordingSort, type RecordingSummary, type SharedRecording } from "../../lib/recordings";
 import { downloadMidi, type Recording } from "../midi/midiUtils";
 import type { LibraryEntry } from "../midi/recordingsLibrary";
 import type { WriteResult } from "../../lib/storage";
@@ -14,7 +14,7 @@ import { rainbow } from "../rainbow";
 import { useDialogFocus } from "../useDialogFocus";
 import CopyLinkButton from "./CopyLinkButton";
 import DeviceProfilePanel from "../midi/DeviceProfilePanel";
-import { AuthorNameField, BackIcon, CloseIcon, SharedConfirmation, SharingAs, SongControls, StarButton } from "./ShareParts";
+import { AuthorNameField, BackIcon, CloseIcon, RetentionNote, SharedConfirmation, SharingAs, SongControls, StarButton } from "./ShareParts";
 import { DEFAULT_FILTERS, filterMine, isFiltered, toListQuery, type SongFilters } from "./songFilters";
 import SharedPlayer from "./SharedPlayer";
 import { focusOnFinePointer } from "./focusOnFinePointer";
@@ -608,7 +608,7 @@ function SharedSongView({
         </h3>
         <p className="mt-2 text-[15px] text-ink-muted leading-relaxed">
           {song === "missing"
-            ? "This link doesn't match a shared song. It may have been removed or hidden, or the link was copied wrong."
+            ? `This link doesn't match a shared song. It may have been removed or hidden, or the link was copied wrong. Songs are removed after ${SHARED_RETENTION_DAYS} days without a play.`
             : "Check your connection, then open the link again."}
         </p>
         <div className="mt-auto flex shrink-0 gap-2 pt-6">
@@ -645,7 +645,9 @@ function SharedSongView({
         <div role="alert" className="ms-well p-4 text-[15px]">
           <p className="font-medium mb-1">{song === "missing" ? "Song not found" : "Something went wrong"}</p>
           <p className="mb-3 text-ink-muted">
-            {song === "missing" ? "This song was removed or hidden." : "We couldn't load this song. Try again."}
+            {song === "missing"
+              ? `This song was removed or hidden. Songs are removed after ${SHARED_RETENTION_DAYS} days without a play.`
+              : "We couldn't load this song. Try again."}
           </p>
           <button type="button" className="ms-key px-4 py-2 text-[14px]" onClick={onBack}>
             Back to songs
@@ -891,6 +893,7 @@ function ShareTakeView({
         <SharingAs name={authorName} />
       )}
       {nameIssues.authorName && <NameIssue message={nameIssues.authorName} />}
+      <RetentionNote />
       {take.notes.length === 0 && (
         <p className="mt-3 text-[14px] text-ink-muted">This take has no notes yet, so there&apos;s nothing to share.</p>
       )}

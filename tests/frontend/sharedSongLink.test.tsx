@@ -127,6 +127,7 @@ describe("shared recording link (#120)", () => {
     const heading = await screen.findByRole("heading", { name: "Song not found" });
     expect(document.activeElement).toBe(heading);
     expect(screen.getByText(/removed or hidden/)).toBeTruthy();
+    expect(screen.getByText(/removed after 30 days without a play/)).toBeTruthy();
     expect(screen.queryByLabelText("Loading notes")).toBeNull();
     expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Browse shared songs" }));
