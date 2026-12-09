@@ -175,36 +175,34 @@ and uses each anatomical fingertip for key association. For velocity it
 uses the last finger joint before the tip (DIP, or IP for the thumb) and
 checks its motion against the fingertip. It measures displacement relative
 to that finger's base along the palm normal, using MediaPipe's 3D landmarks
-and scaling by palm length. This reduces the influence of hand tilt and
-isolated landmark jumps. Poses without reliable 3D geometry, including
-edge-on palms, leave velocity to Vision. At shadow
-confirmation it searches up to one second for the most recent raised position,
+and converting palm-relative movement to camera-equivalent pixels using
+the measured palm span in the native camera image. This reduces the influence
+of hand tilt and isolated landmark jumps. If the 3D geometry is unreliable or shows no
+descent, the worker's tracked image joints can supply velocity relative
+to the wrist. At shadow confirmation
+it searches up to 250 ms for the most recent raised position,
 then divides net downward displacement by the time to the last meaningful
 movement. The initial lift, high hold and a brief settled interval at the
 bottom do not dilute the average. The estimate uses completed frames at most
-55 ms old. A downstroke that ended more than 90 ms before confirmation
-supplies no speed.
+90 ms old. A downstroke that ended more than 90 ms before confirmation
+supplies no speed. Bitmap input is reduced to at most 720 pixels on its
+longest edge. Pixel speed still uses the original capture dimensions.
 
-Vision averages projected approach in sheet coordinates over the same
-one-second history, using the most recent point near the farthest distance from
-the contact. Both estimates use camera timestamps, so uneven frame intervals
-contribute according to their duration. Vision's estimate is available on
-the same frame as note-on. With motion from both sources, a unique MediaPipe
-match can correct the projected velocity in either direction by up to 0.06.
-If the projected fingertip hardly moves, downward landmark motion can provide
-more of the estimate. A missing, late or ambiguous MediaPipe result leaves
-the contact-frame estimate in place. If neither estimate is available, the
-note plays immediately at velocity 0.42. A measured gentle strike can still
-reach 0.30. Audio and MIDI share the latched onset value. Session, camera and
-reference changes discard history.
+Vision matches fingertips in sheet coordinates and reprojects the previous
+sheet position through the current camera geometry to measure native pixels.
+It averages motion over the same 250 ms history. Both estimators use camera
+timestamps, so uneven frame intervals contribute according to their duration.
+A usable MediaPipe downstroke sets the velocity directly. When the result is
+missing, late, ambiguous or stationary, Vision supplies the contact-frame
+estimate. If neither estimate is available, the note plays immediately at
+velocity 0.42. Audio and MIDI share the latched onset value. Session, camera
+and reference changes discard history.
 
-The camera response maps a medium strike to velocity 0.50 and saturates
-at velocity 1.00. The initial projected speed anchors are 25, 100 and
-180 mm/s for soft, medium and full strength. The corresponding MediaPipe
-anchors are 0.5, 1.8 and 3.3 palm lengths/s. These are starting values for the
-two camera proxies. To tune them across devices, collect repeated strikes
-with an independent contact and speed reference and compare the volume
-spread for each speed before changing the anchors.
+The camera response maps 1, 10.5 and 20 pixels of motion per 25 ms to
+velocities 0.30, 0.50 and 1.00. It interpolates between these anchors and
+clamps at the ends. Camera distance and resolution affect the pixel scale.
+To tune across devices, collect repeated strikes with an independent
+contact and speed reference and compare the volume spread for each speed.
 
 Local and preview runs can compare the Vision-only estimate at
 `/?dev=1&velocity=vision`. Test both modes with repeated soft, medium and fast taps and

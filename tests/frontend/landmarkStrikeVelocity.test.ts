@@ -49,10 +49,10 @@ function capture(depths: number[]) {
 
 it("keeps a short fast tap louder than a slower sustained approach even if contact is delayed", () => {
   const taps = new Map([[0, [contact(hand())]]]);
-  const fast = capture([0, 0, 0.022, 0.022]);
+  const fast = capture([0, 0, 0.032, 0.032]);
   const slow = capture([0, 0.006, 0.012, 0.018]);
   expect(fast.atPress(120, taps).get(0)).toBe(1);
-  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.415384615);
+  expect(slow.atPress(120, taps).get(0)).toBeCloseTo(0.357894737);
   expect(fast.atPress(130, taps).size).toBe(0);
   fast.atPress(135, noPresses);
   expect(fast.atPress(140, taps).size).toBe(0);
@@ -70,23 +70,25 @@ it.each([
   }
   const taps = new Map([[0, [contact(hand())]]]);
   // An unsampled change in direction can shift the start by a few milliseconds.
-  expect(Math.abs(tracker.atPress(240, taps).get(0)! - (0.5 + 0.5 * (2 - 1.8) / (3.3 - 1.8)))).toBeLessThan(0.015);
+  expect(Math.abs(tracker.atPress(240, taps).get(0)! - 0.405263158)).toBeLessThan(0.015);
 });
 
-it("clips landmark motion to the last second of an observed descent", () => {
+it("clips landmark motion to the last 250 ms of an observed descent", () => {
   const tracker = new LandmarkStrikeVelocity();
-  for (let at = 0; at <= 1200; at += 40) {
-    const depth = (Math.min(at, 200) * 3.3 + Math.max(0, at - 200) * 1.8) * 0.12 / 1000;
+  for (let at = 0; at <= 400; at += 25) {
+    const depth = (Math.min(at, 150) * 100 + Math.max(0, at - 150) * 420) / 1_000_000;
     tracker.observe(at, width, height, [hand(depth)]);
   }
-  expect(tracker.atPress(1200, new Map([[0, [contact(hand())]]])).get(0)).toBeCloseTo(0.5, 8);
+  expect(tracker.atPress(400, new Map([[0, [contact(hand())]]])).get(0)).toBeCloseTo(0.5, 8);
 });
 
 it.each([
-  { speed: 1.8, velocity: 0.5 },
-  { speed: 3.3, velocity: 1 },
-])("keeps a $speed palm-lengths/s stroke at $velocity when shadow confirmation is late", ({ speed, velocity }) => {
-  const finalDepth = 0.04 * 0.12 * speed;
+  { travel: 1, velocity: 0.3 },
+  { travel: 10.5, velocity: 0.5 },
+  { travel: 20, velocity: 1 },
+])("maps $travel camera-equivalent pixels per 25 ms to $velocity even with late contact", ({ travel, velocity }) => {
+  // The fixture's 0.12 m model palm spans 120 camera pixels.
+  const finalDepth = travel * (40 / 25) / 1000;
   const contacts = new Map([[0, [contact(hand())]]]);
   const atBottom = capture([0, 0, finalDepth]);
   const afterSettling = capture([0, 0, finalDepth, finalDepth, finalDepth]);
@@ -98,11 +100,11 @@ it("keeps finger identity through hand reorder and a duplicate handedness label 
   const tracker = new LandmarkStrikeVelocity();
   const left = hand(0);
   const right = hand(0, "Right", 0.4);
-  const fastLeft = hand(0.022, "Right");
+  const fastLeft = hand(0.032, "Right");
   tracker.observe(0, width, height, [left, right]);
   tracker.observe(40, width, height, [right, fastLeft]);
   const presses = new Map([[0, [contact(fastLeft)]], [2, [contact(fastLeft, 12)]], [4, [contact(right)]]]);
-  expect(tracker.atPress(40, presses)).toEqual(new Map([[0, 1], [2, 0.3], [4, 0.3]]));
+  expect(tracker.atPress(40, presses)).toEqual(new Map([[0, 1]]));
 });
 
 it("measures the same downstroke when the palm tilts and translates", () => {
@@ -116,9 +118,9 @@ it("measures the same downstroke when the palm tilts and translates", () => {
   still.observe(40, width, height, [rotatePalm(reference, Math.PI / 4)]);
   untilted.observe(40, width, height, [descent]);
   tilted.observe(40, width, height, [rotatePalm(descent, Math.PI / 4)]);
-  expect(still.atPress(40, press).get(0)).toBeCloseTo(0.3, 8);
-  expect(untilted.atPress(40, press).get(0)).toBeCloseTo(0.733333333, 8);
-  expect(tilted.atPress(40, press).get(0)).toBeCloseTo(0.733333333, 8);
+  expect(still.atPress(40, press).size).toBe(0);
+  expect(untilted.atPress(40, press).get(0)).toBeCloseTo(0.436842105, 8);
+  expect(tilted.atPress(40, press).get(0)).toBeCloseTo(0.436842105, 8);
 });
 
 it.each([7, 8])("ignores an isolated jump at landmark %s", index => {
@@ -128,7 +130,7 @@ it.each([7, 8])("ignores an isolated jump at landmark %s", index => {
   const tracker = new LandmarkStrikeVelocity();
   tracker.observe(0, width, height, [reference]);
   tracker.observe(40, width, height, [noisy]);
-  expect(tracker.atPress(40, new Map([[0, [contact(noisy)]]])).get(0)).toBeCloseTo(0.3, 8);
+  expect(tracker.atPress(40, new Map([[0, [contact(noisy)]]])).size).toBe(0);
 });
 
 it.each(["edge-on", "missing 3D points"])("leaves the note to Vision for %s", kind => {
@@ -141,6 +143,17 @@ it.each(["edge-on", "missing 3D points"])("leaves the note to Vision for %s", ki
   expect(tracker.atPress(40, new Map([[0, [contact(moved)]]])).size).toBe(0);
 });
 
+it("uses camera pixels from tracked joints when 3D landmarks are missing", () => {
+  const reference = { ...hand(), worldPoints: undefined };
+  const pressed = { ...hand(), worldPoints: undefined };
+  pressed.points[7].y += 32 / height;
+  pressed.points[8].y += 32 / height;
+  const tracker = new LandmarkStrikeVelocity();
+  tracker.observe(0, width, height, [reference]);
+  tracker.observe(40, width, height, [pressed]);
+  expect(tracker.atPress(40, new Map([[0, [contact(pressed)]]])).get(0)).toBeCloseTo(1, 8);
+});
+
 it("discounts whole-hand translation and rejects ambiguous or duplicate matches", () => {
   const left = hand(0, "Left", 0.04);
   const tracker = new LandmarkStrikeVelocity();
@@ -150,33 +163,38 @@ it("discounts whole-hand translation and rejects ambiguous or duplicate matches"
   expect(tracker.atPress(40, new Map([[0, [tip]], [1, [tip]]])).size).toBe(0);
   const middle = { x: tip.point.x + 30, y: tip.point.y };
   expect(tracker.atPress(40, new Map([[2, [{ point: middle, anchor: middle }]]])).size).toBe(0);
-  expect(tracker.atPress(40, new Map([[3, [tip]]])).get(3)).toBeCloseTo(0.3);
+  expect(tracker.atPress(40, new Map([[3, [tip]]])).size).toBe(0);
 });
 
 it.each([
   ["a future result", 39],
-  ["a stale result", 96],
+  ["a stale result", 131],
 ])("leaves soft fallback to the note producer for %s", (_, at) => {
   const tracker = capture([0, 0.022]);
   expect(tracker.atPress(at, new Map([[0, [contact(hand())]]])).size).toBe(0);
 });
 
+it("uses completed motion up to 90 ms old without waiting for a new landmark frame", () => {
+  const tracker = capture([0, 0.032]);
+  expect(tracker.atPress(130, new Map([[0, [contact(hand())]]])).get(0)).toBeCloseTo(1, 8);
+});
+
 it("does not carry a late fast-motion result into the next press", () => {
   const taps = new Map([[0, [contact(hand())]]]);
   const tracker = capture([0, 0]);
-  expect(tracker.atPress(80, taps).get(0)).toBe(0.3);
+  expect(tracker.atPress(80, taps).size).toBe(0);
   tracker.observe(80, width, height, [hand(0.022)]);
   tracker.atPress(95, noPresses);
   tracker.observe(120, width, height, [hand(0.022)]);
-  expect(tracker.atPress(120, taps).get(0)).toBe(0.3);
+  expect(tracker.atPress(120, taps).size).toBe(0);
 });
 
 it("keeps retreat and older movement from making a slow contact loud", () => {
   const taps = new Map([[0, [contact(hand())]]]);
   const retreat = capture([0, -0.022]);
   const oldApproach = capture([0, 0.022, 0.022, 0.022, 0.022]);
-  expect(retreat.atPress(40, taps).get(0)).toBe(0.3);
-  expect(oldApproach.atPress(160, taps).get(0)).toBe(0.3);
+  expect(retreat.atPress(40, taps).size).toBe(0);
+  expect(oldApproach.atPress(160, taps).size).toBe(0);
 });
 
 it("invalidates strike history on loss, tracking jumps, and resets", () => {

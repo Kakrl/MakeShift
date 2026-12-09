@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getKeyTargets, MARKER_HEIGHT_MM } from "../../frontend/src/cv/keyboardGeometry";
+import { getKeyTargets } from "../../frontend/src/cv/keyboardGeometry";
 import { LandmarkMotionPipeline } from "../../frontend/src/cv/landmarkMotionPipeline";
 import {
   VisionCameraPipeline,
@@ -36,6 +36,11 @@ const geometry: NonNullable<VisionResult["geometry"]> = {
   keyboardOutline: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
   whiteKeyPolygons: [],
 };
+const pixelGeometry: NonNullable<VisionResult["geometry"]> = {
+  ...geometry,
+  frameToSheet: [0.001, 0, 0, 0, 0.001, 0, 0, 0, 1],
+  sheetToFrame: [1000, 0, 0, 0, 1000, 0, 0, 0, 1],
+};
 const reply = (result: Partial<VisionResult> = {}) => {
   const request = frame();
   worker.onmessage?.({
@@ -44,7 +49,7 @@ const reply = (result: Partial<VisionResult> = {}) => {
       id: request.id,
       epoch: request.epoch,
       processMs: 20,
-      result: { width: 2, height: 2, pressedKeys: [], ...result },
+      result: { width: request.width, height: request.height, pressedKeys: [], ...result },
     },
   });
 };
@@ -131,16 +136,17 @@ it("sends one transferable frame and samples the newest frame after completion w
 });
 it("passes the estimated onset immediately using camera frame time", () => {
   const [left, , right] = getKeyTargets(options.layout).white[0];
-  const anchor = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
-  const ready = { geometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
+  camera = { ...camera!, width: 1000, height: 1000 };
+  const anchor = { x: (left.x + right.x) * 500, y: (left.y + right.y) * 500 };
+  const ready = { geometry: pixelGeometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
   pipeline.tick();
   reply({ ...ready, fingertips: [
-    { id: 1, point: { ...anchor, y: anchor.y - 0.05 }, pressed: false, state: "released" },
+    { id: 1, point: { ...anchor, y: anchor.y - 32 }, pressed: false, state: "released" },
   ] });
   time += 0.04;
   now += 12;
   pipeline.tick();
-  const point = { ...anchor, y: anchor.y + 0.002 };
+  const point = { ...anchor, y: anchor.y + 2 };
   reply({ ...ready, pressedKeys: [0], pressRanges: [{ anchor, outline: [] }], fingertips: [
     { id: 5, point, pressed: true, state: "pressed" },
   ] });
@@ -151,8 +157,8 @@ it("passes the estimated onset immediately using camera frame time", () => {
     result: expect.objectContaining({ pressedKeys: [0] }),
   }));
 
-  const edge = { ...anchor, y: left.y + 0.005 };
-  const outside = { ...edge, y: left.y - 0.005 };
+  const edge = { ...anchor, y: left.y * 1000 + 5 };
+  const outside = { ...edge, y: left.y * 1000 - 5 };
   time += 0.04;
   pipeline.tick();
   reply({ ...ready, pressedKeys: [0], pressRanges: [{ anchor: edge, outline: [] }], fingertips: [
@@ -164,15 +170,15 @@ it("passes the estimated onset immediately using camera frame time", () => {
   }));
 });
 it.each([
-  { mode: "ready", displacement: 0, expected: 0.6 },
+  { mode: "ready", displacement: 0, expected: 1 },
   { mode: "retreating", displacement: 0, expected: 0.3 },
-  { mode: "late", displacement: 0.05, expected: 1 },
-  { mode: "ready", displacement: 0.05, expected: 1 },
-  { mode: "failed", displacement: 0.05, expected: 1 },
-  { mode: "invalidated", displacement: 0.05, expected: 1 },
-  { mode: "ready", displacement: 4 / MARKER_HEIGHT_MM, expected: 0.56 },
-  { mode: "medium depth", displacement: 5.8 / MARKER_HEIGHT_MM, expected: 0.72125 },
-  { mode: "late", displacement: 4 / MARKER_HEIGHT_MM, expected: 0.5 },
+  { mode: "late", displacement: 32, expected: 1 },
+  { mode: "ready", displacement: 32, expected: 1 },
+  { mode: "failed", displacement: 32, expected: 1 },
+  { mode: "invalidated", displacement: 32, expected: 1 },
+  { mode: "ready", displacement: 16.8, expected: 1 },
+  { mode: "medium depth", displacement: 32, expected: 0.5 },
+  { mode: "late", displacement: 16.8, expected: 0.5 },
 ])("dispatches an immediate shadow press with $mode landmark motion and $displacement travel", async ({
   mode, displacement, expected,
 }) => {
@@ -188,8 +194,9 @@ it.each([
   pipeline.start();
   worker.onmessage?.({ data: { type: "ready" } });
   const [left, , right] = getKeyTargets(options.layout).white[0];
-  const point = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
-  const ready = { geometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
+  camera = { ...camera!, width: 1000, height: 1000 };
+  const point = { x: (left.x + right.x) * 500, y: (left.y + right.y) * 500 };
+  const ready = { geometry: pixelGeometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
   pipeline.tick();
   reply({ ...ready, fingertips: [] });
   landmarkWorker.onmessage?.({ data: { type: "ready" } });
@@ -197,7 +204,7 @@ it.each([
   const motions = (depth: number) => {
     const points = Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.7, z: 0 }));
     points[9] = { x: 0.4, y: 0.5, z: 0 };
-    points[8] = { x: point.x / 2, y: point.y / 2, z: depth };
+    points[8] = { x: point.x / 1000, y: point.y / 1000, z: depth };
     const worldPoints = points.map(point => ({ ...point }));
     worldPoints[5] = { x: 0.35, y: 0.5, z: 0 };
     worldPoints[17] = { x: 0.45, y: 0.5, z: 0 };
@@ -221,7 +228,7 @@ it.each([
   await Promise.resolve();
   if (mode === "ready") complete(0.04);
   if (mode === "retreating") complete(-0.04);
-  if (mode === "medium depth") complete(0.0144);
+  if (mode === "medium depth") complete(0.0168);
   if (mode === "failed") landmarkWorker.onmessage?.({ data: { type: "error" } });
   if (mode === "invalidated") {
     pipeline.setReference();

@@ -1,5 +1,20 @@
 # MakeShift Testing
 
+## MediaPipe-first pixel velocity (PR #349)
+
+A usable MediaPipe estimate now takes precedence over projected Vision
+motion. Both paths use a 250 ms history and map 1, 10.5 and 20 camera
+pixels per 25 ms to velocities 0.30, 0.50 and 1.00. Tests cover these
+anchors, conflicts between the sources, late or unusable data, camera
+movement compensation, and the 250 ms cutoff.
+
+All 1,065 Vitest cases, lint, TypeScript, contrast and the production
+build passed. An instrumented Chrome replay of `one_octave_1.mov`
+observed MediaPipe supplying velocity for 8 of 32 note-ons. The other
+24 used Vision or the default value. This checks source selection on
+recorded input. Speed calibration and live-camera consistency remain
+pending.
+
 ## Palm-relative distal joint velocity (PR #349)
 
 The same synthetic downstroke produces the same velocity with a tilted or

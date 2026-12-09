@@ -1,8 +1,11 @@
 import { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../public/audio/strike-velocity.js";
 
-const LOOKBACK_MS = 1000;
+const LOOKBACK_MS = 250;
 const MAX_SETTLED_MS = 90;
 const MEDIUM_STRIKE_VELOCITY = 0.5;
+const SOFT_SPEED = 40; // 1 camera pixel per 25 ms.
+const MEDIUM_SPEED = 420;
+const FULL_SPEED = 800; // 20 camera pixels per 25 ms.
 
 export type ApproachSegment = {
   startMs: number;
@@ -16,12 +19,12 @@ export function appendApproach(segments: readonly ApproachSegment[], segment: Ap
   return [...segments.filter(previous => previous.endMs > segment.endMs - LOOKBACK_MS), segment];
 }
 
-export function strikeVelocity(speed: number, softSpeed: number, mediumSpeed: number, fullSpeed: number) {
-  if (speed <= mediumSpeed) {
-    const amount = Math.max(0, (speed - softSpeed) / (mediumSpeed - softSpeed));
+export function strikeVelocity(speed: number) {
+  if (speed <= MEDIUM_SPEED) {
+    const amount = Math.max(0, (speed - SOFT_SPEED) / (MEDIUM_SPEED - SOFT_SPEED));
     return CAMERA_SOFT_VELOCITY + amount * (MEDIUM_STRIKE_VELOCITY - CAMERA_SOFT_VELOCITY);
   }
-  const amount = Math.min(1, (speed - mediumSpeed) / (fullSpeed - mediumSpeed));
+  const amount = Math.min(1, (speed - MEDIUM_SPEED) / (FULL_SPEED - MEDIUM_SPEED));
   return MEDIUM_STRIKE_VELOCITY + amount * (STRONG_STRIKE_VELOCITY - MEDIUM_STRIKE_VELOCITY);
 }
 
@@ -32,8 +35,8 @@ export function averageApproach(
   axis: "depth" | "sheet",
 ): number | undefined {
   const limit = contactMs - LOOKBACK_MS;
-  const tolerance = axis === "depth" ? 0.008 : 0.75;
-  const quietSpeed = axis === "depth" ? 0.12 : 8;
+  const tolerance = 0.75;
+  const quietSpeed = 8;
   const lastObserved = segments.findLastIndex(segment => segment.endMs <= contactMs);
   if (lastObserved === -1) return undefined;
 

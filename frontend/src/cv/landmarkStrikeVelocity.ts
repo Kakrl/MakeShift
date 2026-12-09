@@ -4,18 +4,24 @@ import { appendApproach, averageApproach, strikeVelocity, type ApproachSegment }
 
 // Thumb MCP/IP/tip, then MCP/DIP/tip for the other four fingers.
 const FINGER_JOINTS = [[2, 3, 4], [5, 7, 8], [9, 11, 12], [13, 15, 16], [17, 19, 20]];
-const MAX_SAMPLE_GAP_MS = 100;
-const MAX_RESULT_AGE_MS = 55;
+const MAX_SAMPLE_GAP_MS = 150;
+const MAX_RESULT_AGE_MS = 90;
 const MIN_SAMPLE_MS = 5;
-const NOISE_SPEED = 0.5;
-const MEDIUM_SPEED = 1.8;
-const STRONG_SPEED = 3.3;
 const REJECT_SPEED = 16;
+const MAX_IMAGE_SPEED = 2400;
 
 type Landmark = Point & { z: number };
 export type LandmarkHand = { points: Landmark[]; worldPoints?: Landmark[]; side?: string };
 type DistalDepth = { joint: number; tip: number };
-type Tip = { image: Point; depth?: DistalDepth; motion: ApproachSegment[]; palm: number; lastContact: number };
+type Tip = {
+  image: Point;
+  joint: Point;
+  depth?: DistalDepth;
+  motion: ApproachSegment[];
+  imageMotion: ApproachSegment[];
+  palm: number;
+  lastContact: number;
+};
 type HandPose = { wrist: Point; palm: number; side?: string };
 type Hand = HandPose & { tips: Tip[] };
 type Frame = { at: number; hands: Hand[]; width: number; height: number };
@@ -104,14 +110,26 @@ export class LandmarkStrikeVelocity {
       const matched = candidate && nearestHand(candidate, poses) === pose ? candidate : undefined;
       const tips = FINGER_JOINTS.map(([base, joint, tip], finger): Tip => {
         const image = localImagePoint(points[tip], aspect);
+        const imageJoint = localImagePoint(points[joint], aspect);
         const depth = normal && worldPoints ? {
           joint: palmDepth(worldPoints[joint], worldPoints[base], normal),
           tip: palmDepth(worldPoints[tip], worldPoints[base], normal),
         } : undefined;
         const last = matched?.tips[finger];
         let motion: ApproachSegment[] = [];
+        let imageMotion: ApproachSegment[] = [];
         const lastContact = last?.lastContact ?? -Infinity;
-        if (depth && last?.depth && at > lastContact && at - elapsed >= lastContact) {
+        const contiguous = last && at > lastContact && at - elapsed >= lastContact;
+        if (contiguous && matched) {
+          const x = ((imageJoint.x - last.joint.x) * 0.75 + (image.x - last.image.x) * 0.25
+            - (wrist.x - matched.wrist.x)) * width;
+          const y = ((imageJoint.y - last.joint.y) * 0.75 + (image.y - last.image.y) * 0.25
+            - (wrist.y - matched.wrist.y)) * width;
+          if (Math.hypot(x, y) * 1000 <= MAX_IMAGE_SPEED * elapsed) {
+            imageMotion = appendApproach(last.imageMotion, { startMs: at - elapsed, endMs: at, x, y, z: 0 });
+          }
+        }
+        if (contiguous && depth && last.depth) {
           const jointDelta = depth.joint - last.depth.joint;
           const tipDelta = depth.tip - last.depth.tip;
           const maxDelta = REJECT_SPEED * elapsed / 1000;
@@ -123,11 +141,12 @@ export class LandmarkStrikeVelocity {
             const measured = agrees ? jointDelta * 0.75 + tipDelta * 0.25 : shared;
             const delta = jointDelta * tipDelta < 0 ? 0 : measured;
             motion = appendApproach(last.motion, {
-              startMs: at - elapsed, endMs: at, x: 0, y: 0, z: delta,
+              startMs: at - elapsed, endMs: at, x: 0, y: 0,
+              z: delta * width * (palm + last.palm) / 2,
             });
           }
         }
-        return { image, depth, motion, palm, lastContact };
+        return { image, joint: imageJoint, depth, motion, imageMotion, palm, lastContact };
       });
       return { side, wrist, palm, tips };
     });
@@ -155,12 +174,14 @@ export class LandmarkStrikeVelocity {
     }
     for (const { key, tip } of matches) {
       if (matches.some(other => other.key !== key && other.tip === tip)) continue;
-      const speed = previous.has(key) ? undefined : averageApproach(tip.motion, at, "depth");
+      const speed = previous.has(key) ? undefined
+        : averageApproach(tip.motion, at, "depth") || averageApproach(tip.imageMotion, at, "sheet");
       // Discard downstroke and held motion, including frames still in flight.
       tip.lastContact = at;
       tip.motion = [];
-      if (speed === undefined) continue;
-      const velocity = strikeVelocity(speed, NOISE_SPEED, MEDIUM_SPEED, STRONG_SPEED);
+      tip.imageMotion = [];
+      if (speed === undefined || speed === 0) continue;
+      const velocity = strikeVelocity(speed);
       velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
     }
     return velocities;

@@ -3,6 +3,7 @@ import { LandmarkStrikeVelocity, type LandmarkHand } from "./landmarkStrikeVeloc
 
 const STARTUP_TIMEOUT_MS = 30_000;
 const FRAME_TIMEOUT_MS = 1_000;
+const MAX_BITMAP_EDGE = 720;
 type Pending = {
   id: number;
   generation: number;
@@ -11,6 +12,16 @@ type Pending = {
   width: number;
   height: number;
 };
+function snapshotForLandmarks(canvas: HTMLCanvasElement) {
+  const scale = MAX_BITMAP_EDGE / Math.max(canvas.width, canvas.height);
+  if (scale >= 1) return createImageBitmap(canvas);
+  return createImageBitmap(canvas, {
+    resizeWidth: Math.max(1, Math.round(canvas.width * scale)),
+    resizeHeight: Math.max(1, Math.round(canvas.height * scale)),
+    resizeQuality: "low",
+  });
+}
+
 type Reply =
   | { type: "ready" }
   | { type: "error" }
@@ -31,7 +42,7 @@ export class LandmarkMotionPipeline {
 
   constructor(
     private createWorker = () => new Worker("/vision/hand-motion.worker.js"),
-    private snapshot = (canvas: HTMLCanvasElement) => createImageBitmap(canvas),
+    private snapshot = snapshotForLandmarks,
     private acquireWorker = (): (() => void) => acquireResource("workers"),
   ) {}
 

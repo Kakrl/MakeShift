@@ -6,7 +6,6 @@ import {
 import type { CameraSignature } from "./calibration";
 import { createTargetPressMatcher } from "./keyboardGeometry";
 import type { TargetContact } from "./keyboardGeometry";
-import { CAMERA_FALLBACK_VELOCITY, CAMERA_SOFT_VELOCITY } from "../../public/audio/strike-velocity.js";
 import { VisionFingerSpeed } from "./visionFingerSpeed";
 import { LandmarkMotionPipeline } from "./landmarkMotionPipeline";
 import {
@@ -284,17 +283,10 @@ export class VisionCameraPipeline {
         [key, contacts.map(({ point }) => point)])),
     );
     if (this.landmarks && sheetReady && sessionId && sessionId === pending.sessionId) {
-      for (const [key, approach] of this.landmarks.motion.atPress(pending.cameraTimeMs, presses)) {
-        const projected = velocities.get(key) ?? CAMERA_FALLBACK_VELOCITY;
-        // A stationary depth track adds no evidence about the strike. When
-        // both see motion, use depth as a small correction in either direction.
-        // Preserve extra depth range when the projected tip hardly moves.
-        if (approach <= CAMERA_SOFT_VELOCITY || projected === 1) continue;
-        const delta = approach - projected;
-        const correction = projected <= CAMERA_SOFT_VELOCITY
-          ? Math.min(0.3, delta * 0.6)
-          : Math.max(-0.06, Math.min(0.06, delta * 0.35));
-        velocities.set(key, projected + correction);
+      // Prefer observed 3D downstroke motion. A missing or late estimate
+      // leaves the same-frame Vision velocity in place without delaying playback.
+      for (const [key, velocity] of this.landmarks.motion.atPress(pending.cameraTimeMs, presses)) {
+        velocities.set(key, velocity);
       }
     }
     this.options.onFrame({

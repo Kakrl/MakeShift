@@ -1,4 +1,4 @@
-import { projectPoint, type Homography } from "./homography";
+import { invertHomography, projectPoint, type Homography } from "./homography";
 import { MARKER_HEIGHT_MM } from "./keyboardGeometry";
 import { keyboardWidthMm, MARKER_INSET_MM, paperOctaves, type KeyboardLayout } from "./keyboardLayout";
 import type { Point } from "./types";
@@ -8,9 +8,6 @@ const MIN_SAMPLE_MS = 5;
 const MAX_SAMPLE_MS = 100;
 const MAX_TRACK_SPEED = 650;
 const AMBIGUITY_MM = 2;
-const SOFT_SPEED = 25;
-const MEDIUM_SPEED = 100;
-const STRONG_SPEED = 180;
 
 type Sample = { point: Point; sheet: Point; motion: ApproachSegment[] };
 type Frame = {
@@ -79,17 +76,25 @@ export class VisionFingerSpeed {
     if (!previous || previous.revision !== revision || previous.sessionId !== sessionId) return velocities;
     const elapsed = cameraTimeMs - previous.cameraTimeMs;
     if (elapsed < MIN_SAMPLE_MS || elapsed > MAX_SAMPLE_MS) return velocities;
+    const sheetToFrame = invertHomography(frameToSheet);
+    if (!sheetToFrame) return velocities;
     const limit = MAX_TRACK_SPEED * elapsed / 1000;
     for (const tip of tips) {
       // Vision IDs are frame-local. Match in both directions and track motion
       // independently of the contact flag, which can change during an approach.
       const match = nearestTip(tip.sheet, previous.tips, limit);
       if (!match || nearestTip(match.sheet, tips, limit) !== tip) continue;
+      // Reproject the previous sheet position through the current camera
+      // geometry so measured pixels describe finger motion on the sheet.
+      const previousPixel = projectPoint(sheetToFrame, {
+        x: match.sheet.x / this.spanMm, y: match.sheet.y / MARKER_HEIGHT_MM,
+      });
+      if (!previousPixel) continue;
       tip.motion = appendApproach(match.motion, {
         startMs: previous.cameraTimeMs,
         endMs: cameraTimeMs,
-        x: tip.sheet.x - match.sheet.x,
-        y: tip.sheet.y - match.sheet.y,
+        x: tip.point.x - previousPixel.x,
+        y: tip.point.y - previousPixel.y,
         z: 0,
       });
     }
@@ -102,7 +107,7 @@ export class VisionFingerSpeed {
           ? undefined : averageApproach(tip.motion, cameraTimeMs, "sheet");
         tip.motion = [];
         if (speed === undefined) continue;
-        const velocity = strikeVelocity(speed, SOFT_SPEED, MEDIUM_SPEED, STRONG_SPEED);
+        const velocity = strikeVelocity(speed);
         velocities.set(key, Math.max(velocity, velocities.get(key) ?? 0));
       }
     }
