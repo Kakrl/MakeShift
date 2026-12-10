@@ -455,6 +455,36 @@ it("preserves live onset velocity in audio and MIDI with the strike diagnostics 
   expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([30, 85]);
 });
 
+it("plays new camera notes at full velocity while the Sound switch is off", async () => {
+  await start();
+  await click(button("Sound on, volume"));
+  const velocity = host.querySelector<HTMLButtonElement>('#camera-velocity[role="switch"]')!;
+  expect(velocity.getAttribute("aria-checked")).toBe("true");
+
+  fixtures.keyVelocities.set(0, 0.3);
+  await keys(0);
+  await click(velocity);
+  expect(velocity.getAttribute("aria-checked")).toBe("false");
+  expect(localStorage.getItem("makeshift:camera-velocity:v1")).toBe("false");
+  await advance(20);
+  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.3);
+  expect(browserAudio.noteOff).not.toHaveBeenCalled();
+
+  await keys();
+  await keys(0, 4);
+  expect(vi.mocked(browserAudio.noteOn).mock.calls).toEqual([[48, 0.3], [48, 1], [52, 1]]);
+  await advance(20);
+  await keys();
+  await click(velocity);
+  await keys(0, 4);
+  expect(vi.mocked(browserAudio.noteOn).mock.calls.slice(-2)).toEqual([[48, 0.3], [52, 0.42]]);
+
+  await advance(20);
+  await keys();
+  await click(button("Stop recording"));
+  expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([30, 100, 100, 30, 42]);
+});
+
 it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after a new scan", async (octaves) => {
   await start();
   await keys(0);

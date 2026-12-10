@@ -1,5 +1,19 @@
 # MakeShift Testing
 
+## Velocity switch and single Octaves control
+
+The Home integration test switches Velocity off during a held note, then
+checks new measured and unmeasured strikes at 100% in audio and the recorder.
+Turning Velocity back on restores the measured value and the 42% fallback on
+new strikes. All 1,058 Vitest tests passed, along with lint, TypeScript, 42
+contrast checks and the production build.
+
+Chrome 158.0.8127.108 passed `test:keyboard-layout-browser` on the production
+build with a fake camera. It loaded legacy preferences and a profile with
+mismatched paper counts, then verified one to three octaves, persistence and
+Lowest C bounds. All ten frontend browser suites listed in `AGENTS.md` passed
+using local Chrome, including Selenium navigation and accessibility checks.
+
 ## Strike diagnostics removal (PR #349)
 
 The camera panel no longer offers the Strike diagnostics control or readout.

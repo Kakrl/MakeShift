@@ -155,11 +155,11 @@ pitch conversion is `startingMidi + chromaticOffset`. After the shadow detector
 confirms a press, the camera client matches it to a fingertip from the optional
 MediaPipe worker and uses recent motion already available. The two workers share
 the captured frame, with at most one request outstanding per worker. A late,
-missing or ambiguous landmark estimate leaves the contact-frame Vision estimate
-in place. When neither is usable, note-on uses a quiet 0.42 fallback.
+missing or ambiguous landmark estimate uses a 0.42 fallback with
+**Velocity** enabled. Turning **Velocity** off sets new camera notes to 1.0.
 Audio dispatch precedes React drawing,
-MIDI and accepted-pitch feedback. Paper and keyboard octave counts must match
-because Vision currently accepts only one octave parameter.
+MIDI and accepted-pitch feedback. Home's **Octaves** setting supplies the
+single count Vision uses for printed geometry and playable keys.
 
 ## Event and clock contract
 

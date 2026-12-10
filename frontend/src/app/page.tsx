@@ -49,6 +49,7 @@ const MIN_TEMPO = 20;
 const MAX_TEMPO = 300;
 const SETTINGS_NAME = "playback-settings";
 const SETTINGS_VERSION = 1;
+const VELOCITY_SETTING = "camera-velocity";
 type PlaybackSettings = { tempo: number; meter?: unknown };
 const DEFAULT_SETTINGS: PlaybackSettings = { tempo: 60 };
 
@@ -138,6 +139,7 @@ export default function Home() {
   const [session] = useState(() => new LiveSession(browserAudio));
   const [liveStatus, setLiveStatus] = useState(session.status);
   const [activePitches, setActivePitches] = useState<ReadonlySet<number>>(new Set());
+  const [velocityEnabled, setVelocityEnabled] = useState(true);
   const [recorder] = useState(createRecorder);
   const [pitchError, setPitchError] = useState(false);
   const recordingsLibraryRef = useRef<RecordingsLibraryHandle | null>(null);
@@ -258,6 +260,8 @@ export default function Home() {
       setMeter(restored);
       setNumeratorDraft(String(restored.numerator));
       setSettingsLoaded(true);
+      setVelocityEnabled(readStored(VELOCITY_SETTING, 1, true,
+        (value): value is boolean => typeof value === "boolean"));
       const dev = isDevMode();
       setDevMode(dev);
       // Show welcome modal only on the very first visit. Arriving from a
@@ -645,6 +649,7 @@ export default function Home() {
               session={session}
               videoRef={videoRef}
               enabled={canPlay && liveStatus.state === "playing"}
+              velocityEnabled={velocityEnabled}
               activePitches={activePitches}
             />
             <CameraStatusOverlay />
@@ -712,6 +717,23 @@ export default function Home() {
                     : <ChevronIcon />}
                 >
                   <VolumeControl className="w-[240px]" />
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <label htmlFor="camera-velocity" className="ms-label">Velocity</label>
+                    <button
+                      id="camera-velocity"
+                      type="button"
+                      role="switch"
+                      aria-checked={velocityEnabled}
+                      className="ms-switch"
+                      onClick={() => {
+                        const next = !velocityEnabled;
+                        setVelocityEnabled(next);
+                        writeStored(VELOCITY_SETTING, 1, next);
+                      }}
+                    >
+                      <span />
+                    </button>
+                  </div>
                   <Link href="/audio" className="mt-3 inline-block text-[14px] text-ink-muted underline underline-offset-2">Test sound</Link>
                 </Popover>
               </div>

@@ -65,12 +65,10 @@ Select **Allow** whenever your browser asks for camera access.
 Home sets up the keyboard. There is no separate setup page.
 
 1. Select the octave button next to **Lowest C** to open **Keyboard**.
-2. Choose how many **Octaves** you want to play. An octave is the 8 white
-   keys from one C to the next C, the same keys as one printed sheet.
-3. Set **Paper octaves** to match your printed keyboard: one for the
-   starter sheet, plus one for each extension sheet you added. Each
-   extension shares its first C with the last C of the sheet before it.
-4. To reuse a setup, pick it from **Profile**. Select **Save profile**
+2. Set **Octaves** to match your printed keyboard. Count one for the starter
+   sheet and one for each extension. Each sheet spans from one C to the next
+   and shares its first C with the previous sheet when joined.
+3. To reuse a setup, pick it from **Profile**. Select **Save profile**
    to name the current one.
 
 If the camera shows **Too dark** or **Too bright**, change the lighting
@@ -80,7 +78,7 @@ until the message goes away.
 
 Remove your hands and other objects, keep all four markers in view, and
 select **Scan keyboard**. Scan again after a reload, a camera change, or a
-change to **Octaves**, **Paper octaves** or the paper fit. After the first scan, MakeShift re-checks the
+change to **Octaves**. After the first scan, MakeShift re-checks the
 paper every 10 seconds while your hands are off it.
 
 Once **Turn on sound** becomes available, select it or press **A**.
@@ -91,6 +89,9 @@ held keys again after switching.
 
 Press and release inside the striped rectangles to play notes. You should
 hear sound and see visual feedback for detected presses.
+
+Turn off **Velocity** in the Sound menu to play each new camera note at full
+strike velocity. Use the volume slider to set the overall loudness.
 
 ### 3. Record your playing
 

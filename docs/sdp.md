@@ -83,11 +83,9 @@ automated and physical verification remain pending (see
 [the black-key plan](black_keys_plan.md)).
 
 The actual-size starter/extension PDFs preserve marker IDs 0–3 and use a
-23.5 mm white-key pitch. Paper coverage is explicitly declared in calibration;
-the same four IDs cannot measure millimeters or identify page count. An
-undersized declared assembly blocks calibration until an explicit override,
-which preserves key pitch and extends the selected keyboard beyond paper.
-Physical layout changes clear saved Vision setup calibration and release notes.
+23.5 mm white-key pitch. Set **Octaves** to match the assembled sheets. That
+count drives both Vision geometry and playable range because the marker IDs
+are shared across layouts. Octave changes release notes and require a new scan.
 #288 moves **Lowest C** to Home. Pitch changes release held notes while
 preserving calibration and live tracking, and are locked through count-in and
 recording. Saved takes retain their original pitches.
@@ -274,5 +272,6 @@ alignment and paired accuracy and onset measurements.
 
 Requirement 2.4 includes an onset velocity estimated from MediaPipe hand
 landmarks. Vision confirms the key press. Audio and MIDI capture use the
-MediaPipe estimate or a fixed default on the confirmed press frame. Physical dynamic range and reliability
-across camera angles remain verification targets.
+MediaPipe estimate or a 0.42 fallback with **Velocity** enabled. With the
+option off, each new camera strike uses 1.0 for audio and MIDI. Physical
+dynamic range and reliability across camera angles remain verification targets.

@@ -19,7 +19,7 @@ docs/cv_local_plan.md
 frontend/test-results/
 backend/test-results/
 backend/src/CV/cases/*.png
-
+presentation
 .vscode
 
 # Vitest cache under the external frontend test root

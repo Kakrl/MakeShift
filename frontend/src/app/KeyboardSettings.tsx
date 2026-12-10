@@ -2,14 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "./ConfirmDialog";
-import { paperFits, paperOctaves, sameLayout, startingNotes, type KeyboardLayout } from "../cv/keyboardLayout";
+import { startingNotes } from "../cv/keyboardLayout";
 import { saveKeyboardLayout } from "../lib/keyboardSettings";
 import {
   PROFILE_NAME_MAX,
   cleanName,
   deleteProfile,
   listProfiles,
-  profileLayout,
   renameProfile,
   saveProfile,
   type CalibrationProfile,
@@ -30,7 +29,7 @@ function profileError(result: Exclude<ProfileResult, { ok: true }>): string {
   }
 }
 
-/** Octaves, paper and saved profiles; moved from the Calibration page (#312). */
+/** Octaves and saved keyboard profiles. */
 export default function KeyboardSettings({ disabled = false }: { disabled?: boolean }) {
   const layout = useKeyboardLayout();
   const [profiles, setProfiles] = useState<CalibrationProfile[]>([]);
@@ -47,18 +46,14 @@ export default function KeyboardSettings({ disabled = false }: { disabled?: bool
   }, []);
 
   const selected = profiles.find(
-    (p) => p.id === selectedProfileId && sameLayout(profileLayout(p), layout),
+    (p) => p.id === selectedProfileId && p.octaves === layout.octaves && p.startingNote === layout.startingMidi,
   ) ?? null;
-  const fits = paperFits(layout);
-  const paper = paperOctaves(layout);
 
-  function changeLayout(patch: Partial<KeyboardLayout>): boolean {
+  function changeLayout(octaves: number, lowestC = layout.startingMidi): boolean {
     setStatus(null);
     setAlert(null);
-    const octaves = patch.octaves ?? layout.octaves;
-    const startingMidi = Math.min(patch.startingMidi ?? layout.startingMidi, startingNotes(octaves).at(-1)!);
-    const result = saveKeyboardLayout({ ...layout, paperOctaves: paper,
-      paperFitOverride: false, ...patch, octaves, startingMidi, whiteKeys: octaves * 7 + 1 });
+    const startingMidi = Math.min(lowestC, startingNotes(octaves).at(-1)!);
+    const result = saveKeyboardLayout({ octaves, startingMidi, whiteKeys: octaves * 7 + 1 });
     if (!result.ok) setAlert("Could not save keyboard settings. Enable browser storage and retry.");
     return result.ok;
   }
@@ -68,13 +63,7 @@ export default function KeyboardSettings({ disabled = false }: { disabled?: bool
     setSelectedProfileId(id);
     const profile = profiles.find((p) => p.id === id);
     if (!profile) return;
-    const target = profileLayout(profile);
-    const loaded = sameLayout(target, layout) || changeLayout({
-      octaves: target.octaves,
-      startingMidi: target.startingMidi,
-      paperOctaves: paperOctaves(target),
-      paperFitOverride: !!target.paperFitOverride,
-    });
+    const loaded = changeLayout(profile.octaves, profile.startingNote);
     if (loaded) setStatus(`Loaded "${profile.name}".`);
   }
 
@@ -116,9 +105,6 @@ export default function KeyboardSettings({ disabled = false }: { disabled?: bool
     if (finish(deleteProfile(selected.id), (p) => `Deleted "${p.name}".`)) setSelectedProfileId("");
   }
 
-  const fitAlert = fits ? null
-    : `It does not fit ${paper} octave${paper === 1 ? "" : "s"} of paper. ${layout.paperFitOverride ? "It will go past the edge." : "Add more, or tick the box."}`;
-
   return (
     <div className="flex w-[260px] flex-col gap-3">
       <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
@@ -128,23 +114,13 @@ export default function KeyboardSettings({ disabled = false }: { disabled?: bool
           {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <label htmlFor="octave-count" className="ms-label">Octaves</label>
-        <select id="octave-count" aria-describedby="octave-help" disabled={disabled} value={layout.octaves} onChange={(e) => changeLayout({ octaves: Number(e.target.value) })} className="ms-input w-full py-1.5">
-          {OCTAVE_OPTIONS.map((o) => <option key={o}>{o}</option>)}
-        </select>
-        <label htmlFor="paper-octaves" className="ms-label">Paper octaves</label>
-        <select id="paper-octaves" aria-describedby="octave-help" disabled={disabled} value={paper} onChange={(e) => changeLayout({ paperOctaves: Number(e.target.value) })} className="ms-input w-full py-1.5">
+        <select id="octave-count" aria-describedby="octave-help" disabled={disabled} value={layout.octaves} onChange={(e) => changeLayout(Number(e.target.value))} className="ms-input w-full py-1.5">
           {OCTAVE_OPTIONS.map((o) => <option key={o}>{o}</option>)}
         </select>
       </div>
       <p id="octave-help" className="text-[13px] leading-snug text-ink-muted">
-        An octave is the 8 white keys from one C to the next. Octaves is how many you play. Paper octaves is how many sheets you laid out: the starter is 1, and each extension adds 1.
+        An octave is the 8 white keys from one C to the next. Match your printed sheets. The starter is 1, and each extension adds 1.
       </p>
-      {!fits && (
-        <label className="flex items-start gap-2 text-[13px] leading-snug text-ink">
-          <input type="checkbox" disabled={disabled} className="mt-0.5 accent-(--color-focus)" checked={!!layout.paperFitOverride} onChange={(e) => changeLayout({ paperFitOverride: e.target.checked })} />
-          Allow the full keyboard to extend beyond my paper
-        </label>
-      )}
       {draft ? (
         <form
           key={draft.mode}
@@ -178,7 +154,7 @@ export default function KeyboardSettings({ disabled = false }: { disabled?: bool
           )}
         </div>
       )}
-      {(alert ?? fitAlert) && <p role="alert" className="text-[13px] leading-snug text-danger">{alert ?? fitAlert}</p>}
+      {alert && <p role="alert" className="text-[13px] leading-snug text-danger">{alert}</p>}
       {status && <p role="status" className="text-[13px] leading-snug text-ink-muted">{status}</p>}
       {confirm && (
         <ConfirmDialog

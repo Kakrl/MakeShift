@@ -110,13 +110,10 @@ choices are restricted so the highest key never exceeds MIDI 127. If increasing
 the range would exceed the limit, the starting C moves to the highest valid C
 automatically.
 
-When the selected range exceeds the assembled paper, calibration warns and
-blocks advancement until you add sheets or explicitly allow the full range to
-extend beyond the paper. Override preserves key size and all selected pitches;
-it does not squeeze extra octaves onto one sheet. Paper size is declared by the
-user: identical marker IDs cannot independently prove how many pages are present.
-Changing the playable octave count, paper count or override clears saved calibration
-records, releases active notes and requires a fresh calibration and audio start.
+Set **Octaves** to the number of printed octaves you assembled. The marker IDs
+are shared across layouts, so Vision uses that selection for the marker span
+and playable keys. Changing **Octaves** releases active notes and requires a
+fresh scan and audio start.
 
 ## Regeneration and verification
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react";
 import { DEBUG_FLAGS, isDevMode } from "../debugFlags";
 import type { LiveSession } from "../events/liveSession";
 import { createChromaticKeyProducer } from "../events/chromaticKeyProducer";
@@ -21,11 +21,13 @@ export default function CVOverlayCoordinator({
   videoRef,
   session,
   enabled = false,
+  velocityEnabled = true,
   activePitches,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   session: LiveSession;
   enabled?: boolean;
+  velocityEnabled?: boolean;
   activePitches: ReadonlySet<number>;
 }) {
   const layout = session.layout;
@@ -45,6 +47,7 @@ export default function CVOverlayCoordinator({
     () => createChromaticKeyProducer(session),
     [session],
   );
+  const isVelocityEnabled = useEffectEvent(() => velocityEnabled);
 
   useEffect(() => {
     let revision: number | null = null;
@@ -94,7 +97,7 @@ export default function CVOverlayCoordinator({
         if (valid && next.referenceReady && next.homographyReady) {
           session.observeTracking();
           // Frame observation time and session identity were captured before worker processing.
-          producer(next.pressedKeys, timestampMs, sessionId, velocities);
+          producer(next.pressedKeys, timestampMs, sessionId, velocities, isVelocityEnabled());
         }
         homographyRef.current = next.geometry?.sheetToFrame ?? null;
         // Musical delivery above never waits for this drawing snapshot.
