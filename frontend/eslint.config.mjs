@@ -27,6 +27,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "test-results/**",
     "public/vision/makeshift-vision*",
+    "public/vision/mediapipe/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

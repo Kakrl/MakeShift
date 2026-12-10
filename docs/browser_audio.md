@@ -326,11 +326,16 @@ levels before bass shaping, not universal perceived loudness. It never adjusts
 one held note's gain in response to other active voices. Near-silent leading
 frames are skipped at 0.2% of recording peak with a 1 ms margin.
 
-The sampler uses a `velocity ** 1.5` base curve. Above velocity 0.6, a quadratic
-emphasis increases the strike gain multiplier to 2.1 at velocity 0.95. Audio
-check's Loud A4 and a full-strength Vision contact both send velocity 0.95.
-That renders A4 at about three times the previous test tone's amplitude at
-equal master volume. Shared events and MIDI recording keep the normalized
+The sampler scales amplitude with the square of normalized velocity (#346).
+Audio check's Loud A4 and a full-strength camera strike both send velocity 1.
+The sampler applies an additional 2× gain (+6.02 dB) to live playing,
+recording playback and Audio check. At equal master settings, Loud A4 is
+4× its pre-#346 amplitude below the output protection thresholds. Audio check's
+Soft A4 uses the camera's quietest velocity (0.15) and renders at 2.25% of
+Loud A4's amplitude. A velocity of 0.90 renders at 81% of peak amplitude
+before output protection.
+The stereo-linked peak protection and compressor
+still limit loud mixes. Shared events and MIDI recording use the normalized
 velocity from the producer. The single recorded dynamic layer changes
 amplitude with velocity and retains the same source timbre. Multi-layer
 samples, pedal resonance, release-noise samples and reverb remain future work.
@@ -425,10 +430,12 @@ remembered as suppressed until keyup, for both Hold and Toggle.
 
 ## Piano volume (#228)
 
-For new webcam notes, Vision's confirmed tip anchor can carry an estimated
-onset velocity. Audio and MIDI capture use that same value, with 0.45 as a
-fallback when the motion estimate is unavailable. Held notes keep their
-onset velocity, and playback uses the velocities saved in the recording.
+For new webcam notes, the confirmed target uses the matched fingertip's
+MediaPipe onset velocity. Audio and MIDI capture use that same value, with
+0.42 as a fallback when MediaPipe has no usable motion estimate. Live hits
+on the same key within 250 ms of the preceding hit reuse the run's first
+velocity. Held notes keep their onset velocity. Playback uses the velocities
+saved in the recording.
 See [the camera integration](cv_wasm.md) for the speed mapping and limitations.
 
 Home and the Songs dialog share a labeled native keyboard slider (0–100%).

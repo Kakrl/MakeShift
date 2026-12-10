@@ -43,11 +43,13 @@ is not saved. Older saved toggle values are ignored while retaining valid tempo.
 
 ## Vision CV and calibration
 
-Home and calibration use `src/cv/visionCameraPipeline.ts` to send fresh camera
-pixels to `public/vision/vision.worker.mjs`. Native Vision owns marker scanning,
+Home uses `src/cv/visionCameraPipeline.ts` to send fresh camera pixels to
+`public/vision/vision.worker.mjs`. Native Vision owns marker scanning,
 reference geometry, finger/shadow contact detection and chromatic key lookup.
-`prepare-vision.mjs` verifies and copies the tracked native WASM bundle before
-build/dev. No MediaPipe model, external CV CDN or OpenCV.js package is required.
+The optional MediaPipe worker supplies strike velocity from recent fingertip
+motion. `prepare-vision.mjs` verifies and copies the native WASM bundle and
+copies the pinned MediaPipe runtime before dev/build. Both workers and the
+hand landmark model are served locally. See [MediaPipe attribution](public/models/NOTICE.md).
 
 Calibration has setup, lighting and empty-keyboard reference steps. It saves a
 version 2 setup record; Home owns a separate worker and needs a new **Scan

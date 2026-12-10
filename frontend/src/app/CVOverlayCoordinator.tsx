@@ -84,8 +84,10 @@ export default function CVOverlayCoordinator({
         contacts,
       }) => {
         if (disposed) return;
-        if (revision !== null && next.referenceRevision !== revision)
+        if (revision !== null && next.referenceRevision !== revision) {
           producer([], timestampMs, sessionId);
+          producer.clearRepeatHistory();
+        }
         revision = next.referenceRevision;
         const corners = next.geometry?.markerCenters ?? null;
         const valid = session.observeSheet(observedCamera, corners);

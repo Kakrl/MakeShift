@@ -251,8 +251,9 @@ volume control shared by live notes and recording playback. Smooth gain and
 post-render compression preserve note data, register balance and velocity
 data while controlling peaks. #315 maps 50% to unity and 100% to twice the
 signal before peak protection and compression. Loud A4 shares the strongest
-Vision strike velocity and uses the same sampled-piano gain curve. Master
-volume scales the mix and recorded velocities retain their original values.
+camera strike velocity and uses the same sampled-piano gain curve. #346
+adds a 2× gain increase over the preceding piano build. Master volume
+scales the mix and recorded velocities retain their original values.
 VOL-01 covers UI/storage, VOL-02 owner routing
 and lifecycle, VOL-03 decoded PCM/keyboard verification, and VOL-04 speaker and
 headphone listening. No physical latency or acoustic distortion pass is implied
@@ -314,8 +315,13 @@ three-step Vision setup flow and version 2 camera/layout/geometry record.
 Hand-depth capture is removed; saved setup never restores a worker reference.
 Requirements 2.1/2.4 retain intentional contact and dynamics targets. Vision
 provides projected fingertip-speed onset estimates and a fallback for
-missing history (2.4.1). Physical soft/fast separation remains pending
-(2.4.2). Replay uses explicit
+missing history (2.4.1). The #346 hybrid keeps Vision contact confirmation and
+matches it to timestamped MediaPipe motion that is already available. The
+contact-frame Vision estimate covers stale, missing, or ambiguous MediaPipe
+results. If both are missing, velocity falls back to 0.42. See
+[the velocity contract](cv_wasm.md#frontend-worker-integration) and MP-VEL-01 through
+MP-VEL-03. Physical soft/fast separation and latency remain pending (2.4.2,
+2.3). Replay uses explicit
 empty reference frames and chromatic labels, and rejects old sidecars until
 reviewed/migrated. Coverage maps to existing 1.1.2, 1.1.4, 1.1.6, 6.2.1,
 6.2.2, CV-VIDEO-01 and VISION-REPLAY-01 rows. Historical legacy tests are retired

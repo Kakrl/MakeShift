@@ -11,6 +11,7 @@ import {
 } from "../../frontend/public/audio/sampled-piano.js";
 import { loadPianoSamples } from "../../frontend/src/app/audio/pianoSamples";
 import { volumeGain } from "../../frontend/src/app/audio/volume";
+import { strikeVelocity } from "../../frontend/src/cv/strikeApproach";
 
 function buffer(rate = 48000, note = 69, duration = 0.5) {
   const left = Float32Array.from(
@@ -58,15 +59,36 @@ describe("piano volume and strike dynamics (#315)", () => {
     expect(rms(maximum) / rms(baseline)).toBeCloseTo(2, 6);
     expect(boosted.voices.find(v => v.press)?.gain).toBe(normal.voices.find(v => v.press)?.gain);
   });
-  it("retains the soft and medium curve and increases gain through the loud end", () => {
-    let previousGain = 0;
-    for (const velocity of [0.25, 0.45, 0.6, 0.65, 0.75, 0.85, 0.95, 1]) {
-      const { gain } = start(48000, 69, velocity).voices[0];
-      if (velocity <= 0.6) expect(gain).toBeCloseTo(velocity ** 1.5, 10);
-      expect(gain).toBeGreaterThan(previousGain);
-      previousGain = gain;
+  it("doubles the preceding piano gain across the strike curve and preserves velocity order", () => {
+    const previousLoudA4 = start(48000, 69, 0.95);
+    previousLoudA4.voices[0].gain = 2.1 * 0.95 ** 1.5;
+    const previousLevel = rms(render(previousLoudA4).left);
+    const peakLevel = rms(render(start(48000, 69, 1)).left);
+    expect(peakLevel / previousLevel).toBeCloseTo(4, 6);
+    for (const velocity of [0.15, 0.42, 0.6, 0.9, 1]) {
+      const preceding = start(48000, 69, velocity);
+      preceding.voices[0].gain = 2 * (2.1 * 0.95 ** 1.5) * velocity ** 2;
+      const level = rms(render(start(48000, 69, velocity)).left);
+      expect(level / rms(render(preceding).left)).toBeCloseTo(2, 6);
+      expect(level / peakLevel).toBeCloseTo(velocity ** 2, 6);
     }
   });
+  it("renders distinct, increasing levels over the camera's entire usable velocity range", () => {
+    const piano = new SampledPiano(48000, bank());
+    const levels = Array.from({ length: 63 }, (_, index) => {
+      const session = index + 1;
+      const velocity = strikeVelocity((1 + index / 2) * 40);
+      piano.handle({ type: "reset", session });
+      piano.handle({ type: "note-on", session, press: 1, note: 69, velocity });
+      return rms(render(piano).left);
+    });
+    const peak = levels.at(-1)!;
+    expect(levels[0] / peak).toBeCloseTo(0.0225, 7);
+    expect(levels[19] / peak).toBeCloseTo(0.9188679245283019 ** 2, 7);
+    expect(levels[38] / peak).toBeCloseTo(0.9773584905660377 ** 2, 7);
+    expect(levels.every((level, index) => index === 0 || level > levels[index - 1])).toBe(true);
+  });
+
   it("scales downward, mutes held notes and processes audio-rate changes without changing strike velocity", () => {
     const reference = start(48000, 60, 0.3), piano = start(48000, 60, 0.3);
     const baseline = new Float32Array(4800), changed = new Float32Array(4800);
@@ -75,7 +97,7 @@ describe("piano volume and strike dynamics (#315)", () => {
     piano.render(changed, new Float32Array(4800), ramp);
     expect(rms(changed.subarray(0, 2400)) / rms(baseline.subarray(0, 2400))).toBeCloseTo(0.25, 6);
     expect(changed.subarray(2400).every(x => x === 0)).toBe(true);
-    expect(piano.voices.find(v => v.press)?.gain).toBeCloseTo(0.3 ** 1.5, 10);
+    expect(piano.voices.find(v => v.press)?.gain).toBe(reference.voices.find(v => v.press)?.gain);
   });
 });
 

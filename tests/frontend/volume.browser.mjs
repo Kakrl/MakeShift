@@ -102,6 +102,17 @@ try {
       }
       rows.push({ note, inputBoost, softInputBoost, baseline, maximum, softBaseline, softMaximum });
     }
+    // The same sampler at half master gain reconstructs the preceding #346
+    // signal at the default setting before it enters peak protection.
+    const previousLoudA4 = await render([69], 1, DEFAULT_VOLUME / 2);
+    const loudA4 = await render([69], 1, DEFAULT_VOLUME);
+    const loudA4Boost = {
+      input: loudA4.inputRms / previousLoudA4.inputRms,
+      output: loudA4.rms / previousLoudA4.rms,
+      peak: loudA4.peak,
+    };
+    if (Math.abs(loudA4Boost.input - 2) >= 0.0001 || loudA4Boost.output <= 1 || loudA4Boost.peak >= 1)
+      throw Error(`Full-strength A4 failed boost or peak headroom: ${JSON.stringify(loudA4Boost)}`);
     const chords = [];
     for (const notes of [...Array.from({ length: 128 }, (_, note) => Array(10).fill(note)), [36, 40, 43, 48, 52, 55, 60, 64, 67, 72]]) {
       const chord = await render(notes, 1, MAX_VOLUME, true);
@@ -132,7 +143,7 @@ try {
       owner.setVolume(MAX_VOLUME); await wait(100);
       if (peak() <= 0) throw Error("Held worklet note did not resume");
     } finally { await owner.close(); }
-    return { rows, chordCases: chords.length, chordPeak: Math.max(...chords.map(c => c.peak)), muted, ramped, liveWorklet: "held-note volume/mute/unmute passed", rate, browser: navigator.userAgent, scale: { defaultLevel: DEFAULT_VOLUME, maxLevel: MAX_VOLUME, maxGain } };
+    return { rows, loudA4Boost, chordCases: chords.length, chordPeak: Math.max(...chords.map(c => c.peak)), muted, ramped, liveWorklet: "held-note volume/mute/unmute passed", rate, browser: navigator.userAgent, scale: { defaultLevel: DEFAULT_VOLUME, maxLevel: MAX_VOLUME, maxGain } };
   }, { volume, audio });
   const { defaultLevel, maxLevel, maxGain } = result.scale;
   const stepBelowMax = String(maxLevel - 1);

@@ -25,4 +25,14 @@ for (const name of names) {
 await mkdir(destination, { recursive: true });
 for (const name of [...names, "build-info.json"])
   await copyFile(new URL(name, source), new URL(name, destination));
-console.info("Prepared verified Vision WASM assets in public/vision");
+const mediaPipe = new URL("../node_modules/@mediapipe/tasks-vision/", import.meta.url);
+const mediaPipeOutput = new URL("mediapipe/", destination);
+await mkdir(mediaPipeOutput, { recursive: true });
+await copyFile(new URL("vision_bundle.mjs", mediaPipe), new URL("vision_bundle.mjs", mediaPipeOutput));
+for (const variant of ["vision_wasm_internal", "vision_wasm_nosimd_internal"]) {
+  for (const extension of ["js", "wasm"]) {
+    const name = `${variant}.${extension}`;
+    await copyFile(new URL(`wasm/${name}`, mediaPipe), new URL(name, mediaPipeOutput));
+  }
+}
+console.info("Prepared verified Vision and local MediaPipe assets in public/vision");
