@@ -15,7 +15,8 @@ import {
   type CalibrationProfile,
   type ProfileResult,
 } from "../lib/calibrationProfiles";
-import { useKeyboardLayout } from "./useKeyboardLayout";
+import { useKeyboardLayout, useVelocityEnabled } from "./useKeyboardLayout";
+import { saveVelocityEnabled } from "../lib/velocitySetting";
 
 const OCTAVE_OPTIONS = [1, 2, 3];
 
@@ -33,6 +34,7 @@ function profileError(result: Exclude<ProfileResult, { ok: true }>): string {
 /** Octaves, paper and saved profiles; moved from the Calibration page (#312). */
 export default function KeyboardSettings({ disabled = false }: { disabled?: boolean }) {
   const layout = useKeyboardLayout();
+  const velocity = useVelocityEnabled();
   const [profiles, setProfiles] = useState<CalibrationProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
   const [draft, setDraft] = useState<{ mode: "save" | "rename"; name: string } | null>(null);
@@ -139,6 +141,22 @@ export default function KeyboardSettings({ disabled = false }: { disabled?: bool
       <p id="octave-help" className="text-[13px] leading-snug text-ink-muted">
         An octave is the 8 white keys from one C to the next. Octaves is how many you play. Paper octaves is how many sheets you laid out: the starter is 1, and each extension adds 1.
       </p>
+      <div className="flex items-center justify-between gap-3">
+        <label id="velocity-label" htmlFor="velocity" className="ms-label">Velocity</label>
+        <button
+          id="velocity"
+          type="button"
+          role="switch"
+          aria-labelledby="velocity-label"
+          aria-checked={velocity}
+          className="ms-switch"
+          onClick={() => {
+            if (!saveVelocityEnabled(!velocity).ok) setAlert("Could not save keyboard settings. Enable browser storage and retry.");
+          }}
+        >
+          <span />
+        </button>
+      </div>
       {!fits && (
         <label className="flex items-start gap-2 text-[13px] leading-snug text-ink">
           <input type="checkbox" disabled={disabled} className="mt-0.5 accent-(--color-focus)" checked={!!layout.paperFitOverride} onChange={(e) => changeLayout({ paperFitOverride: e.target.checked })} />

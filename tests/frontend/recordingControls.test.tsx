@@ -117,6 +117,7 @@ import { browserAudio } from "../../frontend/src/app/audio/audioEngine";
 import Home from "../../frontend/src/app/page";
 import Coordinator from "../../frontend/src/app/CVOverlayCoordinator";
 import { loadKeyboardLayout, saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
+import { saveVelocityEnabled } from "../../frontend/src/lib/velocitySetting";
 import { getPlayAlong } from "../../frontend/src/app/midi/playAlong";
 
 let root: Root;
@@ -436,7 +437,15 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
 });
 
+it("plays the fixed velocity while Velocity is off by default", async () => {
+  await start();
+  fixtures.keyVelocities.set(0, 0.95);
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.42);
+});
+
 it("preserves live onset velocity in audio and MIDI with the strike diagnostics removed", async () => {
+  expect(saveVelocityEnabled(true).ok).toBe(true);
   await start();
   expect([...host.querySelectorAll("button")].some(button => button.textContent?.trim() === "Strike diagnostics")).toBe(false);
   expect(host.querySelector("[data-strike-diagnostics]")).toBeNull();
