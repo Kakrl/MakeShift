@@ -229,7 +229,7 @@ async function waitForTourStill(driver) {
 }
 
 const TOUR = [
-  ["setup", ["print", "camera", "scan", "sound"]],
+  ["setup", ["print", "camera", "camera", "scan", "sound"]],
   ["record", ["record", "stop", "recordings"]],
   ["pedals", ["pedals", "pedal-keys", "camera"]],
 ];
@@ -261,6 +261,7 @@ async function checkTutorial(viewport) {
     };
     // A first visit skips the menu and starts Set up.
     await openTour("/tutorial");
+    await press("Next");
     await press("Next");
     await press("Next");
     await cardStill();
