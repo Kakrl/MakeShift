@@ -44,7 +44,7 @@ it separates existing behavior from planned work and links implementation issues
 | Path | Contents |
 | :--- | :--- |
 | `frontend/` | Next.js web client: camera, Home keyboard scan and settings, CV overlays, MIDI utils and local library operations |
-| `frontend/public/vision/`, `frontend/scripts/prepare-vision.mjs` | Home Vision module worker and verified build-time WASM asset copy |
+| `frontend/public/vision/`, `frontend/public/models/`, `frontend/scripts/prepare-vision.mjs` | Vision contact worker, MediaPipe hand motion worker/model and build-time WASM asset copy |
 | `frontend/public/audio/` | Static AudioWorklet and shared fixed-voice DSP |
 | `frontend/src/app/audio/` | Browser audio owner and user-triggered sound check |
 | `frontend/src/app/tutorial/` | Tutorial walkthrough over Home (menu; setup, record and pedals flows; look-down voice, keyboard controls). It highlights controls marked `data-tour`; `/tutorial` redirects to it |

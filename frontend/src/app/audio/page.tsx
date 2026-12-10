@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STRONG_STRIKE_VELOCITY } from "../../../public/audio/strike-velocity.js";
+import { CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../../public/audio/strike-velocity.js";
 import { midiToPitch } from "../../cv/noteMap";
 import { isDevMode } from "../../debugFlags";
 import { BrowserAudio } from "./audioEngine";
@@ -138,7 +138,7 @@ export default function AudioCheck() {
           <button
             className="ms-key"
             disabled={!ready}
-            onClick={() => play([69], 0.25)}
+            onClick={() => play([69], CAMERA_SOFT_VELOCITY)}
           >
             Soft A4
           </button>

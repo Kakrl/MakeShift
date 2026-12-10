@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getKeyTargets } from "../../frontend/src/cv/keyboardGeometry";
+import { LandmarkMotionPipeline } from "../../frontend/src/cv/landmarkMotionPipeline";
 import {
   VisionCameraPipeline,
   type VisionCameraOptions,
@@ -35,6 +36,11 @@ const geometry: NonNullable<VisionResult["geometry"]> = {
   keyboardOutline: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
   whiteKeyPolygons: [],
 };
+const pixelGeometry: NonNullable<VisionResult["geometry"]> = {
+  ...geometry,
+  frameToSheet: [0.001, 0, 0, 0, 0.001, 0, 0, 0, 1],
+  sheetToFrame: [1000, 0, 0, 0, 1000, 0, 0, 0, 1],
+};
 const reply = (result: Partial<VisionResult> = {}) => {
   const request = frame();
   worker.onmessage?.({
@@ -43,7 +49,7 @@ const reply = (result: Partial<VisionResult> = {}) => {
       id: request.id,
       epoch: request.epoch,
       processMs: 20,
-      result: { width: 2, height: 2, pressedKeys: [], ...result },
+      result: { width: request.width, height: request.height, pressedKeys: [], ...result },
     },
   });
 };
@@ -92,6 +98,7 @@ beforeEach(() => {
 afterEach(() => {
   pipeline.dispose();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -126,29 +133,31 @@ it("sends one transferable frame and samples the newest frame after completion w
   pipeline.tick();
   expect(worker.postMessage).toHaveBeenCalledTimes(2);
 });
-it("passes the estimated onset immediately using camera frame time", () => {
+it("passes a shadow onset immediately with no estimated velocity when landmarks are missing", () => {
   const [left, , right] = getKeyTargets(options.layout).white[0];
-  const anchor = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
-  const ready = { geometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
+  camera = { ...camera!, width: 1000, height: 1000 };
+  const anchor = { x: (left.x + right.x) * 500, y: (left.y + right.y) * 500 };
+  const ready = { geometry: pixelGeometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
   pipeline.tick();
   reply({ ...ready, fingertips: [
-    { id: 1, point: { ...anchor, y: anchor.y - 0.05 }, pressed: false, state: "released" },
+    { id: 1, point: { ...anchor, y: anchor.y - 52 }, pressed: false, state: "released" },
   ] });
   time += 0.04;
   now += 12;
   pipeline.tick();
+  const point = { ...anchor, y: anchor.y + 2 };
   reply({ ...ready, pressedKeys: [0], pressRanges: [{ anchor, outline: [] }], fingertips: [
-    { id: 5, point: anchor, pressed: true, state: "pressed" },
+    { id: 5, point, pressed: true, state: "pressed" },
   ] });
   expect(options.onFrame).toHaveBeenCalledTimes(2);
   expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({
     timestampMs: 112,
-    velocities: new Map([[0, 0.95]]),
+    velocities: new Map(),
     result: expect.objectContaining({ pressedKeys: [0] }),
   }));
 
-  const edge = { ...anchor, y: left.y + 0.005 };
-  const outside = { ...edge, y: left.y - 0.005 };
+  const edge = { ...anchor, y: left.y * 1000 + 5 };
+  const outside = { ...edge, y: left.y * 1000 - 5 };
   time += 0.04;
   pipeline.tick();
   reply({ ...ready, pressedKeys: [0], pressRanges: [{ anchor: edge, outline: [] }], fingertips: [
@@ -159,6 +168,93 @@ it("passes the estimated onset immediately using camera frame time", () => {
     result: expect.objectContaining({ pressedKeys: [] }),
   }));
 });
+it.each([
+  { mode: "ready", displacement: 0, expected: 0.97735849 },
+  { mode: "retreating", displacement: 0, expected: undefined },
+  { mode: "late", displacement: 32, expected: undefined },
+  { mode: "ready", displacement: 32, expected: 0.97735849 },
+  { mode: "failed", displacement: 32, expected: undefined },
+  { mode: "invalidated", displacement: 32, expected: undefined },
+  { mode: "ready", displacement: 16.8, expected: 0.97735849 },
+  { mode: "medium descent", displacement: 32, expected: 0.91886792 },
+  { mode: "late", displacement: 16.8, expected: undefined },
+])("dispatches an immediate shadow press with $mode landmark motion and $displacement travel", async ({
+  mode, displacement, expected,
+}) => {
+  const landmarkWorker = { ...worker, postMessage: vi.fn(), terminate: vi.fn() };
+  const snapshot = vi.fn(async () => ({ close: vi.fn() }) as unknown as ImageBitmap);
+  const release = vi.fn();
+  const landmarks = new LandmarkMotionPipeline(() => landmarkWorker as unknown as Worker, snapshot, () => release);
+  vi.stubGlobal("createImageBitmap", snapshot);
+  pipeline.dispose();
+  pipeline = new VisionCameraPipeline(
+    options, () => now, () => worker as unknown as Worker, () => landmarks,
+  );
+  pipeline.start();
+  worker.onmessage?.({ data: { type: "ready" } });
+  const [left, , right] = getKeyTargets(options.layout).white[0];
+  camera = { ...camera!, width: 1000, height: 1000 };
+  const point = { x: (left.x + right.x) * 500, y: (left.y + right.y) * 500 };
+  const ready = { geometry: pixelGeometry, referenceReady: true, homographyReady: true, referenceRevision: 1 };
+  pipeline.tick();
+  reply({ ...ready, fingertips: [] });
+  landmarkWorker.onmessage?.({ data: { type: "ready" } });
+
+  const motions = (offsetPx: number) => {
+    const points = Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.7 }));
+    points[9] = { x: 0.4, y: 0.5 };
+    points[8] = { x: point.x / 1000, y: (point.y + offsetPx) / 1000 };
+    points[7] = { x: point.x / 1000, y: (point.y + offsetPx + 8) / 1000 };
+    return [{ side: "Left", points }];
+  };
+  const complete = (offsetPx: number) => landmarkWorker.onmessage?.({
+    data: { type: "motion", id: landmarkWorker.postMessage.mock.lastCall?.[0].id, hands: motions(offsetPx) },
+  });
+  time += 0.04;
+  now += 40;
+  pipeline.tick();
+  await Promise.resolve();
+  complete(mode === "medium descent" ? -16.8 : -32);
+  reply({ ...ready, fingertips: [
+    { id: 4, point: { ...point, y: point.y - displacement }, pressed: false, state: "released" },
+  ] });
+  time += 0.04;
+  now += 40;
+  pipeline.tick();
+  await Promise.resolve();
+  if (mode === "ready" || mode === "medium descent") complete(0);
+  if (mode === "retreating") complete(-48);
+  if (mode === "failed") landmarkWorker.onmessage?.({ data: { type: "error" } });
+  if (mode === "invalidated") {
+    pipeline.setReference();
+    complete(-48);
+  }
+
+  const press = {
+    ...ready, pressedKeys: [0], pressRanges: [{ anchor: point, outline: [] }],
+    fingertips: [{ id: 7, point, pressed: true, state: "pressed" as const }],
+  };
+  reply(press);
+  expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({
+    timestampMs: now,
+    result: expect.objectContaining({ pressedKeys: [0] }),
+  }));
+  const strikeFrame = vi.mocked(options.onFrame).mock.lastCall?.[0];
+  if (expected === undefined) expect(strikeFrame?.velocities.size).toBe(0);
+  else expect(strikeFrame?.velocities.get(0)).toBeCloseTo(expected, 7);
+  if (mode === "late") {
+    time += 0.04;
+    pipeline.tick();
+    expect(snapshot).toHaveBeenCalledTimes(2);
+    complete(-48);
+    reply(press);
+    expect(options.onFrame).toHaveBeenLastCalledWith(expect.objectContaining({ velocities: new Map() }));
+  }
+  pipeline.dispose();
+  expect(landmarkWorker.terminate).toHaveBeenCalledTimes(1);
+  expect(release).toHaveBeenCalledTimes(1);
+});
+
 it("consumes the reference button request once on the next available frame", () => {
   pipeline.tick();
   pipeline.setReference();

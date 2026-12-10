@@ -159,21 +159,54 @@ octaves are required; unsupported mixed settings show a recovery message.
 adds starting MIDI pitch and uses per-key onset velocity when available.
 It reuses LiveSession,
 NoteSession, AudioWorklet, MIDI recording, count-in and accepted-pitch feedback.
-No frontend landmark model is loaded. Calibration and video replay now use
-the same worker; legacy modules were removed in #297. This is software integration,
-not physical accuracy or latency verification.
+Calibration and video replay use the same Vision worker. The optional
+MediaPipe worker contributes onset velocity to live camera sessions (#346).
 
-For velocity, the camera client projects detected fingertip positions into
-sheet coordinates and matches tips across adjacent frames using mutual
-nearest neighbors. It rejects ambiguous matches and samples outside 5–100 ms
-of camera time. The strongest of up to two recent approach segments within
-100 ms maps 25–220 mm/s to normalized velocity 0.30–0.95, clamped at the ends.
-These are starting values for tuning. A confirmed target anchor must match
-the current fingertip to use its estimate. Missing or invalid history uses
-0.45, and held notes keep their onset velocity. Reference and session changes
-discard motion history. The estimate uses projected motion, so a nearly
-straight-down tap may show little motion. Physical soft/fast separation,
-chords and viewpoint sensitivity still require camera testing.
+After dispatching an RGBA frame to Vision, the camera client offers an image
+of the same unmirrored canvas to MediaPipe Hand Landmarker. The pinned
+`@mediapipe/tasks-vision` runtime is copied from npm during dev/build and served
+from `/vision/mediapipe/` alongside the restored `/models/hand_landmarker.task`
+asset. See [MediaPipe attribution](../frontend/public/models/NOTICE.md). The model is warmed when the camera starts. Each worker keeps one frame
+in flight and drops work when busy. The hand worker only takes motion samples
+while there is a live session.
+
+The estimator matches hands by wrist position across timestamped frames and
+uses each anatomical fingertip for key association. Velocity comes from
+positive camera-image Y movement, checked against the last finger joint
+before the tip (DIP, or IP for the thumb). Wrist-relative movement filters
+whole-hand translation. Sideways movement and MediaPipe depth do not add
+to velocity.
+
+An upward reversal of more than 0.75 camera pixels clears the previous
+downstroke, including a lift spread across several subpixel observations.
+The estimate uses the next downstroke over at most 250 ms, from its first
+observed descent to its last downward progress. A high hold or a short wait
+for shadow contact does not dilute that speed. Motion results and finished
+downstrokes expire after 90 ms. MediaPipe receives a bitmap reduced to at
+most 720 pixels on its longest edge, and velocity uses native capture pixels.
+
+Vision confirms contact and its key. A usable MediaPipe estimate sets the
+strike velocity. For a contact outside the observed fingertip match range,
+the estimator can project the tip from two consistent recent moves. The
+projection spans at most one observed frame interval and never more than
+60 ms. It requires a unique match close to the confirmed contact, and
+uses the observed downstroke speed for velocity. When landmark motion is missing, late, ambiguous or
+stationary, a new run starts at the default velocity of 0.42. The same key
+reuses the first hit's velocity while each accepted onset is within 250 ms
+of the previous onset. Audio and MIDI share that value. Session, camera,
+reference and starting pitch changes discard repeat history.
+
+The speed calibration interpolates between 1, 5, 10.5, 20 and 32
+camera pixels per 25 ms. The output curve maps the previous
+20% and 47% readings to 15% and 90%, with continuous interpolation up to
+100%. Live camera dispatch clamps measured velocity to at least 15%.
+The average divides by at least 25 ms to limit spikes from very
+short intervals. Camera distance and resolution affect the pixel scale.
+
+Physical verification uses repeated soft, medium and fast taps under the
+same camera and lighting setup. Compare recorded MIDI velocities at the
+same intended speed and across speeds. Physical speed calibration and
+press-to-sound testing remain pending.
 
 ## Frontend cleanup (#297)
 
@@ -181,6 +214,6 @@ Calibration uses the production camera worker for an explicit empty-keyboard
 capture and saves version 2 setup metadata without landmarks. Home owns a new
 worker after navigation and still needs Scan keyboard. Offline replay sends
 ordered frames through `visionReplay.ts` to the same worker and requires version
-2 chromatic sidecars with an explicit referenceFrame. The old MediaPipe,
+2 chromatic sidecars with an explicit referenceFrame. At the time of #297, the old MediaPipe,
 OpenCV.js and TypeScript contact/shadow stack has been removed. See
 [calibration](calibration.md) and [replay](cv_video_tests.md).

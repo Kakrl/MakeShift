@@ -1,5 +1,241 @@
 # MakeShift Testing
 
+## Strike diagnostics removal (PR #349)
+
+The camera panel no longer offers the Strike diagnostics control or readout.
+The page test verifies their absence after scan and confirms that accepted
+onset velocity still reaches audio and MIDI. Estimator and producer tests
+continue to cover prediction, the velocity floor, and rapid-repeat reuse.
+A production Chrome replay confirmed the control and readout were absent
+after scan and during play, with all 32 onsets reaching the AudioWorklet.
+
+## Additional piano gain (PR #349)
+
+The sampler doubles digital amplitude relative to the preceding #346 build
+at the same master setting below output protection, while keeping the
+quadratic velocity curve. Loud A4 is four times its pre-#346 reference.
+The volume browser test compares full-strength A4 before and after the
+production compressor and checks maximum-volume pedal chord peaks.
+Chromium measured 2× RMS before and after the production compressor at the
+default slider setting. All 129 maximum-volume sustained chord cases stayed
+below full scale, with a maximum peak of 0.89012. These are digital results.
+
+## Downward-only camera velocity (PR #349)
+
+Synthetic landmarks verify that sideways movement, depth changes, whole-hand
+translation and lifts do not contribute to velocity. A fast descent followed
+by a lift and a slow descent produces the same velocity as that slow descent
+alone. Tests include cumulative subpixel lifts, jitter without net progress,
+uneven frame timing, shadow contact delays and prediction across a missing
+frame. Worker integration uses signed camera-pixel motion.
+
+A production Chrome replay produced 32 notes. Six used MediaPipe, with
+measured velocities spanning 15% to 71%, and 26 used the 42% default.
+The clip provides no independent physical strike-speed reference.
+
+## MediaPipe gap prediction and 15% floor (PR #349)
+
+Landmark tests verify projection across a missing frame, unchanged speed
+for the projected contact, and rejection after an older gap, a direction
+change, an ambiguous match, or a lost hand. Camera dispatch tests verify
+the 15% minimum and that the predicted source remains linked to the
+original velocity during a repeat run. The sampled piano checks Soft A4 at
+2.25% of peak digital amplitude.
+
+A standalone production Chrome replay of `one_octave_1.mov` emitted 32
+notes, with a minimum of 15%, eight observed MediaPipe estimates and 24
+defaults. This clip did not produce a predicted strike. Synthetic
+landmarks exercise prediction and the page integration checks its label.
+
+## Rapid same-key strikes (PR #349)
+
+The camera's softest measured velocity is 12%, and the firm calibration
+still maps to 90%. Producer integration checks that quick repeats reuse
+the first hit's velocity in audio, MIDI and diagnostics. The cases cover
+measured and default first hits, interleaved keys, the 250 ms boundary,
+fresh velocity after a pause, and reset on a new session or scan.
+A production Chrome replay injected three follow-up B3 contacts roughly
+35–42 ms apart. The AudioWorklet received 42% for all four onsets, and the
+diagnostics labeled the follow-ups as repeats.
+
+## MediaPipe-only velocity (PR #349)
+
+Synthetic hand landmarks that previously yielded 20% and 47% now yield
+5% and 90%. The sampler sweep verifies distinct intermediate levels and
+preserves maximum velocity. Mocked workers verify that a shadow-confirmed
+note without a usable MediaPipe estimate dispatches without waiting,
+even when the Vision worker observed fingertip motion. The note producer
+uses the fixed 42% default for those onsets.
+
+A production Chrome replay of `one_octave_1.mov` showed eight MediaPipe
+strikes and 24 defaults, with every default reporting 42%. The last
+visible velocity matched the AudioWorklet onset. The clip has no labeled
+physical strike speeds.
+
+## Live strike diagnostics (PR #349)
+
+Vitest covers source attribution, completed worker jobs, and reporting
+the velocity dispatched for accepted strikes. A production Chrome replay
+of `one_octave_1.mov` verified the opt-in readout, the displayed
+percentage against the latest AudioWorklet note-on, and the camera and
+worker rates. The 32 strikes used MediaPipe 10 times, Vision 10 times,
+and the default 12 times. A second replay at a 390px viewport verified
+the final display fit and measured eight MediaPipe strikes, eleven Vision
+strikes and thirteen defaults. After startup both runs presented about
+30 camera FPS, with 43–58 Vision jobs and 16–21 MediaPipe jobs per
+second. Vision can process a camera image more than once. These rates
+describe the recorded-video test, not a hardware speed or latency result.
+
+## Gradual strike dynamics (PR #349)
+
+A simulated camera-speed sweep renders 61 distinct intermediate levels
+between the soft floor and full strength. The browser worklet check covers
+Soft A4 at 4% of full-strength digital amplitude, four increasing
+intermediate levels, and Loud A4 at twice its pre-#346 amplitude.
+
+A production Chrome replay of `one_octave_1.mov` emitted 32 note-ons.
+One reached the soft floor, none reached the maximum, and eleven rounded
+to the fallback velocity of 0.42. The clip has no labeled strike speeds.
+Live playing consistency and physical loudness remain pending.
+
+## MediaPipe-first pixel velocity (PR #349)
+
+A usable MediaPipe estimate now takes precedence over projected Vision
+motion. Both paths use a 250 ms history and map 1, 10.5 and 20 camera
+pixels per 25 ms to velocities 0.30, 0.50 and 1.00. Tests cover these
+anchors, conflicts between the sources, late or unusable data, camera
+movement compensation, and the 250 ms cutoff.
+
+All 1,065 Vitest cases, lint, TypeScript, contrast and the production
+build passed. An instrumented Chrome replay of `one_octave_1.mov`
+observed MediaPipe supplying velocity for 8 of 32 note-ons. The other
+24 used Vision or the default value. This checks source selection on
+recorded input. Speed calibration and live-camera consistency remain
+pending.
+
+## Palm-relative distal joint velocity (PR #349)
+
+The same synthetic downstroke produces the same velocity with a tilted or
+translated palm. An isolated jump at the adjacent joint or fingertip leaves
+the estimate soft, and missing 3D points or edge-on palms use Vision motion.
+All 1,060 Vitest cases passed along with lint, TypeScript, contrast, the
+production build, Chromium deployment, keyboard layout and worklet audio.
+
+The production Home camera path replayed `one_octave_1.mov` in Chrome
+159.0.8154.58. The worker returned complete, finite 3D landmarks for all 257
+detected hand observations, and the live audio path emitted 32 note-ons.
+The clip has no labeled physical strike speeds. Webcam repeatability and
+physical speed calibration remain pending.
+
+## One-second strike history (PR #349)
+
+The shared downstroke history increased from 240 ms to one second. A
+projected-motion regression includes the slower first half of an 800 ms
+descent. A landmark regression excludes the first 200 ms of a 1.2 second
+descent at the one-second boundary. All 1,055 Vitest tests, lint, TypeScript,
+contrast and the production build passed. Live-camera repeatability remains
+pending.
+
+## Contact timing and strike response (PR #349)
+
+On the same synthetic downstroke, counting one extra stationary camera frame
+after motion ended previously changed the landmark estimate from 1.00 to
+0.658 (about 43% of the former digital amplitude). The new tests give equal
+velocity at the end of the descent and after one or two settled frames.
+Both estimators map their medium reference speed to velocity 0.50 and reach
+full strength at lower proxy speeds. The mocked camera test covers bounded
+landmark corrections in both directions with measured motion.
+
+Lint, TypeScript, 1,053 Vitest tests, contrast and the production build
+passed. These are software checks of matched trajectories and provisional
+speed anchors. Live-camera repeatability and physical speed calibration
+remain pending.
+
+## Raised-finger downstroke average (PR #349)
+
+The estimator uses a 240 ms history and averages net displacement from the
+most recent raised position to the last sample available at contact. Tests
+cover lifting, holding high, slow and fast descents, a missing start frame,
+and equivalent motion sampled at uneven intervals. The live path still
+dispatches the note on the shadow-confirmed frame. All 1,048 Vitest cases
+passed along with lint, TypeScript, contrast, production build, Chromium
+deployment, worklet audio, layout, MIDI, local library, meter and recovery.
+
+A normal-speed Chrome replay of `one_octave_1.mov` produced 30 note-ons.
+The recording has no strike-speed labels. This verifies browser playback
+through the averaging path. Live repeatability, physical velocity ordering
+and acoustic latency remain pending.
+
+## Camera strike consistency (PR #349 follow-up)
+
+The revised estimator uses Vision motion toward the confirmed contact as the
+onset baseline. A fresh landmark match can add a bounded amount based on
+approach motion. A late result cannot raise the following note. Regressions
+cover fast strikes with ready, late, failed and invalidated landmark results,
+bounded changes on the same projected moderate strike, depth retreat and
+reversing projected motion. Lint, TypeScript, 1,044 Vitest cases, contrast and
+the production build passed. Chromium deployment, real worklet audio,
+keyboard layout, MIDI, local library, meter and recovery checks passed.
+
+Chrome 159.0.8154.58 replayed `one_octave_1.mov` at normal speed into the
+production Home camera input. The previous build sent 29 of 31 note-ons at
+velocity 0.30 and two at 1.00. The revised build sent 3 of 31 at 0.30, 12 at
+approximately 0.42, 5 at 1.00 and 11 at other velocities. The video has
+contact labels but no strike-speed labels. The replay shows less
+concentration at minimum velocity and does not establish physical speed
+ordering, live repeatability or acoustic latency.
+
+## MediaPipe strike velocity (issue #346)
+
+A clean npm install, lint, TypeScript, all 1,037 Vitest cases, contrast and
+the production build passed. Chromium deployment, audio, keyboard layout,
+MIDI, local library, meter and recovery checks passed. Chrome Selenium
+navigation and accessibility checks passed.
+
+Windows, Node 22, Chromium 151.0.7922.34: the production deployment runner
+loaded the local model and WASM and successfully processed a blank frame.
+Chrome 159.0.8154.58 returned finite 21-point landmarks on eight sampled
+frames of the tracked `one_octave_1.mov` replay. One frame returned duplicate
+handedness labels, which the wrist-matching regression now covers.
+
+Synthetic estimator cases cover a short fast tap vs. sustained slower
+motion, delayed contact, slow fallback, stale or future results, two-hand
+reordering, duplicate and ambiguous matches, and held-note behavior. Mocked
+worker cases confirm that shadow-confirmed notes dispatch on the same frame
+whether landmark results are available, late, failed or invalidated. Local/preview
+`/?dev=1&velocity=vision` selects the comparison estimator. Physical speed
+labels, live-webcam repeatability, and physical press-to-sound latency remain
+pending.
+
+## Softer strikes and camera velocity (issue #346 follow-up)
+
+All 1,026 Vitest cases passed on Windows and Node 22. Synthetic fingertip
+motion checks produced the same velocity under steady motion, a single fast
+jump and a slow contact frame, with uneven frame timing and raw contact
+flicker represented. The camera pipeline uses the current matched tip when
+the confirmed press anchor differs. Audio and MIDI use a 0.30 fallback when
+motion is unavailable. Lint, TypeScript, contrast and the production build
+passed.
+
+Chromium 151.0.7922.34 rendered Soft A4 at 0.0625× the RMS of Loud A4 at
+48 kHz. Loud A4 retained 2.00× its pre-#346 amplitude and matched full
+velocity. The 129 maximum-volume pedal chord renders peaked at 0.8855 or
+lower after compression. Real-camera repeatability and physical listening
+remain pending.
+
+## Linear strike volume (issue #346)
+
+On Windows with Node 22 and Chromium 151.0.7922.34, the browser audio check
+rendered the production A4 sample bank at 48 kHz. At the same master level,
+Loud A4 measured 2.00× the former RMS amplitude, matched full velocity, and
+Soft A4 measured 0.25× the new Loud A4. The volume runner's 129 maximum-volume
+pedal chord cases peaked at 0.8855 or lower after compression.
+
+All 1,023 Vitest cases passed, including linear single-note amplitude across
+velocity levels and camera saturation at velocity 1. Lint, TypeScript,
+contrast and the production build passed. Physical listening and Actions
+verification are pending.
+
 ## Automatic sheet setup on Home (issue #312)
 
 The Calibration page and saved calibration are gone. Home's Scan keyboard
@@ -4551,3 +4787,24 @@ callback variable could still hold an earlier test's observer. The test now
 resets the callback before each test and waits for the current observer.
 Locally the file passed 15 consecutive runs, and the full Vitest suite passed
 1023 tests under Node 24.21.0.
+
+## Safari 16.6 manual observation (5.1.1, reported 2026-12-09)
+
+The tester used https://make-shift-chi.vercel.app in Safari
+16.6 (18615.3.12.11.2). Non-recording checklist items were reported working.
+The count-in was audible, but its gray screen stayed visible and recording
+could not begin. Stop exited the screen and the app remained usable. The
+tester reported no console output. See the [manual report](manual/2026-12-09_5.1.1-safari.md).
+
+This is a failed recording workflow on Safari 16.6, below the documented
+Safari 17+ target. Supported-browser impact and root cause remain unconfirmed;
+track the observation under #319 pending triage. Safari hardware is now
+available to the reporting tester, superseding the historical lack-of-access
+notes above, but Safari 17+ coverage remains pending. Fresh-profile status,
+app About version and deployed commit were not supplied. No source fix,
+independent Safari reproduction or complete 5.1.1 pass is claimed.
+
+Follow-up 2026-12-09: Jadden Picardal reported that the recording count-in
+works on up-to-date Safari 27.0.1 (macOS 27.0.1). The stuck count-in screen
+appears limited to unsupported Safari 16.6, so no defect is filed. The full
+5.1.1 checklist on current Safari remains unrecorded.
