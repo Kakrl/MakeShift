@@ -44,6 +44,17 @@ export const FLOWS: { id: FlowId; label: string; steps: TourStep[] }[] = [
         lookDown: true,
       },
       {
+        target: "camera",
+        title: "Check your lighting",
+        body: "Please make sure that there is some light in front of you to have a better experience!",
+        image: {
+          src: "/tutorial-lighting.png",
+          alt: "Recommended: a light in front of you illuminates the paper piano. Not recommended: the front light is off.",
+          width: 1752,
+          height: 897,
+        },
+      },
+      {
         target: "scan",
         title: "Scan the keyboard",
         body: "Move your hands off the paper, then click here to scan.",

@@ -39,7 +39,9 @@ Place the printed piano sheet on a flat surface between you and your webcam,
 with all four markers visible in the camera view. Tape or weigh down loose
 edges so the sheet stays flat and still, without covering the markers.
 
-Use even lighting and avoid strong shadows across the paper.
+Use even lighting and avoid strong shadows across the paper. Place some light
+in front of you for a better experience. The Set up walkthrough shows a lighting
+example after “Position the paper in camera view”.
 
 ### 3. Open MakeShift
 
