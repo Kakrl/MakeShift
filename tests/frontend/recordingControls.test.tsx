@@ -263,7 +263,7 @@ async function chooseStartingNote(midi: number) {
 it("changes Lowest C on Home and records the new pitches", async () => {
   await click(button("Turn on sound"));
   await keys(0);
-  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(48, 0.42);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(48, 1);
   await chooseStartingNote(60);
   expect(lowestC().value).toBe("60");
   expect(browserAudio.pauseInput).toHaveBeenCalledTimes(1);
@@ -272,7 +272,7 @@ it("changes Lowest C on Home and records the new pitches", async () => {
   await keys();
   await keys(1);
   await advance(0);
-  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(61, 0.42);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(61, 1);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("C#4");
   expect(fixtures.initializeAudio).toHaveBeenCalledTimes(1);
   await keys();
@@ -361,8 +361,8 @@ it("dispatches a chord and release/repress before React commits the Vision snaps
     fixtures.keys?.(chord);
     fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
-    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(1, 48, 0.42);
-    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(2, 52, 0.42);
+    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(1, 48, 1);
+    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(2, 52, 1);
     fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
     now += 40;
@@ -375,10 +375,10 @@ it("dispatches a chord and release/repress before React commits the Vision snaps
   await advance(60);
   await click(button("Stop recording"));
   expect(fixtures.takes.at(-1)!.notes).toEqual([
-    { pitch: "C3", velocity: 42, startMs: 0, durationMs: 40 },
-    { pitch: "E3", velocity: 42, startMs: 0, durationMs: 40 },
-    { pitch: "C3", velocity: 42, startMs: 40, durationMs: 60 },
-    { pitch: "E3", velocity: 42, startMs: 40, durationMs: 60 },
+    { pitch: "C3", velocity: 100, startMs: 0, durationMs: 40 },
+    { pitch: "E3", velocity: 100, startMs: 0, durationMs: 40 },
+    { pitch: "C3", velocity: 100, startMs: 40, durationMs: 60 },
+    { pitch: "E3", velocity: 100, startMs: 40, durationMs: 60 },
   ]);
 });
 
@@ -389,7 +389,7 @@ it("accepts a black-key offset from the Vision snapshot", async () => {
 
   await keys(1); // Synthetic C# offset.
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(49, 0.42);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(49, 1);
   await advance(0);
   expect(host.querySelector('[data-key-midi="49"][data-key-active="true"]')?.getAttribute("fill"))
     .toBe("var(--color-blue)");
@@ -412,7 +412,7 @@ it("switches the output when the Vision key snapshot changes", async () => {
   vi.mocked(browserAudio.noteOff).mockClear();
 
   await keys(0);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.42);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 1);
   now += 20;
   await keys(4);
 
@@ -428,7 +428,7 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
 
   await keys(0, 0);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.42);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 1);
 
   await keys(0);
   expect(browserAudio.noteOff).not.toHaveBeenCalled();
@@ -441,7 +441,7 @@ it("plays the fixed velocity while Velocity is off by default", async () => {
   await start();
   fixtures.keyVelocities.set(0, 0.95);
   await keys(0);
-  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.42);
+  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 1);
 });
 
 it("preserves live onset velocity in audio and MIDI with the strike diagnostics removed", async () => {
@@ -464,6 +464,37 @@ it("preserves live onset velocity in audio and MIDI with the strike diagnostics 
   expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([30, 85]);
 });
 
+it("plays new camera notes at full velocity while the Keyboard switch is off", async () => {
+  expect(saveVelocityEnabled(true).ok).toBe(true);
+  await start();
+  await click(button("Keyboard: 1 octave"));
+  const velocity = host.querySelector<HTMLButtonElement>('#velocity[role="switch"]')!;
+  expect(velocity.getAttribute("aria-checked")).toBe("true");
+
+  fixtures.keyVelocities.set(0, 0.3);
+  await keys(0);
+  await click(velocity);
+  expect(velocity.getAttribute("aria-checked")).toBe("false");
+  expect(localStorage.getItem("makeshift:velocity:v1")).toBe("false");
+  await advance(20);
+  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.3);
+  expect(browserAudio.noteOff).not.toHaveBeenCalled();
+
+  await keys();
+  await keys(0, 4);
+  expect(vi.mocked(browserAudio.noteOn).mock.calls).toEqual([[48, 0.3], [48, 1], [52, 1]]);
+  await advance(20);
+  await keys();
+  await click(velocity);
+  await keys(0, 4);
+  expect(vi.mocked(browserAudio.noteOn).mock.calls.slice(-2)).toEqual([[48, 0.3], [52, 0.42]]);
+
+  await advance(20);
+  await keys();
+  await click(button("Stop recording"));
+  expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([30, 100, 100, 30, 42]);
+});
+
 it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after a new scan", async (octaves) => {
   await start();
   await keys(0);
@@ -480,7 +511,7 @@ it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after 
   await advance(10_000);
   await click(enable);
   await keys(12 * octaves);
-  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(60 + 12 * octaves, 0.42);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(60 + 12 * octaves, 1);
   await advance(0);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain(`C${4 + octaves}`);
 });
@@ -730,7 +761,7 @@ it("records a same-turn press before Stop drains deferred consumers", async () =
   await start();
   await keys(0);
   await click(button("Stop recording"));
-  expect(fixtures.takes.at(-1)!.notes).toMatchObject([{ pitch: "C3", velocity: 42, durationMs: 0 }]);
+  expect(fixtures.takes.at(-1)!.notes).toMatchObject([{ pitch: "C3", velocity: 100, durationMs: 0 }]);
 });
 
 it("requests a reference using the Scan keyboard control", async () => {

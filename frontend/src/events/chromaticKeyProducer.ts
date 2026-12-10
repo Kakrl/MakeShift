@@ -1,4 +1,4 @@
-import { CAMERA_FALLBACK_VELOCITY, CAMERA_SOFT_VELOCITY } from "../../public/audio/strike-velocity.js";
+import { CAMERA_FALLBACK_VELOCITY, CAMERA_SOFT_VELOCITY, STRONG_STRIKE_VELOCITY } from "../../public/audio/strike-velocity.js";
 import type { LiveSession } from "./liveSession";
 
 const RAPID_REPEAT_MS = 250;
@@ -8,6 +8,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
   let owner: string | null = null;
   let press = 0;
   let previousStart: number | undefined;
+  let previousVelocityEnabled = true;
   const recent = new Map<number, { timestampMs: number; velocity: number }>();
   const active = new Map<number, { pressId: number; pitch: number }>();
   const observe = (
@@ -15,6 +16,7 @@ export function createChromaticKeyProducer(session: LiveSession) {
     timestampMs: number,
     capturedSessionId: string | null,
     velocities?: ReadonlyMap<number, number>,
+    velocityEnabled = true,
   ) => {
     const id = capturedSessionId;
     if (!id || !session.acceptsFrame(id, timestampMs)) return;
@@ -37,8 +39,9 @@ export function createChromaticKeyProducer(session: LiveSession) {
     }
     const current = new Set(keys);
     const start = session.layout.startingMidi;
-    if (previousStart !== start) recent.clear();
+    if (previousStart !== start || previousVelocityEnabled !== velocityEnabled) recent.clear();
     previousStart = start;
+    previousVelocityEnabled = velocityEnabled;
     for (const [key, { pressId, pitch }] of active) {
       if (current.has(key)) continue;
       const result = session.noteOff(id, pressId, pitch, timestampMs);
@@ -52,8 +55,11 @@ export function createChromaticKeyProducer(session: LiveSession) {
         timestampMs - previous.timestampMs <= RAPID_REPEAT_MS;
       const estimate = velocities?.get(key);
       const valid = estimate !== undefined && estimate > 0 && estimate <= 1;
-      const velocity = repeated ? previous.velocity
-        : valid ? Math.max(CAMERA_SOFT_VELOCITY, estimate) : CAMERA_FALLBACK_VELOCITY;
+      let velocity = STRONG_STRIKE_VELOCITY;
+      if (velocityEnabled) {
+        if (repeated) velocity = previous.velocity;
+        else velocity = valid ? Math.max(CAMERA_SOFT_VELOCITY, estimate) : CAMERA_FALLBACK_VELOCITY;
+      }
       const pressId = ++press;
       const pitch = start + key;
       const result = session.noteOn(

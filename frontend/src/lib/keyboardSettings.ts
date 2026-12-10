@@ -10,7 +10,10 @@ let snapshot = DEFAULT_LAYOUT;
 
 export function loadKeyboardLayout(): Readonly<KeyboardLayout> {
   const next = readStored(NAME, VERSION, DEFAULT_LAYOUT, validLayout);
-  if (!sameLayout(snapshot, next)) snapshot = Object.freeze({ ...next });
+  // Older preferences stored paper geometry separately. Home uses one octave count.
+  const { octaves, startingMidi, whiteKeys } = next;
+  const layout = { octaves, startingMidi, whiteKeys };
+  if (!sameLayout(snapshot, layout)) snapshot = Object.freeze(layout);
   return snapshot;
 }
 export function subscribeKeyboardLayout(listener: (change: KeyboardChange) => void): () => void {
@@ -26,7 +29,8 @@ export function subscribeKeyboardLayout(listener: (change: KeyboardChange) => vo
   };
 }
 /** Synchronous notifications retire audio sessions before React rerenders. */
-export function saveKeyboardLayout(layout: KeyboardLayout): WriteResult {
+export function saveKeyboardLayout({ octaves, startingMidi, whiteKeys }: KeyboardLayout): WriteResult {
+  const layout = { octaves, startingMidi, whiteKeys };
   if (!validLayout(layout)) return { ok: false, reason: "error" };
   const current = loadKeyboardLayout();
   if (sameLayout(current, layout)) return { ok: true };

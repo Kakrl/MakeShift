@@ -182,13 +182,16 @@ Source: [`events/chromaticKeyProducer.ts`](../frontend/src/events/chromaticKeyPr
 
 ```ts
 const produce = createChromaticKeyProducer(session);
-produce(pressedKeys, timestampMs, capturedSessionId);
+produce(pressedKeys, timestampMs, capturedSessionId, velocities, velocityEnabled);
 ```
 
 `pressedKeys` is a complete sorted snapshot of semitone offsets from starting C.
-Releases precede new presses; held keys do not retrigger. Fixed onset velocity is
-0.2. Submission captures the session ID so delayed results cannot adopt a new
-session. Pitch conversion adds the configured starting MIDI note.
+Releases precede new presses, and held keys keep their onset velocity. The
+optional `velocities` map uses semitone offsets as keys. When `velocityEnabled`
+is true (the default), the producer uses a measured or repeated velocity and
+falls back to 0.42. When false, every new strike uses 1.0. Submission captures
+the session ID so delayed results cannot adopt a new session. Pitch conversion
+adds the configured starting MIDI note.
 
 ---
 
@@ -628,8 +631,9 @@ All client data is in `localStorage`. Helpers:
 
 | Key | Holds | Owner |
 | :--- | :--- | :--- |
-| `makeshift:keyboard-layout:v1` | `KeyboardLayout` | [`lib/keyboardSettings.ts`](../frontend/src/lib/keyboardSettings.ts) |
+| `makeshift:keyboard-layout:v1` | `octaves`, `startingMidi`, `whiteKeys`. Home ignores older paper fields. | [`lib/keyboardSettings.ts`](../frontend/src/lib/keyboardSettings.ts) |
 | `makeshift:calibration-profiles:v1` | Named keyboard profiles from Home's Keyboard popover (`CalibrationProfile[]`): `octaves`, `startingNote`, paper fields, optional corners | [`lib/calibrationProfiles.ts`](../frontend/src/lib/calibrationProfiles.ts) |
+| `makeshift:velocity:v1` | Boolean for Home's Velocity switch, off by default | [`lib/velocitySetting.ts`](../frontend/src/lib/velocitySetting.ts) |
 | `makeshift:playback-settings:v1` | `{ tempo, metronome }` | [`app/page.tsx`](../frontend/src/app/page.tsx) |
 | `makeshift:pedal-bindings:v1` | Pedal `Bindings` ([Pedals](#pedals)) | [`app/PedalControls.tsx`](../frontend/src/app/PedalControls.tsx) |
 | `makeshift:recordings:v1` | Local recordings library (`Recording[]`) | [`app/midi/recordingsLibrary.ts`](../frontend/src/app/midi/recordingsLibrary.ts) |
