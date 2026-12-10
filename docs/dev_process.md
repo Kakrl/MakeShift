@@ -99,7 +99,7 @@ MakeShift/
 │   │   │   ├── CameraStatusOverlay.tsx
 │   │   │   ├── CVOverlayCoordinator.tsx # Vision snapshot/session coordinator
 │   │   │   ├── globals.css          # --color-* theme tokens
-│   │   │   ├── KeyboardSettings.tsx # Home Keyboard popover: octaves, paper count, saved profiles
+│   │   │   ├── KeyboardSettings.tsx # Home Keyboard popover: octaves, Velocity and saved profiles
 │   │   │   ├── layout.tsx
 │   │   │   ├── lighting.ts          # mean-luminance brightness guidance
 │   │   │   ├── page.tsx
@@ -184,7 +184,7 @@ MakeShift/
 │   │   ├── keyboardLayout.test.ts   # physical layout proportions and MIDI bounds
 │   │   ├── landmarkStrikeVelocity.test.ts # landmark matching, timing and brief taps
 │   │   ├── keyBoundary.test.ts      # projected key interior and gray-band geometry
-│   │   ├── keyboardLayout.browser.mjs # production layout/override/persistence controls
+│   │   ├── keyboardLayout.browser.mjs # production layout controls and persistence
 │   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, keyboard clearance, tutorial highlights, docs nav and /calibration redirect
 │   │   ├── accessibility.selenium.mjs # Selenium axe-core contrast, viewport and 200% zoom checks
 │   │   ├── midiUtils.test.ts

@@ -7,14 +7,13 @@ import KeyboardSettings from "../../frontend/src/app/KeyboardSettings";
 afterEach(cleanup);
 
 describe("keyboard settings octave help (#337)", () => {
-  it("explains octaves and paper octaves beside both controls", () => {
+  it("links the printed sheet guidance to the single Octaves control", () => {
     render(createElement(KeyboardSettings));
     const help = document.getElementById("octave-help")!;
     expect(help.textContent).toMatch(/octave is the 8 white keys from one C to the next/);
     expect(help.textContent).toMatch(/starter is 1, and each extension adds 1/);
-    for (const name of ["Octaves", "Paper octaves"]) {
-      const select = screen.getByRole("combobox", { name });
-      expect(select.getAttribute("aria-describedby")).toBe("octave-help");
-    }
+    const select = screen.getByRole("combobox", { name: "Octaves" });
+    expect(select.getAttribute("aria-describedby")).toBe("octave-help");
+    expect(screen.queryByRole("combobox", { name: "Paper octaves" })).toBeNull();
   });
 });

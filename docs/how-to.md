@@ -15,7 +15,7 @@ You need a piano sheet to use and start up the MakeShift application!
 You have to scan the keyboard before you can turn on sound.
 
 1. Open up MakeShift at [https://make-shift-chi.vercel.app](https://make-shift-chi.vercel.app).
-2. Optional: select the octave button next to ``Lowest C`` to open ``Keyboard``. Set ``Octaves`` and ``Paper octaves`` to match your printed sheets.
+2. Select the octave button next to ``Lowest C`` to open ``Keyboard``. Set ``Octaves`` to match your printed sheets.
 3. If the camera shows ``Too dark`` or ``Too bright``, fix the lighting.
 4. Clear the keyboard, show all four markers, and select ``Scan keyboard``.
 5. Click on ``Turn on sound``.

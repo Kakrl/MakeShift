@@ -10,7 +10,7 @@ Part of [#28](https://github.com/Kakrl/MakeShift/issues/28), built on #24.
 The default sheet has eight white keys, MIDI 48–60 (C3–C4). Issue #36 adds
 one/two/three-octave white-key layouts, with 8/15/22 keys and a configurable
 starting C. The [printed-sheet contract](piano_sheet.md) defines physical
-dimensions, overlap, starting-note bounds and paper-fit override. Calibration
+dimensions, overlap and starting-note bounds. Calibration
 must match all selected settings. Black-key regions now participate in contact
 selection and map to chromatic MIDI pitches through the existing audio/MIDI
 event interface. Automated and physical verification remain pending; see the
@@ -38,17 +38,16 @@ Count-in suppression still requires release and a fresh press after completion.
 
 Home now uses the native Vision WASM worker, with complete chromatic key
 snapshots feeding the existing sessions. Pitch is starting MIDI plus key offset.
-Velocity is fixed at 0.2 (MIDI 20); Vision has no motion/force estimate yet.
-Matching paper/playable octave counts are required. Version 2 setup calibration is validated separately; Home also requires a
-fresh empty-keyboard reference. See [worker integration](cv_wasm.md#frontend-worker-integration).
+The **Octaves** selection defines the printed geometry and playable range. Home
+requires a fresh empty-keyboard reference. See [worker integration](cv_wasm.md#frontend-worker-integration).
 Physical contact accuracy and end-to-end latency remain unverified.
 
 ## Velocity
 
-Vision currently has no physical motion/force estimate. The chromatic producer
-uses fixed onset velocity 0.2 (MIDI 20). The former landmark-motion estimator
-and its frontend contact pipeline were removed in #297. Shared note events,
-recording playback and audio still support variable velocities independently.
+Vision confirms contact and MediaPipe estimates strike velocity. With
+**Velocity** on, the chromatic producer uses the estimate or a 0.42 fallback.
+With **Velocity** off, new notes use 1.0. Audio and MIDI capture receive the
+same onset velocity.
 
 ## Shared lifecycle
 

@@ -103,9 +103,10 @@ the selected C octave, with the shared final C included once. Black-key
 geometry, collision selection and chromatic pitch mapping are implemented;
 automated integration and physical verification remain pending (see
 [the black-key plan](black_keys_plan.md)). Available starts are bounded so all
-emitted notes are MIDI 0–127. The selected range and declared paper coverage
-are distinct;
-override preserves physical key pitch and extends beyond the paper.
+emitted notes are MIDI 0–127. Home's **Octaves** controls both the playable
+range and the expected printed geometry. Select the count on the assembled
+sheet. The single control, legacy preference handling and MIDI bounds are
+covered by 1.2.2 and 1.2.5.
 
 #288 places **Lowest C** on Home. Pitch changes preserve calibration and the live
 Vision reference. Audio, feedback and new recordings follow the selected range.
@@ -313,12 +314,12 @@ inventory RETAIN-01 and RETAIN-02; hosted scheduling remains unverified.
 Requirements 1.1/6.2 retain validated calibration and recovery, now using a
 three-step Vision setup flow and version 2 camera/layout/geometry record.
 Hand-depth capture is removed; saved setup never restores a worker reference.
-Requirements 2.1/2.4 retain intentional contact and dynamics targets. Vision
-provides projected fingertip-speed onset estimates and a fallback for
-missing history (2.4.1). The #346 hybrid keeps Vision contact confirmation and
-matches it to timestamped MediaPipe motion that is already available. The
-contact-frame Vision estimate covers stale, missing, or ambiguous MediaPipe
-results. If both are missing, velocity falls back to 0.42. See
+Requirements 2.1/2.4 retain intentional contact and dynamics targets. The
+#346 integration matches Vision-confirmed contact to timestamped MediaPipe
+motion that is already available. When
+**Velocity** is on and no MediaPipe estimate is usable, velocity falls
+back to 0.42. When it is off, each new camera note uses 1.0 for audio and MIDI
+(2.4.1). See
 [the velocity contract](cv_wasm.md#frontend-worker-integration) and MP-VEL-01 through
 MP-VEL-03. Physical soft/fast separation and latency remain pending (2.4.2,
 2.3). Replay uses explicit

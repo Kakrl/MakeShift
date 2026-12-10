@@ -193,8 +193,9 @@ projection spans at most one observed frame interval and never more than
 uses the observed downstroke speed for velocity. When landmark motion is missing, late, ambiguous or
 stationary, a new run starts at the default velocity of 0.42. The same key
 reuses the first hit's velocity while each accepted onset is within 250 ms
-of the previous onset. Audio and MIDI share that value. Session, camera,
-reference and starting pitch changes discard repeat history.
+of the previous onset. Audio and MIDI share that value. With **Velocity** off
+in Home's Keyboard menu, each new strike uses 1.0. Session, camera, reference,
+starting pitch and Velocity setting changes discard repeat history.
 
 The speed calibration interpolates between 1, 5, 10.5, 20 and 32
 camera pixels per 25 ms. The output curve maps the previous

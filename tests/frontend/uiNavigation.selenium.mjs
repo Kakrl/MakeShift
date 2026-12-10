@@ -204,7 +204,7 @@ async function checkCalibrationNav(viewport) {
       "Keyboard popover did not open");
     const panel = await driver.findElement(By.css('[role="group"][aria-label="Keyboard"]'));
     // The popover animates in, so wait for each control.
-    for (const id of ["keyboard-profile", "octave-count", "paper-octaves"]) {
+    for (const id of ["keyboard-profile", "octave-count"]) {
       await driver.wait(until.elementIsVisible(panel.findElement(By.id(id))), TIMEOUT,
         `#${id} hidden in the Keyboard popover`);
     }

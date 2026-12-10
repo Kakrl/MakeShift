@@ -430,12 +430,13 @@ remembered as suppressed until keyup, for both Hold and Toggle.
 
 ## Piano volume (#228)
 
-For new webcam notes, the confirmed target uses the matched fingertip's
-MediaPipe onset velocity. Audio and MIDI capture use that same value, with
-0.42 as a fallback when MediaPipe has no usable motion estimate. Live hits
-on the same key within 250 ms of the preceding hit reuse the run's first
-velocity. Held notes keep their onset velocity. Playback uses the velocities
-saved in the recording.
+With **Velocity** enabled in Home's Keyboard menu, new webcam notes use the
+matched fingertip's MediaPipe onset velocity, with 0.42 as a fallback when
+the estimate is unavailable. Live hits on the same key within 250 ms of the
+preceding hit reuse the run's first velocity. Turning **Velocity** off gives
+each new camera strike full velocity (1.0) in audio and MIDI. The switch
+defaults to off and is saved in the browser. Held notes keep their onset
+velocity, and playback uses the velocities saved in the recording.
 See [the camera integration](cv_wasm.md) for the speed mapping and limitations.
 
 Home and the Songs dialog share a labeled native keyboard slider (0–100%).
