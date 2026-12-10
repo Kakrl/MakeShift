@@ -62,6 +62,12 @@ frame transfer/copy costs and ownership; dispose of transferred resources.
 Reuse detectors. Stop media tracks and close workers/models when sessions end.
 Home setup uses the live Vision worker only; no still-image calibration is kept (#312).
 
+The offline replay inspector can opt into same-frame native shadow diagnostic
+planes, transferred alongside its compact result. It draws classification and
+heatmap panels and saves user-selected frames through a browser-picked local
+directory. Live camera and software-latency requests do not request those planes.
+The inspector retains only the current frame and current diagnostic panels.
+
 Use ordinary worker messaging and bounded application queues. The #86 shared
 session contract interrupts and releases all notes on sequence gaps or overflow;
 the worker frame scheduler still needs its own bounded producer policy (#37).
@@ -71,11 +77,17 @@ evidence and documented deployment constraints.
 
 ## Native vision implementation
 
-The [native finger/shadow pipeline](cv_pipeline.md) now provides a modular C++
-core, shared constants and one combined contact flow, plus a desktop live video /
-shadow-class viewer. This is separate from the existing browser CV path. It
-uses RGB finger segmentation, geometric black-key recovery/normalization and
-reference-relative dark/light/mid rules. Fixed spatial press anchors now retain
+The [finger/shadow pipeline](cv_pipeline.md) provides the C++ core shared by the
+browser Vision worker and a desktop live video and shadow-class viewer. It
+uses uniform RGB finger segmentation and luma-drop scoring on all keys, with
+per-frame subtraction and measurement restricted to press patches plus 20 analysis
+pixels of context. Reference ink selects the print-edge cleanup region. Full-paper
+finger checks run on refresh attempts. [Processing regions and cleanup](cv_pipeline.md#processing-regions-and-classified-mask-cleanup)
+
+The pinch onset rule selects the nearest
+touching outline per side and brightness band within ten analysis rows, then
+traces up to ten steps. A forward-band veto and delayed-opening projection
+govern acceptance. Fixed spatial press anchors retain
 accepted presses while an eligible current tip remains within a quarter white-key
 width; matched tips bypass shadow checks. Reference invalidation clears anchors.
 Frame-local candidate IDs do not supply anatomical identity or browser musical
@@ -87,8 +99,9 @@ No physical accuracy/latency claim is established by the native checks.
 
 Native Vision now accepts RGBA camera frames plus octaves and owns resizing,
 marker scanning, explicit first reference capture and guarded 10-second refresh.
-Checks reject active presses or detected tips within the newly scanned piano
-homography, ignoring outside/margin detections;
+Checks reject active presses, presses observed in the preceding three seconds,
+or detected tips anywhere within the accepted or newly scanned full paper
+footprint, including printed margins;
 blocked checks preserve old reference/geometry, success replaces both together.
 This is native behavior, not browser integration or physical empty-scene proof.
 The [JavaScript contract](../backend/cv_wasm_interface.md) now returns compact

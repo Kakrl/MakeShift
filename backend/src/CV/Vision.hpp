@@ -32,5 +32,6 @@ class Vision {
     cv::Size nativeSize_;
     int octaves_ = 0;
     std::optional<TimePoint> nextCheck_;
+    std::optional<TimePoint> lastPressed_;
 };
 } // namespace makeshift::vision

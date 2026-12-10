@@ -64,3 +64,19 @@ it("rejects malformed key snapshots", async () => {
   await Promise.resolve(); reply([1, 1]);
   await expect(pending).rejects.toThrow("invalid keys"); expect(worker.terminate).toHaveBeenCalledOnce();
 });
+it("requests optional diagnostics on the same frame and validates bounded analysis planes", async () => {
+  send({ type: "ready" });
+  const pending = replay.process(new Uint8ClampedArray(16), 2, 2, 1, true, true);
+  await Promise.resolve();
+  const request = worker.postMessage.mock.calls.at(-1)![0];
+  expect(request.includeDiagnostics).toBe(true);
+  const diagnostics = { width: 2, height: 2, fingerMask: new Uint8Array(4), valid: new Uint8Array(4),
+    rawDrop: new Float32Array(4), score: new Float32Array(4) };
+  send({ type: "frame", id: request.id, epoch: 0, result: { width: 2, height: 2, pressedKeys: [] }, diagnostics });
+  await expect(pending).resolves.toMatchObject({ diagnostics });
+  const invalid = replay.process(new Uint8ClampedArray(16), 2, 2, 1, false, true);
+  await Promise.resolve();
+  send({ type: "frame", id: request.id + 1, epoch: 0, result: { width: 2, height: 2, pressedKeys: [] },
+    diagnostics: { ...diagnostics, width: 641 } });
+  await expect(invalid).rejects.toThrow("invalid diagnostics");
+});

@@ -12,6 +12,12 @@ double markerSpan(int octaves) {
            2 * (constants::markerInsetMm);
 }
 double leftEdge(int octaves) { return -(constants::markerInsetMm) / markerSpan(octaves); }
+double sheetDistanceMm(Point first, Point second, int octaves) {
+    const double dx = (first.x - second.x) * markerSpan(octaves);
+    const double dy = (first.y - second.y) * constants::whiteLengthMm /
+                      (constants::keyBottom - constants::keyTop);
+    return std::hypot(dx, dy);
+}
 } // namespace
 bool KeyboardGeometry::withinHomography(Point point) const {
     if (octaves < constants::minimumOctaves || octaves > constants::maximumOctaves ||
@@ -19,15 +25,42 @@ bool KeyboardGeometry::withinHomography(Point point) const {
         return false;
     return keyAt(point) >= 0;
 }
+bool KeyboardGeometry::withinPaper(Point point) const {
+    if (octaves < constants::minimumOctaves || octaves > constants::maximumOctaves ||
+        !invertHomography(frameToSheet))
+        return false;
+    const auto p = projectPoint(frameToSheet, point);
+    // Include the untrimmed starter/last-extension margins conservatively:
+    // trimming cannot make an occupied printed sheet eligible for refresh.
+    const double marginX = (constants::paperWidthMm - 8 * constants::whitePitchMm) / 2;
+    const double marginY = (constants::paperHeightMm - constants::whiteLengthMm) / 2;
+    const double verticalSpan =
+        constants::whiteLengthMm / (constants::keyBottom - constants::keyTop);
+    const double left = leftEdge(octaves) - marginX / markerSpan(octaves);
+    const double right =
+        leftEdge(octaves) +
+        ((constants::whiteKeysPerOctave * octaves + 1) * constants::whitePitchMm + marginX) /
+            markerSpan(octaves);
+    return p && p->x >= left && p->x <= right &&
+           p->y >= constants::keyTop - marginY / verticalSpan &&
+           p->y <= constants::keyBottom + marginY / verticalSpan;
+}
+std::optional<double> KeyboardGeometry::whiteKeyWidthAt(Point point) const {
+    const auto left = projectPoint(frameToSheet, {point.x - 0.5, point.y});
+    const auto right = projectPoint(frameToSheet, {point.x + 0.5, point.y});
+    if (!left || !right)
+        return std::nullopt;
+    const double mmPerPixel = sheetDistanceMm(*left, *right, octaves);
+    if (!std::isfinite(mmPerPixel) || mmPerPixel <= constants::numericalEpsilon)
+        return std::nullopt;
+    return constants::whitePitchMm / mmPerPixel;
+}
 bool KeyboardGeometry::withinPressRange(Point point, Point anchor) const {
     const auto p = projectPoint(frameToSheet, point);
     const auto a = projectPoint(frameToSheet, anchor);
     if (!p || !a)
         return false;
-    const double dx = (p->x - a->x) * markerSpan(octaves);
-    const double dy =
-        (p->y - a->y) * constants::whiteLengthMm / (constants::keyBottom - constants::keyTop);
-    return std::hypot(dx, dy) <= constants::pressMatchRadiusMm;
+    return sheetDistanceMm(*p, *a, octaves) <= constants::pressMatchRadiusMm;
 }
 std::vector<cv::Point> KeyboardGeometry::pressRangeOutline(Point anchor, double sx,
                                                            double sy) const {
@@ -84,34 +117,5 @@ std::vector<std::vector<cv::Point>> KeyboardGeometry::polygons(double sx, double
         keys.push_back(std::move(polygon));
     }
     return keys;
-}
-} // namespace makeshift::vision
-
-namespace makeshift::vision {
-std::vector<uint8_t> projectBlackKeys(const KeyboardGeometry &g, cv::Size native,
-                                      cv::Size analysis) {
-    if (native.width < 1 || native.height < 1 || analysis.width < 1 || analysis.height < 1 ||
-        analysis.width > constants::analysisSide || analysis.height > constants::analysisSide ||
-        g.octaves < constants::minimumOctaves || g.octaves > constants::maximumOctaves ||
-        !invertHomography(g.frameToSheet))
-        throw std::invalid_argument("Invalid keyboard geometry or image size");
-    std::vector<uint8_t> black(analysis.area());
-    const double span = markerSpan(g.octaves);
-    for (int y = 0; y < analysis.height; ++y) {
-        for (int x = 0; x < analysis.width; ++x) {
-            const auto p =
-                projectPoint(g.frameToSheet, {(x + 0.5) * native.width / analysis.width - 0.5,
-                                              (y + 0.5) * native.height / analysis.height - 0.5});
-            if (!p || p->y < constants::keyTop || p->y > constants::blackBottom)
-                continue;
-            const double mm = p->x * span + constants::markerInsetMm;
-            for (int octave = 0; octave < g.octaves; ++octave)
-                for (int boundary : constants::blackBoundaries)
-                    if (std::abs(mm - (constants::whiteKeysPerOctave * octave + boundary) *
-                                          constants::whitePitchMm) <= constants::blackWidthMm / 2)
-                        black[y * analysis.width + x] = 1;
-        }
-    }
-    return black;
 }
 } // namespace makeshift::vision

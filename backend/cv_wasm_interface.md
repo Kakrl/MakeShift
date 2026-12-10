@@ -127,8 +127,23 @@ Saved setup cannot seed a new Vision instance; Home requires its own empty-piano
 for the last ready detection frame. These use **analysis pixels**, index
 `y*width+x`. Mask/valid are copied `Uint8Array` planes of 0/1; raw/score are copied
 `Float32Array` planes. Raw drop is reference-minus-current encoded luma; effective
-score is luma drop on white and percentage loss inside black regions after the
-existing inset/noise rules. Invalid samples are not clear-paper evidence.
+score is the same absolute luma drop on every key type, with no black-region
+normalization or side inset. Validity requires nonzero alpha in both images and
+reference luma at least 40, including ink. The reference ink mask selects the later
+recovery region without modifying direct classifications.
+Normal playing measures only projected press patches plus 20 analysis pixels of
+context (and a three-pixel sampling halo). Outside the measured area, `valid=0` and
+`score=0` mean unavailable; raw drops outside the sample halo are zero/unmeasured.
+The shared native/WASM source uses centered three-pixel vertical then horizontal cleanup
+within two pixels of reference ink boundaries inside those neighborhoods, before
+contact checks. Two classified/finger neighbors repair a no-shadow center using
+shadow-score averaging (two fingers fill a finger); horizontal no-shadow neighbors
+clear a shadow center. Finger pixels are preserved. Each pass reads a frozen input.
+Full-paper finger checks run on refresh attempts. Diagnostics expose cleaned masks
+and effective scores. `rawDrop` stays unchanged; repaired shadow gaps become valid.
+For this cleanup rule, unavailable and clear/no-shadow samples share one category;
+missing camera alpha remains excluded. There is no earlier neighborhood shadow averaging. Reference ink identification
+uses 97% local contrast with at least 8 luma units of difference, or luma below 40. See [region and cleanup rules](../docs/cv_pipeline.md#processing-regions-and-classified-mask-cleanup).
 These large arrays are allocated/copied only when requested, supporting parity
 and an optional future browser shadow-class display.
 

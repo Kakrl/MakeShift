@@ -1,6 +1,7 @@
 #pragma once
 #include "Constants.hpp"
 #include "Fingertips.hpp"
+#include "ProcessingRegion.hpp"
 #include <algorithm>
 #include <opencv2/core.hpp>
 #include <optional>
@@ -13,8 +14,9 @@ inline bool rgbDropsAreFinger(int r, int g, int b) {
                2;
 }
 std::vector<uint8_t> seedFingers(const cv::Mat &current, const cv::Mat &reference,
-                                 const std::vector<uint8_t> &blackRegion);
+                                 const PixelRegion *region = nullptr);
 // One frozen exterior ring; does not recursively grow newly added pixels.
-std::vector<uint8_t> refineFingerMask(const cv::Mat &current, const FingertipEstimate &initial);
+std::vector<uint8_t> refineFingerMask(const cv::Mat &current, const FingertipEstimate &initial,
+                                      const PixelRegion *region = nullptr);
 std::optional<double> normalizedLinearRgbGap(const cv::Vec4b &pixel);
 } // namespace makeshift::vision

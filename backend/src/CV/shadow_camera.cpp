@@ -225,8 +225,8 @@ int main(int argc, char **argv) {
                  "blue=finger; black=unknown",
                  pair.rows + 64);
             text(display,
-                 "Tip circles: green=press, red=release, yellow=unknown | Scores: white=luma drop; "
-                 "black=percent loss",
+                 "Tip circles: green=press, red=release, yellow=unknown | Scores: luma drop on all "
+                 "keys",
                  pair.rows + 86);
             std::ostringstream rangeLabel;
             rangeLabel << "Magenta ring/cross: fixed anchor, radius "
