@@ -1,12 +1,20 @@
-how to communicate ebetween javascript and python: is hte latency too slow?
+1. Make the forward check local. Walk both directions from the selected pinch. Within each direction, stop at the first forward violation and accept if there was enough valid opening before it. Check the forward limit before crediting the current pixel. I’d compare an outline-only check with a short same-band probe straight ahead at the pinch. At frame 57, that probe saw the forward shadow before the sideways walk did. The two contour directions have no shared physical ordering, so step counts are a weak basis for deciding which direction wins. Detector · Forward-probe replay
+2. Measure widening from the pinch gap. Use the maximum valid gap minus the starting gap, allowing plateaus and dips. That directly tests opening and gives a uniformly narrow shadow zero growth. The current code measures from the same-row finger edge behind the tip and switches to tip.x in front. That switch can manufacture apparent growth, so define a consistent reference across it. Keep the existing projection check for openings farther behind the tip in the first comparison. Treat 25% as a trial value, especially because the estimated width comes from a mask cross-section behind the tip. Gap calculation · Width estimate
+3. Use eight rows as a reach limit. Measure displacement from the pinch and keep a separate step cap for long horizontal or folded contours. The current search window ends ten rows behind the tip, so some pinches cannot use all eight rows. A trace that reaches that crop edge has incomplete evidence, and the crop edge itself can look like a sideways opening. Search window
+4. Filter short contours before choosing the closest. Count distinct outline pixels so a thin fragment traced out and back cannot count twice. Half the estimated finger width is a reasonable trial, but a merged shadow can pass the length filter entirely on the strength of pixels far from the pinch. Keep one selected contour per side and band, and check whether the filter removes noise or discards real short openings. Contour selection
+
+This fits inside PinchContact.cpp. The existing outline extraction and nearest-contour selection can support bounded walks with a running maximum. Removing the global veto also removes the connected-component labeling and full-window forward scan used solely for that veto. I’d measure Vision p95 before making a latency claim. Forward scan
+
+I’d test the forward rule first, then vary widening, row reach, and contour length separately. The rolled-back bundle went from 36 extra and 32 missed transitions to 61 extra and 57 missed, so it worsened both counts and leaves the individual changes unresolved. Use the same three clips and reference frames for the paired comparison, then check promising settings on held-out footage with an empty reference. Inspect press onsets separately from releases because an early false press can persist through the existing anchor logic. This was a read-only review. Checkpoint comparison · Anchor retention
 
 
-i must finetune the shadows -> did a little
-refactor the state maching of invalid, hover, presssed, release
-consider converting knucles y-boundary to homographic coords
-use velocity to aid in finger state machine
-avoid copying all the pixels for shadow computation
-support more octaves
-get a smaller piano sheet
-could i do kmeans clustering using the gpu somehow since its just counting and adding?
-fix calibration phase and add the left hand
+
+I will do 1. first as it makes the most sense as of right now. that should not hurt any correctness but only make it better.
+- made a bunch of false positives. less false negatives though! double in fps but almose doubled down in fns
+the expansion should only be of the pixels that are not connected to the finger (called clearance rule)
+- hopefully, this will affect only false positives which take advantage of the pixels touching the finger.
+- false positives should not be affected much since they should have pixels not touching the finger, as that is what the rule is for...
+- increased our false negatives by a third but reduce the false positives by a fourht.
+the clearance rule causes false negatives because we hit the 10-step limit quickly due to not using the fingers for validation. i will implement change in y 8 times now then
+- this is 3 up above
+- slow it does with barely any improvement

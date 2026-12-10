@@ -4108,17 +4108,15 @@ execution remain pending. GitHub workflow is being handled by the user.
 
 ## Selectable pinch-contact experiment (2026-12-08)
 
-`PinchContact.cpp` and its adjacent settings header contain the experimental
-onset rule. `pinchContactEnabled = true` in `Constants.hpp` selects it before
-the old contact flow. Set that one switch to false and rebuild native/WASM to
-restore dark/light/mid processing. Existing automatic anchor retention and
-release behavior are unchanged. See [the exact rule and initial
-settings](../docs/cv_pipeline.md#experimental-pinch-rule).
+At the time, `pinchContactEnabled = true` in `Constants.hpp` selected the
+experimental pinch onset rule while the dark/light/mid implementation remained
+available. The experiment kept automatic anchor retention and release behavior.
+See the [current pinch contact rule](../docs/cv_pipeline.md#pinch-contact-rule).
 
 The test fixture's former flat light-shadow strips were replaced with neutral
 widening shadows so lifecycle/reference/parity checks continue to establish
 real detected onsets under the selected rule. Shared fixture code lives in
-`cv/pinch_fixture.hpp`. Direct legacy dark/light/mid unit checks remain.
+`cv/pinch_fixture.hpp`. This run also included direct dark/light/mid unit checks.
 `cv/test_pinch_contact.cpp` adds independent onset/hover/unknown/routing cases;
 CV-PINCH-01 inventories the behavior, and CV-WASM-UNIT-01 includes it under
 Emscripten. No new CI execution is claimed.
@@ -4235,7 +4233,7 @@ Exactly two is allowed. The neighborhood has radius twice the tip width plus
 three pixels; evidence remains in the existing near-tip row window. Each strict
 >20/>40/>60 threshold is independent; a disconnected forward component or rejected
 weaker threshold cannot veto a qualifying stronger band. See the complete
-[rule list](../docs/cv_pipeline.md#experimental-pinch-rule), including geometry,
+[rule list](../docs/cv_pipeline.md#pinch-contact-rule), including geometry,
 mask availability, window bounds, row-edge selection and retained-anchor bypass.
 No printed-line masking or late-opening extrapolation is added.
 
@@ -4357,7 +4355,7 @@ rows. Its x at tip.y must lie within the inclusive distal arc's min/max x, witho
 an extra margin. The forward band veto still allows at most two pixels ahead of
 the tip and consumes an attempt when it rejects a candidate. Band connectivity
 and all fitting are clipped at the 15-row upper limit. Full rules and tie-breaks
-are in [the detector documentation](../docs/cv_pipeline.md#experimental-pinch-rule).
+are in [the detector documentation](../docs/cv_pipeline.md#pinch-contact-rule).
 Optional native diagnostics report each attempted side/floor/touch/opening,
 projection and decision without changing the worker protocol.
 
@@ -4409,3 +4407,719 @@ WASM now use this rule; reload an existing replay tab to replace its worker.
 Frontend source was unchanged in this revision; frontend UI suites were not run.
 New Actions, labeled full-video accuracy and physical latency/accuracy remain
 pending.
+
+
+## Classified-mask cleanup (2026-12-09)
+
+Historical broad cleanup pass, superseded by the regional revision below.
+
+The production pipeline now cleans current classified masks after finger extraction
+and shadow measurement, before final tip extraction, retained-anchor matching and
+contact evaluation. Writes are restricted to the calibrated playable footprint
+plus 16 analysis pixels. This does not use a saved print-location mask.
+
+Small enclosed, eight-connected clear holes of at most nine pixels fill in finger
+masks and each cumulative shadow class, only with valid finite measurements and
+full containment in the cleanup region. Shadow filling requires shadow on the hole
+boundary. Open and diagonally open gaps, larger holes and missing samples remain.
+A single frozen-snapshot thickness check retains shadow pixels belonging to a
+solid 2×2 patch of shadow/finger foreground. It removes one-pixel lines and tails
+without using removals to peel subsequent edges. Finger pixels are never removed.
+Unchanged shadow classes preserve exact scores; edited classes use their cutoff
+bounds. Raw measurements and availability remain unchanged. Identical bands share
+work. See [current rules and limitations](../docs/cv_pipeline.md#processing-regions-and-classified-mask-cleanup).
+
+Local macOS arm64 Release verification:
+
+- Native CTest: 11/11 passed, including the new `cv_mask_cleanup` suite. It checks
+  broad edges and two-pixel strips at every classification boundary, attached and
+  isolated thin lines, diagonal artifacts, enclosed holes and repaired small
+  bodies, larger/open/diagonal gaps, region boundaries, unavailable/nonfinite
+  samples, raw/valid preservation, input rejection and no finger deletion.
+- Actual pinch-contact regression: a connected one-pixel forward tail vetoes the
+  original shape, then cleanup permits onset; a broad forward shadow still vetoes.
+- Pinned Emscripten 4.0.20 build and CTest: 5/5 passed. The tracked WASM bundle was
+  rebuilt and verified frontend asset preparation passed.
+- Node 24.2.0 parity: 30 frames, five pressed snapshots and 23,347,200 compared
+  plane samples passed. Evidence:
+  `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-parity-2x4ik7`.
+- Chrome 158.0.8127.108 module-worker parity: the same 30 frames, five pressed
+  snapshots and 23,347,200 plane samples passed. Evidence:
+  `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-browser-erW0EL`.
+  Added RGBA fixtures explicitly assert filled finger/shadow holes, removal of an
+  attached thin forward tail, preserved raw drop and an accepted production onset.
+- Frontend lint, TypeScript, all 994 Vitest cases and 42 contrast pairs passed.
+  Production build passed after retrying with network access for Google Fonts.
+- `git diff --check` and clang-format 20.1.7 dry-run passed on changed C++ files;
+  the repository-required clang-format 17 was unavailable locally.
+
+Coarse parity processFrame maxima were 75 ms in both Node and Chrome. These runs
+include startup and were not controlled paired performance measurements; they do
+not establish physical press-to-sound latency or a 50 ms pass. No representative
+labeled-video accuracy result is claimed. A genuine isolated one-pixel shadow can
+also disappear, and small enclosed clear islands deliberately fill. Existing
+anchor retention can still retain false presses. Full-video, physical and new
+Actions evidence remain pending. User-owned GitHub and video-fixture work was
+left unchanged.
+
+
+## Regional processing and print-edge cleanup (2026-12-09)
+
+This supersedes the broad classified-mask pass above. Normal playing now processes
+actual white/black press patches expanded by 20 analysis pixels on all image axes,
+with a further three-pixel halo for frozen ink donors. Reference luma, ink flags,
+projected regions and pixel-index lists are cached atomically at reference capture.
+Normal RGB subtraction and component starts use only these sample indices; normal
+shadow measurements use the press-context indices. Refined growth stays inside the
+sample region, and a finger cut off at its boundary cannot become a fingertip.
+Skipped shadow pixels remain unavailable (`valid=0`, `score=0`); raw drops outside
+the sample halo are zero/unmeasured. Full-sized diagnostic storage and input resize
+remain. Full-frame finger checks run separately on reference-refresh attempts to
+preserve the entire-paper occupancy guard.
+
+Cleanup now writes only within two analysis pixels of reference ink boundaries,
+intersected with the press-context region. Broad black interiors and ordinary
+paper are excluded. Bounded hole searches inspect at most ten background pixels
+per seed instead of whole-frame connected-component passes. Finger holes can fill
+observed ink gaps without inventing valid shadow measurements; missing alpha cannot
+fill. Only changed finger masks require another fingertip extraction. Thin-shadow
+support still reads a frozen mask once; removals never erode successive edges.
+The two-pixel band tolerates small paper drift; larger movement needs recapture.
+
+Verification on local macOS arm64:
+
+- Native Release CTest: 11/11 passed. Updated pipeline expectations explicitly test
+  uniform values in measured regions, unavailable skipped pixels, regional occlusion
+  context and black diagnostic background. Reference-policy tests still check paper
+  margins outside normal playing regions, moved sheets, recent presses and cadence.
+- Expanded `test_mask_cleanup.cpp`: 1–3 octave press neighborhoods cover less than
+  65% of the 640×480 fixture frame; regional RGB subtraction and cached luma/ink
+  recovery match the full-frame oracle at every selected pixel; skipped validity,
+  exact scores away from print, two-pixel print tolerance, broad-ink interior
+  exclusion, cropped-tip rejection and observed-ink versus missing-alpha holes pass.
+  Half-pixel raster ties are stable against tiny homography perturbations.
+- Pinned WASM build and Emscripten CTest: 5/5 passed. Verified frontend asset
+  preparation passed. Node parity passed 30 frames, five pressed snapshots and
+  23,347,200 plane samples. Node evidence:
+  `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-parity-t2rLBR`.
+- Chrome 158.0.8127.108 worker parity passed the same 30 frames and 23,347,200 plane
+  samples, including fresh onset, filled finger/shadow holes near reference print,
+  thin-tail removal and preserved signed raw drop. Final Chrome evidence:
+  `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-browser-F5SuzX/result.json`.
+- Frontend lint, TypeScript, all 994 Vitest cases, 42 contrast checks and production
+  build passed. Chrome production integration passed three-step calibration/version
+  2 save, separate Home reference, real worker/worklet note delivery, hold/release,
+  recapture, blocked reference, camera loss, encoded replay and sidecar rejection.
+  Evidence: `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-vision-live-kSj2iG`.
+- Whitespace checks and clang-format 20.1.7 dry-run passed; required version 17 was
+  unavailable locally. No GitHub/Actions operations were performed. User-edited video
+  and label fixtures were not changed by this work.
+
+Paired worker benchmark: Apple M2, 16 GiB RAM, Darwin 22.6.0 arm64, headless Chrome
+158.0.8127.108. Both builds received the same 30 preloaded RGBA frames per round
+(including 1–3 octaves, resizes, presses and refreshes) in the same worker. Build
+order alternated, with two warmup rounds followed by five measured rounds. Timings
+bracket only synchronous `processFrame`, excluding fetch/decode, diagnostic copies,
+camera exposure, worker transport and audio. Each build has 75 normal-playing and
+60 capture/refresh observations. The separate capture/refresh phase includes cache
+construction and full-paper occupancy checks; it is not a hot-frame measurement.
+
+| Phase / metric | Previous broad pass | Regional pass |
+| :--- | ---: | ---: |
+| Normal playing mean | 31.10 ms | 2.38 ms |
+| Normal playing p50 | 29.50 ms | 2.20 ms |
+| Normal playing p95 | 40.80 ms | 3.90 ms |
+| Normal playing maximum | 49.60 ms | 4.00 ms |
+| Capture/refresh mean | 20.05 ms | 23.98 ms |
+| Capture/refresh p50 | 7.50 ms | 28.00 ms |
+| Capture/refresh p95 | 38.30 ms | 45.10 ms |
+| Capture/refresh maximum | 38.60 ms | 45.50 ms |
+
+The final parity's coarse startup-inclusive maximum was 94 ms in Chrome. The earlier
+Node parity maximum was 214 ms while frontend checks ran concurrently. These are
+not warmed distributions or physical latency claims. The paired benchmark above
+is the same-fixture comparison. Initial captures and refreshes can still stall a
+worker frame; camera-frame dropping and end-to-end physical latency need separate
+measurement. Representative labeled-video accuracy, hover behavior and new Actions
+evidence remain pending. Narrowing the sampled area can affect fingertip geometry;
+these synthetic checks do not establish unchanged real-camera accuracy.
+
+Reproduce the optional comparison while retaining the old bundle in a separate
+directory:
+
+```sh
+node tests/cv/wasm_browser.mjs --baseline /path/to/old-vision-dist
+```
+
+The runner writes `result.json` alongside its fixture evidence, including hardware,
+Chrome version, distributions and both WASM SHA-256 hashes. The saved comparison
+used baseline `661ab25e68f66a6c17b9c189b7cf4e6c4552a13bfd8599bebe3d4946f95bb32a`
+and current `fbfc67968df9debab7f5414411d0e10e85086474fe2004051903e75adc606112`.
+
+
+## One-octave label timestamp conversion (2026-12-09)
+
+Converted the user-authored seconds in `one_octave_1.json` and
+`one_ocatve_2.json` to zero-based frame indexes using nearest-frame rounding at
+their declared 30 fps, including reference frames and labeled ranges. The first
+clip has reference 0, range [38, 515) and 33 intervals; the second has reference
+59, range [68, 399) and 23 intervals. All intervals have positive lengths, both
+edges inside the labeled range, and a released frame between repeated same-key
+presses. JSON round-trip and whitespace checks passed. This verifies conversion
+and structural bounds only; no video accuracy or latency rerun is claimed.
+
+
+## Rebuilt one-octave accuracy and latency (2026-12-09)
+
+Ran the production browser accuracy suite, then software-latency suite, sequentially
+on the two user-rebuilt clips and their converted 30-fps labels. Selected only these
+two fixtures because the other labels still reference missing videos. Labels were
+snapshotted in a temporary fixture root; media files and repository labels were not
+modified. Input hashes are saved beside each output. Runtime: dirty working tree
+based on e816218, Vision WASM SHA-256
+`fbfc67968df9debab7f5414411d0e10e85086474fe2004051903e75adc606112`, Apple M2,
+Darwin 22.6.0 arm64, Chrome 158.0.8127.108. Both clips decoded at 1620×1080 / 30 fps;
+AudioWorklet sample rate was 44,100 Hz.
+
+| Clip | Expected transitions | Extra / missed | Combined error | Matched presses |
+| :--- | ---: | :--- | ---: | ---: |
+| one_octave_1 | 66 | 43 / 11 | 81.82% (FAIL) | 25/33 |
+| one_octave_2 | 46 | 24 / 8 | 69.57% (FAIL) | 20/23 |
+| Combined | 112 | 67 / 19 | 76.79% (FAIL) | 45/56 |
+
+Accuracy uses one-frame edge tolerance and the strict below-3% target. Wrong pitches
+can count as both extra and missed transitions. The clips produce detections; these
+are not total detection failures. Because media and labels were replaced, these
+results do not establish an optimization regression relative to older recordings.
+No independent ground-truth or held-out-data claim is made.
+
+| Clip | Matched timed notes | Software latency median / p95 / max | Processed / skipped source frames |
+| :--- | ---: | :--- | :--- |
+| one_octave_1 | 32 | 36.42 / 41.13 / 41.13 ms | 265 / 249 |
+| one_octave_2 | 20 | 35.60 / 40.09 / 40.09 ms | 180 / 159 |
+
+Both timing measurements completed with valid clocks, approximately 2.90 ms clock
+uncertainty, and no missing render receipts. Clock drift was 1.72 / 2.54 ms for
+clips 1 / 2. Timing matching uses the existing wider 30-frame window; unmatched
+detected presses (11 / 8) are excluded from these matched-note distributions.
+No matched sample reached 50 ms. This measures frame-available callback to the first
+nonzero matched AudioWorklet voice contribution; it excludes camera exposure,
+video decoding, device/output buffering and physical speaker response. Overall
+latency `passed` remains null; this is not a physical latency pass.
+
+### Vision-only processing
+
+The worker's `processMs` brackets `model.processFrame`, including RGBA input copy,
+native resizing/preprocessing and CV. It excludes canvas readback, worker message
+transport, optional diagnostic copies and audio. All processed post-reference
+frames are included, rather than only matched note onsets.
+
+| Clip | Frames | Mean | Median | p95 | Maximum | Frames >=50 ms |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| one_octave_1 | 265 | 28.24 ms | 27.80 ms | 29.80 ms | 78.40 ms | 1 |
+| one_octave_2 | 180 | 28.79 ms | 28.20 ms | 30.70 ms | 84.30 ms | 1 |
+
+These real-clip timings should not be substituted with the earlier 2.2 ms synthetic
+benchmark median: that benchmark used smaller fixture inputs and a different frame
+population. They are software processing measurements, not physical latency.
+
+Results:
+
+- `frontend/test-results/cv-verification/2026-12-09-regional-accuracy/`
+- `frontend/test-results/cv-verification/2026-12-09-regional-latency/`
+- The latency directory includes `vision-timing-summary.json` derived from every
+  recorded `stages[].processMs` sample. These ignored outputs are local evidence;
+  new Actions evidence remains pending.
+
+
+## Three-pixel print cleanup (2026-12-09)
+
+Replaced nine-pixel enclosed-hole filling and frozen 2x2 thickness pruning with
+centered vertical then horizontal three-pixel passes in the existing two-pixel
+reference-print boundary band. Clear/no-shadow and unavailable measurements share
+one category. Two classified neighbors repair a center using the average shadow
+score; one finger plus one shadow uses the shadow score, and two fingers fill a
+finger. Horizontal clear neighbors remove a shadow center. Existing fingers,
+raw drops, missing-alpha samples and pixels outside the band are preserved.
+Each pass reads a frozen snapshot; horizontal reads the completed vertical pass.
+
+Local Release build and native CTest: 11/11 passed, including updated directional
+and existing regional/reference/contact checks. Replayed original one_octave_1.mov
+frames 0–63 with reference frame 0 and no automatic refresh before frame 63, using
+both the prior native library and updated library. Preview files are in
+`images_test_cases/cleanup-preview-frame63/`. This is a visual single-frame
+comparison, not an accuracy measurement. Browser/WASM rebuild, formatting with
+clang-format 17, representative video accuracy, physical latency and Actions
+execution remain pending. GitHub is managed by the user.
+
+
+## Single ink recovery and faint reference lines (2026-12-09)
+
+Removed the earlier 7x7 donor averaging from both full-frame and cached regional
+shadow measurement. Measured raw drops are retained, ordinary paper is classified
+directly, and reference ink stays unavailable until the vertical/horizontal
+three-pixel recovery. No enclosed-hole or thickness cleanup precedes it.
+
+Reference ink identification still runs only on the accepted empty scene. The
+local reference-contrast threshold changed from 65% to 97% with a minimum absolute
+contrast of 8 luma units; pixels below luma 40 remain ink. The 7x7 local maximum
+identifies reference ink only and does not recover shadow scores. This catches
+thin/blurred back-page borders and dividers in the development clip. Noise and
+illumination-ramp synthetic cases verify small changes stay ordinary paper;
+representative physical precision/recall remains unmeasured.
+
+Local native Release CTest: 11/11 passed. Updated tests explicitly assert faint
+reference lines remain unclassified before recovery, unchanged paper measurements,
+minimum contrast/noise and smooth-ramp rejection, alpha/mask validation, the sole
+directional recovery reconnecting a forward-tail veto, and regional/full-frame
+measurement equivalence. The parity fixture uses a one-pixel finger gap compatible
+with the three-pixel rule instead of the former 2x2 hole-fill expectation.
+
+Replayed one_octave_1.mov frames 0–79, using reference frame 0 and no automatic
+refresh in this interval. Before images bypass all recovery; after images use only
+the production directional pass. White combines clear and unavailable samples for
+this diagnostic display; purple is finger. The black reference overlay traces
+actual detected ink boundaries, not the expanded cleanup band. Images are in
+`images_test_cases/single-recovery-frame63/` and
+`images_test_cases/single-recovery-frame79/`, including before, vertical-only,
+after, reference overlay and comparison images. Both frames retain one pressed
+key in this native replay. Wider gaps remain; this is a development preview, not a
+representative contact-accuracy result. The former preview directories are
+historical and include the earlier averaging stage.
+
+WASM/frontend verification: pending. Formatting used clang-format 20.1.7; required
+version 17 is unavailable. GitHub operations are managed by the user; Actions,
+representative full-video accuracy and physical latency remain pending.
+
+
+## Preserved classification before recovery (2026-12-09)
+
+Corrected the intermediate faint-line change: the ink mask must not clear any
+pre-recovery classifications. Both full-frame and regional measurement paths now
+use the original alpha/reference-floor validity and direct signed luma difference
+at every measured pixel, including detected ink. The improved reference mask only
+selects the subsequent directional recovery region. There is no 7x7 averaging or
+blanket ink clearing before recovery.
+
+Native Release build and all 11 CTest checks passed. Pipeline tests now explicitly
+verify gray/faint ink retains its direct score, including a valid score-80 shadow;
+reference-floor/alpha behavior stays intact. The forward-tail test verifies its
+original score-5 line survives measurement and is repaired only afterward.
+Corrected previews are in `images_test_cases/preserved-baseline-frame63/` and
+`images_test_cases/preserved-baseline-frame79/` (`comparison.png`, direct before,
+vertical-only, final recovery and reference-ink overlay). Both replayed frames
+report one pressed key. Previous single-recovery previews used
+blanket ink clearing and are superseded. WASM/browser work is held for user review;
+the tracked bundle is from the preceding intermediate implementation and does not
+yet include this correction. No new Actions or physical accuracy/latency claim.
+
+
+## Historical shadow-classification comparison (2026-12-09)
+
+Compared the original direct shadow classifier from revision `634408c` (before
+7x7 ink recovery) against the current direct full-frame classifier and the actual
+regional pre-recovery snapshot on one_octave_1 frames 63 and 79. Both paths receive
+identical decoded RGBA analysis pixels and reference frame 0, with the same finger
+mask held fixed for rendering. Each frame has 273,280 full-frame analysis pixels
+and 25,133 selected regional measurement pixels. There are zero differences in
+full-frame raw/score/valid arrays, regional raw/score/valid arrays, and rendered
+pixels inside the common measurement region. Pixels outside the region are masked
+identically for the display comparison. This does not compare the entire old
+finger pipeline, historical camera/reference captures, or the post-recovery result.
+
+Artifacts: `images_test_cases/classification-baseline-verification/`, including
+`results.json`, hashed input provenance in `inputs.json`, original/current images,
+and comparison images for both frames. The original source was extracted with
+`git show 634408c:backend/src/CV/ShadowMeasurements.cpp`; only its symbol names and
+references to the original constants (640, 40) were isolated for side-by-side native
+execution. No production algorithm was changed by this comparison. Differences
+from earlier historical screenshots remain unexplained; there is no evidence here
+that their exact frame/reference/rendering conditions match these inputs. No WASM
+or browser work was resumed.
+
+
+## Corrected recovery WASM frontend handoff (2026-12-09)
+
+Rebuilt the final preserved-classification pipeline with the pinned WASM toolchain
+and copied the verified matching loader/binary bundle into `frontend/public/vision/`
+with `node frontend/scripts/prepare-vision.mjs`. All source hashes match the current
+native CV files, and every copied asset matches the tracked handoff bundle.
+WASM SHA-256: `2d280af74f3eab84d1426e45093626d51b5cbbed37afc9f3d88d18cb5fd41d5d`.
+This supersedes the earlier WASM hold/intermediate-bundle notes. Direct finger and
+shadow classifications precede the sole vertical/horizontal recovery; the mask
+only selects its region. There is no initial donor averaging or blanket ink clearing.
+
+Final WASM CTest 5/5 passed. Node parity and Chrome 158.0.8127.108 module-worker
+parity each passed 30 frames, five nonempty pressed snapshots and 23,347,200 plane
+samples. Node evidence:
+`/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-parity-1efXZW`.
+Chrome evidence:
+`/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-browser-HrHhzf/result.json`.
+Native 11/11 and exact historical classifier comparisons are recorded above.
+Earlier frontend lint, TypeScript, 994 Vitest tests, 42 contrast checks and the
+production build passed during this work, before the final WASM-only recopy;
+those are not new frontend integration executions on this final binary. No remote
+deployment or GitHub operations were performed. Reload the frontend page to replace
+an already-loaded worker. Full physical camera accuracy/latency and Actions remain
+pending; the parity checks are synthetic software evidence.
+
+
+## Two-octave first-clip label conversion (2026-12-09)
+
+Converted user-authored seconds in `two_octaves_1.json` to zero-based frames at its
+declared 30 FPS with nearest-frame rounding. Reference 0.867 s becomes frame 26;
+labeled range [1.000, 13.998) s becomes [30, 420). All 27 key intervals retain their
+pitches and ordering, have positive duration and both edges inside the range, with
+released frames between repeated presses. Updated the video reference to the
+existing `two_octave_1.mov`. The actual `parseVerificationClip` importer accepted
+the converted fixture; JSON round-trip, media-path existence and whitespace checks
+passed. No media, other labels, CV runtime or WASM assets were modified. No new
+video accuracy/latency execution or independent FPS/ground-truth review is claimed.
+
+
+### 3x3 closing experiment (2026-12-09)
+
+Temporary local experiment at the existing post-classification `MaskCleanup`
+stage: `morphologicalClosingEnabled=true` selects OpenCV rectangular 3×3 closing
+(one dilation then erosion) separately for binary fingers and scalar shadow
+scores. Existing print-edge write bounds, raw drops, observed/finite guards and
+finger-change re-extraction remain. The previous directional recovery is retained
+and exercised with the switch disabled. Closing preserves isolated shadows;
+representative accuracy and physical latency have not been measured for this mode.
+
+Local macOS arm64 / Apple M2 verification:
+
+- Native Release build and CTest: 11/11 passed.
+- WASM build and CTest after build completion: 5/5 passed. An initial overlapping
+  build/test invocation saw mismatched JS/WASM artifacts; the completed-build
+  rerun above passed all suites.
+- Node and Chrome 158.0.8127.108 module-worker parity: each passed 30 frames,
+  including 23,347,200 compared plane samples. Local output directories:
+  `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-parity-Yo01bS`
+  and `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-browser-497T4A`.
+- Verified bundle copied with `node frontend/scripts/prepare-vision.mjs`.
+- Changed C++ files pass available clang-format 20.1.7 dry-run; required
+  clang-format 17 is unavailable locally. Actions execution remains pending.
+
+## First pinch outline per side and band (2026-12-09)
+
+The pinch detector selects the closest touching outline independently on each
+side in each strict cumulative shadow band. Outlines need at least three distinct
+pixels. The search reaches ten rows behind the tip and traces up to ten contour
+steps in either direction from the selected pinch. A forward veto, missing
+opening, or failed projection ends that side and band's attempt. The existing
+side widening, flat-front opening, projection and forward-limit checks govern
+acceptance.
+
+Replayed frames 0–68 of `one_octave_1.mov` with frame 0 as the reference in
+Chrome 158.0.8127.108 on macOS arm64 (Apple M2). Both WASM builds received the same
+decoded 1620×1080 pixels at 30 fps. The baseline held key offset 11 from frames
+55–61, including the reported hover at frame 58. The updated build emitted no
+keys on frames 55–61. Both builds treated the middle fingertip as Released when
+frame 58 followed the reference directly. In the ordered baseline, frame 58
+still used the anchor created at frame 55.
+
+The Chrome frame-55 classification was also replayed directly through both
+native pinch functions at the middle tip (251, 182). The baseline accepted a
+yellow-band right outline whose pinch was seven rows behind the tip, with an
+opening two rows ahead. The updated detector selected a closer pinch and rejected
+the connected forward shadows on both sides in all three bands. The first
+labeled chord starts at frame 65. The updated build reported A4/B4 at 66 and C5
+at 67. The baseline reported A4/B4 at 64 and C5 at 67. This is a targeted
+replay; representative press and release accuracy and physical latency remain
+unverified. Local evidence is in `build/pinch-frame058/chrome-replay.json` and
+`build/pinch-frame058/frame55.png`.
+
+- Native Release CTest 11/11, camera viewer help, and WASM CTest 5/5 passed.
+- Node and Chrome module-worker parity each passed 30 frames, with five pressed
+  snapshots and 23,347,200 compared plane samples. Browser report and synthetic
+  benchmark evidence are in
+  `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-wasm-browser-D8okJf/result.json`.
+  Playing p50/p95 were 4.6/6.3 ms for the baseline and 4.7/6.4 ms for the update
+  (75 synthetic playing samples each). These timings cover software processing.
+- The verified WASM bundle was prepared for the frontend. Whitespace and
+  clang-format 20.1.7 checks passed. clang-format 17 and Actions evidence are
+  pending.
+- Frontend lint, TypeScript, 994 Vitest tests, contrast and production build
+  passed. The Chrome production Home suite passed with the shipped Vision
+  worker and AudioWorklet, including hold/release and encoded replay. Its local
+  fixture directory was
+  `/var/folders/kq/8n8k7x6x4c160nx6p6f9hp0c0000gn/T/makeshift-vision-live-VQQgEe`.
+
+## First-outline pinch accuracy and software latency (2026-12-09)
+
+Ran the production browser accuracy suite and then the paced software-latency
+suite with the first-outline pinch build. Chrome 158.0.8127.108 ran on an Apple
+M2 (Darwin 22.6.0 arm64). Input clips were 1620×1080 at a nominal 30 fps, and
+the AudioWorklet ran at 44.1 kHz. The runner used a snapshot of the three
+available supported label/video pairs during the user's manual review and
+verified the served WASM SHA-256
+`96db3e1f251117b0f0a39135a2d255da2a7bca391cd5ae28c26de2fccb012257`.
+Other label files referenced absent media filenames or an unsupported octave
+count. The snapshot stayed fixed for both suites.
+
+| Clip | Extra / missed press edges | Extra / missed release edges | Combined errors |
+| :--- | :--- | :--- | :--- |
+| one_octave_1 | 10 / 5 | 9 / 4 | 28/66 (42.42%) |
+| one_octave_2 | 5 / 4 | 6 / 5 | 20/46 (43.48%) |
+| Combined | 15 / 9 | 15 / 9 | 48/112 (42.86%) |
+
+Accuracy uses one-to-one edge matching with a one-frame tolerance. Neither clip
+met the strictly under-3% target. Both clips ended with all keys released.
+The earlier regional run on the same media and label hashes recorded 67 extra
+and 19 missed edges. The earlier build also used different mask cleanup, so this
+comparison covers the full build change.
+
+| Clip | Matched voices | Frame-to-worklet p50 / p95 / max | At least 50 ms | Vision p50 / p95 / max | Processed / skipped |
+| :--- | ---: | :--- | ---: | :--- | :--- |
+| one_octave_1 | 31 | 38.32 / 55.34 / 68.39 ms | 2 | 29.10 / 31.30 / 78.20 ms | 266 / 247 |
+| one_octave_2 | 21 | 41.07 / 44.29 / 62.23 ms | 1 | 29.00 / 33.60 / 88.70 ms | 173 / 165 |
+
+The clocks were valid with 2.90 ms uncertainty and 3.23/1.94 ms drift. Both
+runs returned every render receipt. The matched latency summaries exclude
+4/3 unmatched detected presses. The separate Vision timing covers every
+processed post-reference frame. Physical camera, output-device and speaker
+delays remain unmeasured.
+
+Both runners terminated at the two-octave fixture because reference frame 26
+failed marker capture. A fresh capture scan covered every pre-label frame.
+Frames 0–18 passed the marker check but show a hand over the printed sheet.
+Frames 19–29 were rejected with `markers-missing-or-invalid`. The
+tests require an empty reference before the labeled range (which starts at frame
+30). The two-octave attempt therefore produced neither a score nor a latency
+distribution. Repository media and labels were preserved.
+
+Per-clip reports, the combined summary, input hashes, and the two-octave frame
+scan are in `frontend/test-results/cv-verification/2026-12-09-first-pinch/`.
+
+### Two-octave retry with frame 15 (2026-12-09)
+
+At the user's request, both suites ran on `two_octave_1.mov` with frame 15
+as the reference, with a hand visible over the printed sheet. This capture
+passed marker detection. The reference frame was changed only in the run's
+local copy of the sidecar. The labeled range [30, 420), note labels, media,
+production WASM and Chrome version matched the original attempt.
+
+Accuracy was 20 extra or missed edges out of 54 labeled transitions (37.04%).
+Of the press edges, six were extra and ten were missed. Four release edges
+were missed. All keys were released by the end of the labeled range.
+
+The software-latency run matched 22 rendered notes with p50 40.41 ms and
+p95/max 43.51 ms. There was one unmatched detected press, zero missing
+render receipts and a valid clock with 2.90 ms uncertainty and 1.85 ms drift.
+The worker processed 212 frames and skipped 191. Vision-only processing
+p50/p95/max was 29.50/31.00/91.30 ms. These are software measurements with the
+user-selected reference conditions. Local reports are in
+`frontend/test-results/cv-verification/2026-12-09-first-pinch/two-octave-frame-15/`.
+
+## Pinch widening before forward crossing (2026-12-09)
+
+The ten-step trace measures horizontal gap growth from the selected pinch and
+uses 25% of the estimated finger width. Each side and shadow band is independent.
+A trace that reaches the forward limit first rejects that side and band. A point
+beyond two pixels forward cannot count toward widening even when it would reach
+the gap threshold. The code uses the earlier decisive step across both contour
+directions for that side, with a forward crossing taking precedence on a tie.
+The same-row side-edge reference is carried into the front for traces beginning
+behind the tip.
+
+Local native CTest passed 11/11 and Emscripten CTest passed 5/5. Node and Chrome
+worker parity each passed 30 frames, including five pressed snapshots and
+23,347,200 compared plane samples. The updated WASM was copied to the frontend
+after hash verification. Its SHA-256 is
+`0526b4dfe5a6d9ef0506b6193830c18767573ede077453215146b9f3f9ef7380`.
+
+Paired ordered replay of `one_octave_1.mov` in Chrome 158.0.8127.108 on Apple M2
+used the same reference frame 0 and decoded input for both builds. The updated
+build includes C5 at frame 66 alongside A4/B4. The checkpoint first reports C5
+at frame 67. The fresh frame-55 middle fingertip remains Released. The update
+introduces an early B4 at frame 57, retained through frame 61, and a C5 at frames
+60–62. Those onsets precede the labeled frame 65. In the saved frame-57 mask,
+the B4 trace can move along the narrow distal finger–shadow seam to accrue six
+pixels of gap without crossing forward.
+
+The reported E4 hover at frame 172 still triggers. In the saved classification,
+the left yellow trace crosses forward by three pixels after two steps. The
+right yellow trace starts four rows behind the tip and reaches a five-pixel
+gap increase nine steps later, while moving toward the hand. The rule accepts
+that side. Chrome also emitted E4 from a fresh reference-to-frame-172 replay in
+both builds. During ordered replay the update additionally reports F4 from
+frame 169. These cases remain open. Local replay output and native traces are
+in `build/pinch-expansion/`. No full labeled or physical-latency rerun was done
+for this change.
+
+## Forward probe at each pinch contour step (2026-12-09)
+
+Probe straight ahead from the selected pinch and each traced contour pixel
+before crediting any widening at that point. A continuous run in the same
+shadow band that reaches three analysis pixels ahead of the tip rejects the
+side and band. A gap, finger or missing sample ends the probe. Widening
+established at an earlier step still qualifies.
+
+The saved frame-57 mask gives the middle finger a tip at (253, 183). The
+selected cyan, green and yellow pinches start at (253, 184). At that column the
+shadow reaches row 186, so all three bands reject before a sideways contour
+step can count. The earlier rule accepted six pixels of apparent widening as
+it followed the seam beside the fingertip.
+
+On matched ordered Chrome 158.0.8127.108 replay of `one_octave_1.mov` with
+reference frame 0, the forward probe cleared the early B4/C5 at frames
+57–62 and preserved A4/B4/C5 at frame 66. An A4 remains at frame 63 and E4
+still triggers at frame 172. The full accuracy and physical latency suites
+remain pending for this build. Baseline and updated replay snapshots are in
+`build/pinch-forward/chrome-replay.json`.
+
+Native Release CTest passed 11/11 and Emscripten CTest passed 5/5. Node and
+Chrome module-worker parity each passed 30 frames and 23,347,200 plane samples.
+The updated WASM and the copy under `frontend/public/vision` both have SHA-256
+`4612d632457b94c6fb78c7a983a6a0ce00b4e3eadb26f6ff543359e7260a5cee`.
+
+## Band-specific forward limits and 15-row contour rise (2026-12-09)
+
+A continuous yellow-or-darker forward run rejects at two pixels ahead of
+the fingertip, including when encountered on a lighter cumulative band
+outline. Green and cyan reject at three pixels. The nearest pinch is searched
+within ten rows, and widening must reach 25% of finger width in ten contour
+steps. The same branch must also reach at least 15 rows above the tip. The
+trace may use additional steps after widening to confirm the rise.
+
+Paired Chrome 158.0.8127.108 replay of `one_octave_1.mov` used frame 0 as the
+reference. Frames 57–65 reported no keys with the update, including the
+previous early A4 at frame 63 and B4 at frames 64–65. Frame 66 reported A4
+and C5, with B4 joining at frame 67. The reported rightmost hover is Released
+at frame 172 in both ordered and fresh checks with the update. In the ordered
+run E4 disappears at frame 172 and F4 remains held from an earlier frame.
+A fresh detection still reports a raw E4 key from the middle fingertip at
+(921, 521) in source coordinates. This is separate from the reported
+rightmost hover at (985, 473). The full labeled accuracy and latency suites
+remain pending for this build.
+
+Native Release CTest passed 11/11 and Emscripten CTest passed 5/5. Node and
+Chrome worker parity passed 30 frames and 23,347,200 plane samples. The
+verified bundle and its frontend copy have SHA-256
+`63e7f7a99144aa4da77a25104bbb45333c93b294b92ad9527ba62d0297440c86`.
+The paired replay and native snapshots are in `build/pinch-rise/`.
+
+### Checkpoint restored after the contour-rise experiment
+
+The last experimental build was tested on the same three recorded inputs and
+reference frames as the first-outline checkpoint, including the frame-15
+hand-visible two-octave retry. Its accuracy run produced 118 extra or missed
+transitions out of 166 (71.08%), compared with 68/166 (40.96%) for the
+checkpoint. The latency run was stopped when the checkpoint was restored.
+The earlier probe and rise entries above describe historical builds.
+
+The native detector and the tracked and frontend WASM files were restored to
+checkpoint `a3f0b56`. The experimental diff is saved at
+`build/pinch-experiment-before-reset/experiment.patch`, and the recorded test
+reports are in `frontend/test-results/cv-verification/2026-12-09-pinch-rise/`.
+
+## Local forward check on the first-outline checkpoint
+
+This experiment starts from `a3f0b56`. At the selected pinch and each
+traced outline pixel before opening, a continuous same-band column reaching
+three analysis pixels ahead of the tip stops the trace. The regression cases
+cover a run at the pinch, a run at the opening pixel, and a connected tail
+after opening. The checkpoint's opening and delayed projection rules still
+apply.
+
+- Native Vision CTest passed 11/11 and Emscripten CTest passed 5/5.
+- Node and Chrome worker parity each passed 30 frames with five pressed
+  snapshots and 23,347,200 compared plane samples. Chrome 158.0.8127.108
+  ran on an Apple M2 with Darwin 22.6.0.
+- The built bundle and the copy under `frontend/public/vision` share SHA-256
+  `6e95deffdcdb8d343d8fb7663e9d47c99524d53e5502db084d16c406d2361b7d`.
+- On the same three clips, the local forward rule scored 92/166 transition
+  errors (55.42%), with 72 extra and 20 missed. The checkpoint scored 68/166
+  (40.96%), with 36 extra and 32 missed. The two-octave run used the hand-visible
+  frame-15 reference. No measured note reached 50 ms in 78 matched software
+  samples. Reports are under `frontend/test-results/cv-verification/local-forward/`.
+  Actions results are pending.
+
+## Clearance for sideways opening in front of the fingertip
+
+The native regression covers a hugging outline, a diagonal finger neighbor,
+and two qualifying steps after a hugging segment. The existing forward-run
+checks still apply during the walk.
+
+The rebuilt native detector was replayed against the masks and shadow bands
+reconstructed from the saved one-octave PNGs. The F4 fingertip at frame 169
+and the G4 fingertip at frame 171 were both Released. An earlier saved
+frame-66 classification still produced all three chord contacts. These were
+isolated frame checks.
+
+Native Vision CTest passed 11/11 and Emscripten CTest passed 5/5. Node and
+Chrome worker parity each passed 30 frames with 23,347,200 compared plane
+samples. The backend and frontend WASM SHA-256 is
+`a064ebbdc02afbb7639577e880a55f754090c68cda7062f03d4e26d8017cd87a`.
+The three-clip replay produced 84/166 errors (50.60%), with 54 extra and 30
+missed transitions. All 76 matched frame-to-AudioWorklet samples were below
+50 ms. The full replay omitted the frame-169 F4 and frame-171 G4 triggers, but
+the A4 onset moved from frame 159 to 163. See `frontend/test-results/cv-verification/front-clearance/`.
+
+## Eight-row contour trace from the pinch
+
+The trace can move eight analysis rows in either vertical direction from the
+pinch. A contour traversal ends after at most one circuit in each direction.
+The regression covers openings after long horizontal walks and acceptance at
+the eighth row with rejection at the ninth. The projection fit uses the same
+row limit.
+
+On the saved frame-160 mask, A4 now qualifies through a delayed left opening
+in the darkest cumulative band. The earlier saved frame-171 mask stays
+Released at the G4 fingertip, and the frame-66 chord still has three contacts.
+Targeted Chrome replay on the same clip confirmed the A4 onset moved from
+frame 163 back to frame 159. The G4 hover at frame 171 stayed Released, but
+the F4 hover at frame 169 returned through a delayed right-side opening.
+The frame-66 chord still produced A4, B4 and C5. The targeted replay report is
+in `/tmp/makeshift-eight-row.crK9nC/chrome-replay.json`.
+
+Native Vision CTest passed 11/11 and Emscripten CTest passed 5/5. Node and
+Chrome worker parity each passed all 30 frames and 23,347,200 compared plane
+samples. The backend and frontend WASM SHA-256 is
+`e7ae06bb1eb7c5d7dfc8d2f508a1745b2e30b8e46731cdc31e3e8fafd9a2f7c0`.
+The three-clip replay produced 82/166 errors (49.40%), with 56 extra and 26
+missed transitions. Four of 78 matched frame-to-AudioWorklet samples reached
+50 ms. All four came from the second one-octave clip. Reports are under
+`frontend/test-results/cv-verification/row-steps/`.
+
+### Restored the 40.96% checkpoint
+
+The detector source and tracked WASM were restored to `a3f0b56`. The frontend
+bundle was copied from the restored artifacts and verified at SHA-256
+`96db3e1f251117b0f0a39135a2d255da2a7bca391cd5ae28c26de2fccb012257`.
+The local-forward, clearance and eight-row reports above describe the earlier
+experiments. The eight-row source and bundle diff is saved at
+`build/pinch-row-steps-before-reset/experiment.patch`.
+
+After restoring the checkpoint, native Vision CTest passed 11/11 and
+Emscripten CTest passed 5/5. Node and Chrome worker parity each passed 30
+frames using the restored bundle.
+
+## Calibrated width cap for shadow calculations
+
+Shadow rules use a width capped at 75% of a white key in the calibrated
+image at the shaft row. The detector still reports the measured fingertip
+and uses the detected mask and distal arc. The synthetic pinch regression
+checks that a wide reported fingertip keeps its original width while the
+smaller search excludes a distant connected forward tail.
+
+Native Vision CTest passed 11/11 and Emscripten CTest passed 5/5. Node and
+Chrome worker parity each passed 30 frames. The backend and frontend WASM
+SHA-256 is `f60b624aff27ddded8588ab6311a551de48aa90ef299f36f3913de991e094aca`.
+The four-clip recorded replay produced 86/206 transition errors (41.75%), with
+44 extra and 42 missed. All 88 matched frame-to-AudioWorklet samples stayed
+below 50 ms. Reports are under `frontend/test-results/cv-verification/final-ver-1/`.
+
+## Pinch-only backend cleanup
+
+Production contact detection now calls the pinch detector directly. The shared
+distal finger geometry moved into `ContactGeometry.cpp`. The routing suite still
+covers Pressed, Released and Unknown outcomes, keyboard eligibility and the
+calibrated shadow-width cap.
+
+Native Vision CTest passed 11/11 and Emscripten CTest passed 5/5. The rebuilt
+WASM passed Node and Chrome worker parity across 30 frames and 23,347,200
+compared plane samples. The pre-cleanup WASM also passed against the same
+rebuilt native oracle. The frontend copy matches the rebuilt WASM SHA-256
+`4afdd499cf1947181f44b8d8ed3d4fc88c91ddb1456684e1ce63ebaaa1059991`.

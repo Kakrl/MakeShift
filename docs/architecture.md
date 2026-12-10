@@ -77,15 +77,17 @@ evidence and documented deployment constraints.
 
 ## Native vision implementation
 
-The [native finger/shadow pipeline](cv_pipeline.md) now provides a modular C++
-core, shared constants and one combined contact flow, plus a desktop live video /
-shadow-class viewer. This is separate from the existing browser CV path. It
+The [finger/shadow pipeline](cv_pipeline.md) provides the C++ core shared by the
+browser Vision worker and a desktop live video and shadow-class viewer. It
 uses uniform RGB finger segmentation and luma-drop scoring on all keys, with
-reference-ink scores estimated from nearby non-finger paper measurements,
-with an experimental selectable pinch/contour onset rule: up to two outlines
-per side within 15 analysis rows, with delayed-opening projection to the tip and
-a separate forward-band veto; the previous
-dark/light/mid flow remains available. Fixed spatial press anchors now retain
+per-frame subtraction and measurement restricted to press patches plus 20 analysis
+pixels of context. Reference ink selects the print-edge cleanup region. Full-paper
+finger checks run on refresh attempts. [Processing regions and cleanup](cv_pipeline.md#processing-regions-and-classified-mask-cleanup)
+
+The pinch onset rule selects the nearest
+touching outline per side and brightness band within ten analysis rows, then
+traces up to ten steps. A forward-band veto and delayed-opening projection
+govern acceptance. Fixed spatial press anchors retain
 accepted presses while an eligible current tip remains within a quarter white-key
 width; matched tips bypass shadow checks. Reference invalidation clears anchors.
 Frame-local candidate IDs do not supply anatomical identity or browser musical

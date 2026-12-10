@@ -1,6 +1,8 @@
 #include "Constants.hpp"
 #include "ContactDetection.hpp"
+#include "MaskCleanup.hpp"
 #include "PinchContact.hpp"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -110,14 +112,17 @@ void hoverShapes() {
     kink.pixel(60, 60, 50);
     kink.pixel(61, 59, 50);
     kink.pixel(62, 58, 50);
-    require(kink.result() == true, "A two-row outward line is enough without six pixels of travel");
+    require(kink.result() == true,
+            "Three distinct contour pixels allow a small but valid side opening");
 }
 void rowGapAndFrontRules() {
     Fixture shortOpening;
     shortOpening.pixel(60, 60, 65);
     shortOpening.pixel(61, 59, 65);
+    require(shortOpening.result() == false, "Two-pixel contour fragments are ignored");
+    shortOpening.pixel(62, 59, 65);
     require(shortOpening.result() == true,
-            "Two adjacent rows with just one pixel of horizontal growth suffice");
+            "A three-pixel outline can open with just one pixel of same-row gap growth");
     Fixture onePoint;
     onePoint.pixel(60, 60, 65);
     require(onePoint.result() == false, "A single point has no opening direction");
@@ -178,81 +183,99 @@ void rowGapAndFrontRules() {
     require(lateWithinTip.result() == true,
             "Opening anywhere in the near-tip rows has no two-pixel travel deadline");
 }
-void delayedProjectionAndBudget() {
+void searchBoundsAndProjection() {
     Fixture boundary;
-    boundary.pixel(60, 46, 65);
-    boundary.pixel(61, 45, 65);
+    boundary.pixel(60, 51, 30);
+    boundary.pixel(61, 50, 30);
+    boundary.pixel(62, 50, 30);
     PinchContactDiagnostics diagnostics;
-    auto result =
+    const auto result =
         pinchContact(boundary.d, boundary.mask, boundary.tip,
                      distalGeometry(boundary.d, boundary.mask, boundary.tip), &diagnostics);
-    require(result == true && diagnostics.searchTop == 45,
-            "An opening spanning rows fourteen/fifteen behind the tip is inside the limit");
+    require(result == true && diagnostics.searchTop == 50,
+            "An opening spanning rows nine and ten behind the tip is inside the limit");
     require(diagnostics.attempts.size() == 1 && !diagnostics.attempts[0].direct &&
                 diagnostics.attempts[0].projectedX.has_value(),
-            "A delayed contour records its extrapolation instead of using direct acceptance");
+            "A delayed contour still uses its projection to the fingertip");
     Fixture beyond;
-    beyond.pixel(60, 45, 65);
-    beyond.pixel(61, 44, 65);
-    require(beyond.result() == false, "An opening needing row sixteen is outside the limit");
+    beyond.wedge(30, 12);
+    for (int up = 13; up <= 17; ++up)
+        beyond.pixel(60 + up - 12, 60 - up, 30);
+    require(beyond.result() == false, "A shadow opening thirteen rows back is outside the limit");
 
-    const auto miss = [](Fixture &f, int y) {
-        f.pixel(60, y, 65);
-        for (int x = 61; x <= 75; ++x)
-            f.pixel(x, y - 1, 65);
-    };
-    const auto hit = [](Fixture &f, int y) {
-        for (int up = 0; up <= 3; ++up)
-            f.pixel(60 + up, y - up, 65);
-    };
-    Fixture second;
-    miss(second, 58);
-    hit(second, 54);
-    result = pinchContact(second.d, second.mask, second.tip,
-                          distalGeometry(second.d, second.mask, second.tip), &diagnostics);
-    require(result == true && diagnostics.attempts.size() == 2 &&
-                diagnostics.attempts[0].decision == PinchDecision::ProjectionMiss &&
-                diagnostics.attempts[1].decision == PinchDecision::Accepted,
-            "A failed first outline permits the second, deduplicated across all brightness levels");
-    require(diagnostics.attempts[0].opening.y > diagnostics.attempts[1].opening.y,
-            "Candidates are attempted from the fingertip upward");
-    Fixture third;
-    miss(third, 58);
-    miss(third, 54);
-    hit(third, 50);
-    result = pinchContact(third.d, third.mask, third.tip,
-                          distalGeometry(third.d, third.mask, third.tip), &diagnostics);
-    require(result == false && diagnostics.attempts.size() == 2,
-            "Two failed outlines exhaust the side even when a third would project correctly");
-    for (int up = 0; up <= 3; ++up)
-        third.pixel(39 - up, 54 - up, 65);
-    require(third.result() == true, "The other side retains its own candidate budget");
-
-    Fixture otherSide;
-    for (int y : {58, 54}) {
-        otherSide.pixel(39, y, 65);
-        for (int x = 24; x <= 38; ++x)
-            otherSide.pixel(x, y - 1, 65);
+    for (int steps : {10, 11}) {
+        Fixture trace;
+        for (int x = 60; x < 60 + steps; ++x)
+            trace.pixel(x, 60, 30);
+        trace.pixel(60 + steps, 59, 30);
+        require(trace.result() == (steps == 10),
+                "Onset evidence is accepted through the tenth contour step");
     }
-    hit(otherSide, 54);
-    result = pinchContact(otherSide.d, otherSide.mask, otherSide.tip,
-                          distalGeometry(otherSide.d, otherSide.mask, otherSide.tip), &diagnostics);
-    require(result == true && diagnostics.attempts.size() == 3 &&
-                diagnostics.attempts[0].side == -1 && diagnostics.attempts[1].side == -1 &&
-                diagnostics.attempts[2].side == 1,
-            "Exhausting the left side still allows the right side to accept");
 
     Fixture endpoint;
-    endpoint.pixel(60, 50, 65);
-    endpoint.pixel(61, 49, 65);
-    endpoint.pixel(62, 49, 65);
-    result = pinchContact(endpoint.d, endpoint.mask, endpoint.tip,
-                          distalGeometry(endpoint.d, endpoint.mask, endpoint.tip), &diagnostics);
-    require(result == true && diagnostics.attempts[0].projectedX &&
-                std::abs(*diagnostics.attempts[0].projectedX - 40) < 1e-9,
-            "Projection onto the inclusive distal-finger edge is allowed");
-    endpoint.pixel(63, 49, 65);
-    require(endpoint.result() == false, "A late outward slope projecting beside the finger fails");
+    for (int y = 15; y <= 60; ++y)
+        for (int x : {40, 41})
+            endpoint.mask[y * 100 + x] = 0;
+    endpoint.tip.width = 18;
+    endpoint.pixel(60, 51, 30);
+    endpoint.pixel(61, 50, 30);
+    endpoint.pixel(62, 50, 30);
+    const auto projected =
+        pinchContact(endpoint.d, endpoint.mask, endpoint.tip,
+                     distalGeometry(endpoint.d, endpoint.mask, endpoint.tip), &diagnostics);
+    require(projected == true && diagnostics.attempts[0].projectedX &&
+                std::abs(*diagnostics.attempts[0].projectedX - 42) < 1e-9,
+            "Projection onto the inclusive distal-finger edge accepts");
+    endpoint.pixel(63, 50, 30);
+    require(endpoint.result() == false, "An outward slope projecting beside the finger fails");
+}
+
+void firstOutlinePerSideAndBand() {
+    const auto addOpening = [](Fixture &f, int y, bool right, float score = 30) {
+        for (int up = 0; up <= 3; ++up)
+            f.pixel(right ? 60 + up : 39 - up, y - up, score);
+    };
+    const auto check = [](Fixture &f, PinchContactDiagnostics &diagnostics) {
+        return pinchContact(f.d, f.mask, f.tip, distalGeometry(f.d, f.mask, f.tip), &diagnostics);
+    };
+    PinchContactDiagnostics diagnostics;
+    Fixture parallel;
+    addOpening(parallel, 55, true);
+    require(parallel.result() == true, "The farther outline would otherwise open");
+    for (int y = 58; y <= 60; ++y)
+        parallel.pixel(60, y, 30);
+    require(check(parallel, diagnostics) == false && diagnostics.attempts.size() == 1 &&
+                diagnostics.attempts[0].decision == PinchDecision::NoOpening &&
+                diagnostics.attempts[0].touch.y == 60,
+            "The first eligible contour owns that side even when it never opens");
+
+    Fixture fragment;
+    addOpening(fragment, 55, true);
+    fragment.pixel(60, 60, 30);
+    fragment.pixel(61, 59, 30);
+    require(fragment.result() == true, "A two-pixel fragment does not displace a real outline");
+
+    Fixture forward;
+    addOpening(forward, 55, true);
+    for (int y = 58; y <= 63; ++y)
+        forward.pixel(60, y, 30);
+    require(check(forward, diagnostics) == false && diagnostics.attempts.size() == 1 &&
+                diagnostics.attempts[0].side == 1 &&
+                diagnostics.attempts[0].decision == PinchDecision::ForwardShadow,
+            "A nearest forward shadow vetoes that side without retrying the farther outline");
+    addOpening(forward, 55, false);
+    require(forward.result() == true, "A clean outline on the other side can still press");
+
+    Fixture colors;
+    for (int y = 58; y <= 63; ++y)
+        colors.pixel(60, y, 30);
+    addOpening(colors, 55, true, 65);
+    require(check(colors, diagnostics) == true && diagnostics.attempts.size() == 2 &&
+                diagnostics.attempts[0].floor == constants::cyanFloor &&
+                diagnostics.attempts[0].decision == PinchDecision::ForwardShadow &&
+                diagnostics.attempts[1].floor == constants::greenFloor &&
+                diagnostics.attempts[1].decision == PinchDecision::Accepted,
+            "Each brightness band selects its own first outline");
 }
 void unavailableEvidence() {
     Fixture f;
@@ -304,26 +327,48 @@ void inkCannotHideForwardShadow() {
     require(pinchContact(old, f.mask, f.tip, distalGeometry(old, f.mask, f.tip)) == true,
             "A raw low-contrast ink line used to split off a forward tail and accept");
     f.d = measureShadows(frame, reference, f.mask);
+    require(f.d.valid[61 * 100 + 50] && f.d.score[61 * 100 + 50] == 5,
+            "The original low-contrast line measurement is preserved before recovery");
+    std::vector<uint8_t> selected(10000);
+    for (int x = 0; x < 100; ++x)
+        selected[61 * 100 + x] = 1;
+    cleanupClassifiedMasks(f.d, f.mask, PixelRegion({100, 100}, selected));
     require(f.result() != true,
-            "Averaged paper drops reconnect the hidden forward tail and veto the press");
+            "The single directional recovery reconnects the forward tail and vetoes the press");
 }
 void productionRouting() {
     Fixture f;
     FingertipEstimate fingers{f.mask, {f.tip}};
     KeyboardGeometry keyboard{{0.01, 0, 0, 0, 0.01, 0, 0, 0, 1}, {}, 1};
-    // This is enough for the old light fallback, but has no outward-opening contour.
+    // Dim side shadows have no outward-opening contour.
     for (int y = 54; y <= 60; ++y)
         for (int x : {37, 38, 39, 60, 61, 62})
             f.pixel(x, y, 10);
-    const auto expected =
-        constants::pinchContactEnabled ? ContactState::Released : ContactState::Pressed;
-    require(detectContacts(f.d, fingers, keyboard, {100, 100})[0].state == expected,
-            "Only legacy mode allows the light-only acceptance");
+    require(detectContacts(f.d, fingers, keyboard, {100, 100})[0].state == ContactState::Released,
+            "Dim side shadows alone leave the fingertip released");
     f.wedge();
     require(detectContacts(f.d, fingers, keyboard, {100, 100})[0].state == ContactState::Pressed,
-            "Production selects the experimental pinch detector");
+            "Production accepts a qualifying pinch opening");
     require(detectContacts(f.d, fingers, {}, {100, 100})[0].state == ContactState::Released,
             "The existing keyboard eligibility gate remains required");
+    auto incomplete = fingers;
+    std::fill(incomplete.mask.begin(), incomplete.mask.end(), 0);
+    require(detectContacts(f.d, incomplete, keyboard, {100, 100})[0].state == ContactState::Unknown,
+            "An eligible fingertip with incomplete distal geometry stays unknown");
+
+    Fixture farTail;
+    farTail.wedge(30);
+    for (int x = 62; x <= 82; ++x)
+        farTail.pixel(x, 59, 30);
+    for (int y = 60; y <= 63; ++y)
+        farTail.pixel(82, y, 30);
+    require(farTail.result() == false, "The measured width includes the distant forward tail");
+    const FingertipEstimate wideFingers{farTail.mask, {farTail.tip}};
+    const auto capped = detectContacts(farTail.d, wideFingers, keyboard, {100, 100});
+    require(capped.size() == 1 && capped[0].tip.width == farTail.tip.width,
+            "The width cap preserves the measured fingertip");
+    require(capped[0].state == ContactState::Pressed,
+            "The smaller shadow search excludes the distant tail");
 }
 } // namespace
 int main() {
@@ -331,7 +376,8 @@ int main() {
         positiveShapes();
         hoverShapes();
         rowGapAndFrontRules();
-        delayedProjectionAndBudget();
+        searchBoundsAndProjection();
+        firstOutlinePerSideAndBand();
         unavailableEvidence();
         inkCannotHideForwardShadow();
         productionRouting();

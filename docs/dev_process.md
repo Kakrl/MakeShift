@@ -30,7 +30,7 @@ MakeShift/
 │   └── src/
 │       ├── API/
 │       ├── audio/                   # AudioEngine (PortAudio) and SpscQueue
-│       ├── CV/                     # Vision/Pipeline ownership; selectable PinchContact onset; Constants settings
+│       ├── CV/                     # Vision/Pipeline ownership; press neighborhoods, print-edge cleanup, and pinch contact detection
 │       │   └── wasm/              # JS bindings/loader/types and compiler/source pins
 │       │       └── dist/          # tracked compiled WASM handoff bundle and hashes
 │       ├── MIDI/

@@ -1,8 +1,9 @@
 #pragma once
 #include "ContactGeometry.hpp"
+#include <optional>
 
 namespace makeshift::vision {
-// Distances are analysis-image pixels. Disable pinchContactEnabled for legacy rules.
+// Distances are analysis-image pixels.
 struct PinchContactSettings {
     double pinchGap = 1.5;
     int searchBack = 10;

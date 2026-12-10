@@ -152,9 +152,8 @@ void homographyAndAtomicity() {
         margin.capture();
         const auto image = finger(position.x, position.y);
         const auto before = margin.frame(image);
-        require(before.detection.contacts.size() == 1 &&
-                    before.detection.contacts[0].state == ContactState::Released,
-                "Outside fixture is detected but not a press");
+        require(before.pressedKeys.empty() && before.detection.pressedAnchors.empty(),
+                "Outside fixture cannot produce a press during regional playing");
         margin.millis = 10000;
         require(margin.frame(image).referenceScan == ReferenceScan::BlockedFingertips,
                 "Fingertips on every paper margin block automatic refresh");

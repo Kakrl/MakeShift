@@ -168,6 +168,7 @@ int main(int argc, char **argv) {
                   << "analysisHeight" << r.analysisRgba.rows;
             }
             f << "}";
+            return r;
         };
         frame(paper());
         action("setReference");
@@ -219,6 +220,29 @@ int main(int argc, char **argv) {
         inkShadow(cv::Rect(200, 200, 41, 3)).setTo(cv::Scalar(95, 95, 95, 255));
         frame(inkShadow);
         frame(inkReference);
+        action("reset");
+        action("setReference");
+        auto printReference = paper();
+        printReference(cv::Rect(310, 210, 1, 66)).setTo(cv::Scalar(100, 100, 100, 255));
+        printReference(cv::Rect(300, 230, 1, 1)).setTo(cv::Scalar(100, 100, 100, 255));
+        frame(printReference);
+        auto artifacts = finger(300, 260, true);
+        artifacts(cv::Rect(300, 230, 1, 1)).setTo(cv::Scalar(230, 230, 230, 255));
+        artifacts.at<cv::Vec4b>(254, 312) = {230, 230, 230, 255};
+        artifacts(cv::Rect(310, 261, 1, 10)).setTo(cv::Scalar(180, 180, 180, 255));
+        const auto cleaned = frame(artifacts);
+        if (cleaned.pressedKeys.empty())
+            throw std::runtime_error("Printed-artifact fixture must still establish an onset");
+        if (!cleaned.detection.fingerMask[230 * 640 + 300])
+            throw std::runtime_error(
+                "Cleanup must fill the single-pixel observed finger gap near print");
+        if (cleaned.detection.shadows.score[254 * 640 + 312] <= 40)
+            throw std::runtime_error("Cleanup must fill the single-pixel shadow gap near print");
+        if (cleaned.detection.shadows.score[265 * 640 + 310] > 5)
+            throw std::runtime_error("Cleanup must remove the thin forward tail near print");
+        if (cleaned.detection.shadows.rawDrop[265 * 640 + 310] != -80)
+            throw std::runtime_error("Cleanup must preserve the signed measured raw drop");
+        frame(paper());
         f << "]";
         f.release();
         std::cout << "Exported " << index << " native frames\n";

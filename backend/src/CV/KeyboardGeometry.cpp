@@ -12,6 +12,12 @@ double markerSpan(int octaves) {
            2 * (constants::markerInsetMm);
 }
 double leftEdge(int octaves) { return -(constants::markerInsetMm) / markerSpan(octaves); }
+double sheetDistanceMm(Point first, Point second, int octaves) {
+    const double dx = (first.x - second.x) * markerSpan(octaves);
+    const double dy = (first.y - second.y) * constants::whiteLengthMm /
+                      (constants::keyBottom - constants::keyTop);
+    return std::hypot(dx, dy);
+}
 } // namespace
 bool KeyboardGeometry::withinHomography(Point point) const {
     if (octaves < constants::minimumOctaves || octaves > constants::maximumOctaves ||
@@ -39,15 +45,22 @@ bool KeyboardGeometry::withinPaper(Point point) const {
            p->y >= constants::keyTop - marginY / verticalSpan &&
            p->y <= constants::keyBottom + marginY / verticalSpan;
 }
+std::optional<double> KeyboardGeometry::whiteKeyWidthAt(Point point) const {
+    const auto left = projectPoint(frameToSheet, {point.x - 0.5, point.y});
+    const auto right = projectPoint(frameToSheet, {point.x + 0.5, point.y});
+    if (!left || !right)
+        return std::nullopt;
+    const double mmPerPixel = sheetDistanceMm(*left, *right, octaves);
+    if (!std::isfinite(mmPerPixel) || mmPerPixel <= constants::numericalEpsilon)
+        return std::nullopt;
+    return constants::whitePitchMm / mmPerPixel;
+}
 bool KeyboardGeometry::withinPressRange(Point point, Point anchor) const {
     const auto p = projectPoint(frameToSheet, point);
     const auto a = projectPoint(frameToSheet, anchor);
     if (!p || !a)
         return false;
-    const double dx = (p->x - a->x) * markerSpan(octaves);
-    const double dy =
-        (p->y - a->y) * constants::whiteLengthMm / (constants::keyBottom - constants::keyTop);
-    return std::hypot(dx, dy) <= constants::pressMatchRadiusMm;
+    return sheetDistanceMm(*p, *a, octaves) <= constants::pressMatchRadiusMm;
 }
 std::vector<cv::Point> KeyboardGeometry::pressRangeOutline(Point anchor, double sx,
                                                            double sy) const {

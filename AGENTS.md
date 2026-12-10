@@ -56,7 +56,7 @@ it separates existing behavior from planned work and links implementation issues
 | `frontend/src/server/` | Server-only Supabase access and recordings route handlers (never import from client code) |
 | `supabase/` | Supabase CLI config and SQL migrations for shared recordings |
 | `backend/` | C++ audio engine (PortAudio), nanobind module and native CV viewer |
-| `backend/src/CV/` | Modular native finger/shadow pipeline; reference owner in `Vision.cpp`, detector in `Pipeline.cpp`, settings in `Constants.hpp`; see `docs/cv_pipeline.md` |
+| `backend/src/CV/` | Native and WASM finger/shadow pipeline. `Vision.cpp` owns the reference, `Pipeline.cpp` coordinates detection, and `PinchContact.cpp` determines fresh contact. See `docs/cv_pipeline.md`. |
 | `backend/src/CV/wasm/` | Vision WASM bindings, public loader/types, pinned toolchain and tracked `dist/` handoff bundle; see `docs/cv_wasm.md` |
 | `tests/cv/` | Native CV suites and native/WASM Node/browser-worker parity checks |
 | `images_test_cases/` | PNG snapshots saved from the interactive CV replay page |

@@ -1,5 +1,62 @@
 # CV measurements
 
+## Latest first-outline pinch measurements (2026-12-09)
+
+The two one-octave clips had **48 extra or missed transitions over 112 labeled
+transitions (42.86%)**, above the under-3% target. The earlier regional build
+recorded 86/112 (76.79%) on the same footage and labels, verified by input hashes.
+The builds also differ in mask cleanup.
+
+| Clip | Extra / missed / labeled transitions | Error rate | Matched software latency p50 / p95 / max | Processed / skipped frames |
+| :--- | :--- | :--- | :--- | :--- |
+| one_octave_1 | 19 / 9 / 66 | 42.42% | 38.32 / 55.34 / 68.39 ms (31 notes) | 266 / 247 |
+| one_octave_2 | 11 / 9 / 46 | 43.48% | 41.07 / 44.29 / 62.23 ms (21 notes) | 173 / 165 |
+| two_octave_1 | Reference capture failed at frame 26 | — | — | — |
+| two_octave_1, frame-15 retry with hand visible | 6 / 14 / 54 | 37.04% | 40.41 / 43.51 / 43.51 ms (22 notes) | 212 / 191 |
+
+Accuracy matches press and release edges within one frame (33.33 ms at 30 fps).
+The latency run measures the frame callback to a matched voice's first nonzero
+AudioWorklet sample. Three of 52 matched notes reached 50 ms. Both clocks were
+valid, and every render receipt arrived. Physical press-to-sound latency remains
+unmeasured. At the user's request, the two-octave retry used frame 15 as a
+reference with a hand visible. The temporary test copy kept the press and
+release labels and used the same video and WASM. All 22 matched notes in this
+retry were below 50 ms. The standard capture calls for an empty keyboard.
+
+[Run details](../tests/README.md#first-outline-pinch-accuracy-and-software-latency-2026-12-09) ·
+[Local report summary](../frontend/test-results/cv-verification/2026-12-09-first-pinch/measurement-summary.json)
+
+## Earlier rebuilt one-octave measurements (2026-12-09)
+
+The regional Vision build completed accuracy and software-latency runs on the two
+new one-octave recordings. **Accuracy failed:** 86 extra/missed transitions out of
+112 labeled transitions (76.79%). These are new footage and labels, so older
+results below are not a controlled before/after optimization comparison.
+
+| Clip | Extra / missed / labeled transitions | Error rate | Matched-note software latency median / p95 | Vision processing median / p95 / max |
+| :--- | :--- | ---: | :--- | :--- |
+| one_octave_1 | 43 / 11 / 66 | 81.82% | 36.42 / 41.13 ms (32 notes) | 27.80 / 29.80 / 78.40 ms (265 frames) |
+| one_octave_2 | 24 / 8 / 46 | 69.57% | 35.60 / 40.09 ms (20 notes) | 28.20 / 30.70 / 84.30 ms (180 frames) |
+
+Vision processing brackets `model.processFrame`, including RGBA input copy and
+native resize/preprocessing of 1620×1080 input; canvas readback, messaging,
+diagnostic copies and audio are excluded. The latency columns measure
+frame-available callback to the matched voice's first nonzero AudioWorklet
+contribution. Both timing runs had valid clocks and no missing receipts; physical
+camera/device/speaker latency remains unverified. Accuracy uses one-frame edge
+tolerance; timing uses the harness's wider 30-frame matching window. Timed frame
+sampling skipped 249 / 159 source frames, respectively. None of the 52 matched
+software-latency samples reached 50 ms, but that does not establish a product pass.
+
+[Execution details, hardware and limitations](../tests/README.md#rebuilt-one-octave-accuracy-and-latency-2026-12-09).
+Local accuracy outputs: [clip 1](../frontend/test-results/cv-verification/2026-12-09-regional-accuracy/accuracy-one_octave_1.json),
+[clip 2](../frontend/test-results/cv-verification/2026-12-09-regional-accuracy/accuracy-one_ocatve_2.json).
+Latency outputs: [clip 1](../frontend/test-results/cv-verification/2026-12-09-regional-latency/latency-one_octave_1.json),
+[clip 2](../frontend/test-results/cv-verification/2026-12-09-regional-latency/latency-one_ocatve_2.json),
+[Vision-only summary](../frontend/test-results/cv-verification/2026-12-09-regional-latency/vision-timing-summary.json).
+
+## Historical measurements (2026-12-06)
+
 Updated 2026-12-06 local (runs timestamped 2026-12-07 UTC) from a fresh
 production-build rerun of the one-, two- and
 three-octave recorded clips. **Average frame-to-AudioWorklet latency:

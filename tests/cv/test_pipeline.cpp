@@ -1,5 +1,4 @@
 #include "Constants.hpp"
-#include "ContactGeometry.hpp"
 #include "FingerSegmentation.hpp"
 #include "Pipeline.hpp"
 #include "ShadowView.hpp"
@@ -116,7 +115,7 @@ void uniformMeasurements() {
     rejects([&] { measureShadows(frame, cv::Mat(1, 1, CV_8UC4)); });
 
     // Run through Pipeline with real black-key locations at each octave count.
-    // Geometry must not change the measurement planes or enable brightening seeds.
+    // Geometry limits availability, while measured pixels keep uniform scores.
     cv::Mat fullReference(200, 200, CV_8UC4, cv::Scalar(200, 200, 200, 255));
     cv::Mat fullFrame(200, 200, CV_8UC4, cv::Scalar(100, 100, 100, 255));
     KeyboardGeometry g{{1.0 / 200, 0, 0, 0, 1.0 / 200, 0, 0, 0, 1}, {}, 1};
@@ -126,11 +125,13 @@ void uniformMeasurements() {
         pipeline.setReference(fullReference, fullReference.size(), g);
         const auto measured = pipeline.processFrame(fullFrame, fullFrame.size());
         require(measured.ready, "Uniform measurement pipeline is ready");
+        const auto regions = processingRegions(g, fullFrame.size(), fullFrame.size(),
+                                               prepareShadowReference(fullReference).ink);
         for (size_t i = 0; i < measured.shadows.score.size(); ++i)
-            require(measured.shadows.valid[i] && measured.shadows.score[i] == 100 &&
+            require(measured.shadows.valid[i] == regions.measurement.mask[i] &&
+                        measured.shadows.score[i] == (regions.measurement.mask[i] ? 100 : 0) &&
                         !measured.fingerMask[i],
-                    "All white/black interiors and rails share scores and neutral shadows are not "
-                    "fingers");
+                    "Measured white/black regions share scores; unmeasured pixels are unavailable");
         cv::Mat darkReference(200, 200, CV_8UC4, cv::Scalar(30, 30, 30, 255));
         cv::Mat brightFrame(200, 200, CV_8UC4, cv::Scalar(200, 130, 100, 255));
         pipeline.setReference(darkReference, darkReference.size(), g);
@@ -154,110 +155,46 @@ void printedInkMeasurements() {
     cv::Mat reference(15, 15, CV_8UC4, cv::Scalar(220, 220, 220, 255));
     cv::Mat frame(15, 15, CV_8UC4, cv::Scalar(150, 150, 150, 255));
     std::vector<uint8_t> mask(225);
-    // Gray antialiased outlines above the old 40 floor also need recovery.
+    for (int brightness : {10, 100, 205, 210}) {
+        reference.row(7).setTo(cv::Scalar(brightness, brightness, brightness, 255));
+        frame.row(7).setTo(cv::Scalar(brightness - 2, brightness - 2, brightness - 2, 255));
+        const auto prepared = prepareShadowReference(reference);
+        const auto d = measureShadows(frame, reference, mask);
+        require(prepared.ink[112] && d.valid[112] == (brightness >= 40) &&
+                    std::abs(d.score[112] - (brightness >= 40 ? 2 : 0)) < 0.001 &&
+                    std::abs(d.rawDrop[112] - 2) < 0.001 && d.observed[112],
+                "Reference ink identification never changes the direct classification");
+        require(!prepared.ink[97] && d.valid[97] && d.score[97] == 70,
+                "Adjacent paper keeps its measured shadow score");
+    }
+    reference.row(7).setTo(cv::Scalar(210, 210, 210, 255));
+    frame.row(7).setTo(cv::Scalar(130, 130, 130, 255));
+    const auto classifiedInk = measureShadows(frame, reference, mask);
+    require(prepareShadowReference(reference).ink[112] && classifiedInk.valid[112] &&
+                classifiedInk.score[112] == 80,
+            "A valid classified shadow on ink is preserved before recovery");
+    reference.setTo(cv::Scalar(220, 220, 220, 255));
+    reference.row(7).setTo(cv::Scalar(216, 216, 216, 255));
+    require(!prepareShadowReference(reference).ink[112],
+            "Small paper brightness variations are not printed lines");
+    for (int y = 0; y < 15; ++y)
+        for (int x = 0; x < 15; ++x)
+            reference.at<cv::Vec4b>(y, x) = {uint8_t(200 + x), uint8_t(200 + x), uint8_t(200 + x),
+                                             255};
+    const auto smooth = prepareShadowReference(reference);
+    require(std::none_of(smooth.ink.begin(), smooth.ink.end(), [](auto v) { return v; }),
+            "A gradual illumination ramp is not a printed line");
     reference.row(7).setTo(cv::Scalar(100, 100, 100, 255));
-    frame.row(7).setTo(cv::Scalar(95, 95, 95, 255));
-    auto d = measureShadows(frame, reference, mask);
-    require(d.valid[7 * 15 + 7] && d.rawDrop[7 * 15 + 7] == 5 && d.score[7 * 15 + 7] == 70,
-            "A gray printed line preserves measured raw drop but estimates shadow from paper");
-    reference.row(7).setTo(cv::Scalar(10, 10, 10, 255));
-    frame.row(7).setTo(cv::Scalar(8, 8, 8, 255));
-    d = measureShadows(frame, reference, mask);
-    require(d.valid[7 * 15 + 7] && d.score[7 * 15 + 7] == 70,
-            "Very dark ink can be filled from surrounding measured paper");
-    frame.setTo(cv::Scalar(220, 220, 220, 255));
-    frame.row(7).setTo(cv::Scalar(10, 10, 10, 255));
-    d = measureShadows(frame, reference, mask);
-    require(d.valid[112] && d.score[112] == 0,
-            "An unchanged printed line does not invent a shadow");
-    frame.setTo(cv::Scalar(230, 230, 230, 255));
-    frame.row(7).setTo(cv::Scalar(10, 10, 10, 255));
-    require(measureShadows(frame, reference, mask).score[112] == -10,
-            "Ink interpolation preserves signed brightening from its donors");
-    frame.setTo(cv::Scalar(150, 150, 150, 255));
-    frame.row(7).setTo(cv::Scalar(10, 10, 10, 255));
-    for (int y = 4; y <= 6; ++y)
-        for (int x = 4; x <= 10; ++x) {
-            mask[y * 15 + x] = 1;
-            frame.at<cv::Vec4b>(y, x) = {30, 30, 30, 255};
-        }
-    d = measureShadows(frame, reference, mask);
-    require(d.valid[112] && d.score[112] == 70,
-            "Finger pixels cannot donate their large drops to printed-line estimates");
-    mask[112] = 1;
-    require(!measureShadows(frame, reference, mask).valid[112],
-            "An ink pixel covered by a known finger is not reconstructed as shadow");
-    std::fill(mask.begin(), mask.end(), 0);
     reference.at<cv::Vec4b>(7, 7)[3] = 0;
-    require(!measureShadows(frame, reference, mask).valid[112],
-            "Transparent reference pixels cannot be reconstructed");
+    require(!measureShadows(frame, reference, mask).observed[112],
+            "Missing reference alpha stays unavailable");
     reference.at<cv::Vec4b>(7, 7)[3] = 255;
     frame.at<cv::Vec4b>(7, 7)[3] = 0;
-    require(!measureShadows(frame, reference, mask).valid[112],
-            "Transparent current pixels cannot be reconstructed");
-    reference.setTo(cv::Scalar(10, 10, 10, 255));
-    frame.setTo(cv::Scalar(8, 8, 8, 255));
-    require(!measureShadows(frame, reference, mask).valid[112],
-            "A broad black region without original paper donors remains unknown");
-    reference.setTo(cv::Scalar(220, 220, 220, 255));
-    frame.setTo(cv::Scalar(150, 150, 150, 255));
-    reference.colRange(4, 11).setTo(cv::Scalar(10, 10, 10, 255));
-    frame.colRange(4, 11).setTo(cv::Scalar(8, 8, 8, 255));
-    d = measureShadows(frame, reference, mask);
-    require(d.valid[7 * 15 + 4] && !d.valid[112] && d.valid[7 * 15 + 10],
-            "Recoverable dark edges cannot recursively donate into a wide dark interior");
+    require(!measureShadows(frame, reference, mask).observed[112],
+            "Missing current alpha stays unavailable");
     rejects([&] { measureShadows(frame, reference, {1}); });
     mask[0] = 2;
     rejects([&] { measureShadows(frame, reference, mask); });
-}
-struct Fixture {
-    cv::Mat reference = paper(), frame = reference.clone();
-    std::vector<uint8_t> mask = std::vector<uint8_t>(6400);
-    Fingertip tip{1, 40, 40, 1, 20};
-    ContactGeometry geometry;
-    Fixture() {
-        for (int y = 20; y <= 40; ++y)
-            for (int x = 30; x <= 49; ++x)
-                mask[y * 80 + x] = 1;
-        geometry = distalGeometry(measure(), mask, tip);
-    }
-    ShadowMeasurements measure() { return measureShadows(frame, reference); }
-};
-void contactRules() {
-    Fixture f;
-    require(darkContact(f.measure(), f.mask, f.tip, f.geometry) == false &&
-                !lightContact(f.measure(), f.mask, f.tip, f.geometry) &&
-                !midContact(f.measure(), f.mask, f.tip, f.geometry, 20),
-            "Paper alone is not contact");
-    for (int drop : {60, 61, 70, 71, 85, 86, 95, 96}) {
-        f.frame = f.reference.clone();
-        f.frame(cv::Rect(27, 32, 3, 9)).setTo(cv::Scalar(230 - drop, 230 - drop, 230 - drop, 255));
-        require(darkContact(f.measure(), f.mask, f.tip, f.geometry) == (drop > 85),
-                "Strict dark contact floor above eighty-five");
-    }
-    f.frame(cv::Rect(27, 41, 3, 2)).setTo(cv::Scalar(130, 130, 130, 255));
-    require(darkContact(f.measure(), f.mask, f.tip, f.geometry) == false,
-            "Same-seed paired support/veto cannot accept");
-    f.frame = f.reference.clone();
-    f.frame(cv::Rect(27, 34, 3, 7)).setTo(cv::Scalar(210, 210, 210, 255));
-    require(!lightContact(f.measure(), f.mask, f.tip, f.geometry), "One light side cannot accept");
-    f.frame(cv::Rect(50, 34, 3, 7)).setTo(cv::Scalar(210, 210, 210, 255));
-    require(lightContact(f.measure(), f.mask, f.tip, f.geometry),
-            "Two substantial light sides accept");
-    f.frame(cv::Rect(30, 41, 20, 2)).setTo(cv::Scalar(230, 230, 230, 0));
-    require(!lightContact(f.measure(), f.mask, f.tip, f.geometry), "Unknown is never clear paper");
-    for (int drop : {20, 21, 40, 41}) {
-        f.frame = f.reference.clone();
-        for (int up = 0; up <= 10; ++up)
-            for (int step = 1; step <= 1 + up; ++step)
-                f.frame.at<cv::Vec4b>(40 - up, 49 + step) = {
-                    uint8_t(230 - drop), uint8_t(230 - drop), uint8_t(230 - drop), 255};
-        require(midContact(f.measure(), f.mask, f.tip, f.geometry, 20) == (drop > 20) &&
-                    midContact(f.measure(), f.mask, f.tip, f.geometry, 40) == (drop > 40),
-                "Mid side floors are strict and distinct");
-    }
-    f.frame(cv::Rect(35, 41, 11, 4)).setTo(cv::Scalar(150, 150, 150, 255));
-    require(!midContact(f.measure(), f.mask, f.tip, f.geometry, 20), "Dark front rejects mid");
 }
 void homographyEligibility() {
     // The playable footprint extends horizontally beyond the marker-center square.
@@ -315,8 +252,10 @@ void homographyEligibility() {
     KeyboardGeometry keyboard{{1.0 / 80, 0, 3, 0, 1.0 / 80, 0, 0, 0, 1}, {}, 1};
     pipeline.setReference(reference, {160, 160}, keyboard);
     result = pipeline.processFrame(frame, {160, 160});
-    require(result.fingerMask == seeds && result.contacts[0].state == ContactState::Released,
-            "Outside tip skips refinement and contact even with native/analysis scaling");
+    require(result.contacts.empty() && result.pressedAnchors.empty() &&
+                std::none_of(result.fingerMask.begin(), result.fingerMask.end(),
+                             [](auto v) { return v != 0; }),
+            "Regions entirely outside the frame skip pixel processing and contact");
     keyboard.frameToSheet = {1.0 / 160, 0, 0, 0, 1.0 / 160, 0, 0, 0, 1};
     pipeline.setReference(reference, {160, 160}, keyboard);
     result = pipeline.processFrame(frame, {160, 160});
@@ -337,8 +276,8 @@ void homographyEligibility() {
     pipeline.setReference(reference, mixed.size(), keyboard);
     const auto mixedResult = pipeline.processFrame(mixed, mixed.size());
     require(mixedResult.fingerMask[41 * 80 + 16] && !mixedResult.fingerMask[41 * 80 + 56] &&
-                mixedResult.fingerMask[30 * 80 + 56],
-            "Mixed frame refines only eligible tip while retaining outside fingers as occluders");
+                !mixedResult.fingerMask[30 * 80 + 56],
+            "Mixed frame refines the eligible tip and skips pixels beyond press context");
 
     // This contact passes the selected onset rule inside; outside/missing must release.
     frame.at<cv::Vec4b>(41, 40) = frame.at<cv::Vec4b>(42, 40) = {230, 230, 230, 255};
@@ -349,8 +288,8 @@ void homographyEligibility() {
             "Eligible opening contact accepts");
     keyboard.frameToSheet[2] = 3;
     pipeline.setReference(reference, frame.size(), keyboard);
-    require(pipeline.processFrame(frame, frame.size()).contacts[0].state == ContactState::Released,
-            "Identical contact outside geometry releases");
+    require(pipeline.processFrame(frame, frame.size()).contacts.empty(),
+            "Identical contact outside all processing regions is not processed");
     pipeline.setReference(reference, frame.size());
     require(pipeline.processFrame(frame, frame.size()).contacts[0].state == ContactState::Released,
             "Identical contact without geometry releases");
@@ -502,8 +441,9 @@ void combinedAndView() {
             "Repeated frame keeps press without moving the current fingertip");
     const auto view = renderShadowClasses(result);
     require(view.at<cv::Vec3b>(30, 40) == cv::Vec3b(100, 0, 0) &&
-                view.at<cv::Vec3b>(0, 0) == cv::Vec3b(255, 255, 255),
-            "Finger display precedence and clear paper");
+                view.at<cv::Vec3b>(0, 0) == cv::Vec3b(0, 0, 0),
+            "Finger display precedence and unmeasured background");
+    result.shadows.valid[0] = 1; // Independently exercise the class renderer below.
     for (size_t i = 0; i < constants::classCutoffs.size(); ++i) {
         result.shadows.score[0] = float(constants::classCutoffs[i]);
         const auto equal = renderShadowClasses(result).at<cv::Vec3b>(0, 0);
@@ -525,7 +465,6 @@ int main() {
         segmentation();
         uniformMeasurements();
         printedInkMeasurements();
-        contactRules();
         homographyEligibility();
         pressAnchors();
         pressRangeGeometry();

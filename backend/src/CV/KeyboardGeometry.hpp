@@ -2,6 +2,7 @@
 #include "Homography.hpp"
 #include <cstdint>
 #include <opencv2/core.hpp>
+#include <optional>
 #include <vector>
 
 namespace makeshift::vision {
@@ -13,6 +14,8 @@ struct KeyboardGeometry {
     bool withinHomography(Point nativePoint) const;
     // Full untrimmed Letter-sheet envelope, including non-playable margins.
     bool withinPaper(Point nativePoint) const;
+    // Equivalent white-key width in horizontal native pixels at this point.
+    std::optional<double> whiteKeyWidthAt(Point nativePoint) const;
     bool withinPressRange(Point nativePoint, Point nativeAnchor) const;
     std::vector<cv::Point> pressRangeOutline(Point nativeAnchor, double scaleX,
                                              double scaleY) const;

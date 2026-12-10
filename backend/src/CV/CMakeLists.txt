@@ -16,8 +16,9 @@ endif()
 find_package(OpenCV 4.12 CONFIG REQUIRED COMPONENTS ${cv_components})
 
 add_library(makeshift_vision STATIC
-    Vision.cpp ChromaticLookup.cpp MarkerDetection.cpp Pipeline.cpp ContactDetection.cpp Homography.cpp KeyboardGeometry.cpp FingerSegmentation.cpp
-    Fingertips.cpp ShadowMeasurements.cpp ProcessingRegion.cpp MaskCleanup.cpp DarkShadow.cpp LightShadow.cpp MidShadow.cpp PinchContact.cpp)
+    Vision.cpp ChromaticLookup.cpp MarkerDetection.cpp Pipeline.cpp ContactDetection.cpp
+    Homography.cpp KeyboardGeometry.cpp FingerSegmentation.cpp Fingertips.cpp ShadowMeasurements.cpp
+    ProcessingRegion.cpp MaskCleanup.cpp ContactGeometry.cpp PinchContact.cpp)
 target_include_directories(makeshift_vision PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(makeshift_vision PUBLIC opencv_core opencv_imgproc opencv_objdetect)
 add_library(makeshift_shadow_view STATIC ShadowView.cpp)
