@@ -23,9 +23,11 @@ std::optional<double> normalizedLinearRgbGap(const cv::Vec4b &pixel) {
     return *std::max_element(normalized.begin(), normalized.end()) -
            *std::min_element(normalized.begin(), normalized.end());
 }
-std::vector<uint8_t> refineFingerMask(const cv::Mat &current, const FingertipEstimate &initial) {
+std::vector<uint8_t> refineFingerMask(const cv::Mat &current, const FingertipEstimate &initial,
+                                      const PixelRegion *region) {
     const int w = current.cols, h = current.rows;
-    if (current.type() != CV_8UC4 || current.total() != initial.mask.size())
+    if (current.type() != CV_8UC4 || current.total() != initial.mask.size() ||
+        (region && region->size != current.size()))
         throw std::invalid_argument("Invalid refinement image/mask");
     const auto &mask = initial.mask;
     auto grown = mask;
@@ -86,7 +88,8 @@ std::vector<uint8_t> refineFingerMask(const cv::Mat &current, const FingertipEst
             for (int dy = -1; dy <= 1; ++dy)
                 for (int dx = -1; dx <= 1; ++dx) {
                     const int nx = x + dx, ny = y + dy, j = ny * w + nx;
-                    if (nx >= 0 && nx < w && ny >= top && ny < h && !mask[j])
+                    if (nx >= 0 && nx < w && ny >= top && ny < h && !mask[j] &&
+                        (!region || region->mask[j]))
                         exterior.insert(j);
                 }
         }
@@ -102,17 +105,19 @@ std::vector<uint8_t> refineFingerMask(const cv::Mat &current, const FingertipEst
 } // namespace makeshift::vision
 
 namespace makeshift::vision {
-std::vector<uint8_t> seedFingers(const cv::Mat &current, const cv::Mat &reference) {
+std::vector<uint8_t> seedFingers(const cv::Mat &current, const cv::Mat &reference,
+                                 const PixelRegion *region) {
     validateImages(current, reference);
     std::vector<uint8_t> mask(current.total());
-    for (int y = 0; y < current.rows; ++y) {
-        for (int x = 0; x < current.cols; ++x) {
-            const auto c = current.at<cv::Vec4b>(y, x), r = reference.at<cv::Vec4b>(y, x);
-            const int i = y * current.cols + x;
-            mask[i] =
-                rgbDropsAreFinger(std::max(int(r[0]) - c[0], 0), std::max(int(r[1]) - c[1], 0),
-                                  std::max(int(r[2]) - c[2], 0));
-        }
+    if (region && region->size != current.size())
+        throw std::invalid_argument("Invalid segmentation region");
+    const size_t count = region ? region->pixels.size() : current.total();
+    for (size_t k = 0; k < count; ++k) {
+        const int i = region ? region->pixels[k] : int(k);
+        const int x = i % current.cols, y = i / current.cols;
+        const auto c = current.at<cv::Vec4b>(y, x), r = reference.at<cv::Vec4b>(y, x);
+        mask[i] = rgbDropsAreFinger(std::max(int(r[0]) - c[0], 0), std::max(int(r[1]) - c[1], 0),
+                                    std::max(int(r[2]) - c[2], 0));
     }
     return mask;
 }

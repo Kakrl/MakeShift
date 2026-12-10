@@ -3,19 +3,16 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <memory>
 #include <opencv2/imgproc.hpp>
 
 namespace makeshift::vision {
 namespace {
 constexpr PinchContactSettings settings{};
 struct Candidate {
-    int side = 0, front = 0, rows = 0;
-    double floor = 0;
-    cv::Point touch, opening;
+    int rows = 0;
+    cv::Point opening;
     bool direct = false;
     std::array<cv::Point, settings.projectionRows> fit{};
-    std::shared_ptr<const std::vector<int>> outline;
 };
 std::optional<double> projection(const Candidate &c, int tipY) {
     if (c.rows < 2)
@@ -39,12 +36,8 @@ std::optional<double> projection(const Candidate &c, int tipY) {
 bool nearer(const Candidate &a, const Candidate &b) {
     if (a.opening.y != b.opening.y)
         return a.opening.y > b.opening.y;
-    if (a.touch.y != b.touch.y)
-        return a.touch.y > b.touch.y;
     if (a.rows != b.rows)
         return a.rows > b.rows;
-    if (a.floor != b.floor)
-        return a.floor > b.floor;
     return a.opening.x < b.opening.x;
 }
 } // namespace
@@ -111,7 +104,69 @@ std::optional<bool> pinchContact(const ShadowMeasurements &d, const std::vector<
         return true;
     };
     bool unavailable = false;
-    std::vector<Candidate> candidates;
+    const auto trace = [&](const std::vector<cv::Point> &contour, int start, int direction,
+                           int side) -> std::optional<Candidate> {
+        const int size = int(contour.size());
+        const auto pointAt = [&](int step) {
+            return contour[(start + size + direction * step) % size] + roi.tl();
+        };
+        auto previous = pointAt(0);
+        auto previousGap = gap(previous, side);
+        const int limit = std::min(size - 1, settings.maximumTraceSteps);
+        int flatSteps = 0;
+        for (int step = 1; step <= limit; ++step) {
+            const auto p = pointAt(step);
+            if (p.y > tip.y + settings.maximumForward)
+                break;
+            if (!available(previous) || !available(p)) {
+                unavailable = true;
+                break;
+            }
+            const auto separation = gap(p, side);
+            if (!separation)
+                break;
+            const bool opening =
+                p.y <= tip.y && p.y == previous.y - 1 && *separation > *previousGap;
+            flatSteps =
+                p.y > tip.y && p.y == previous.y && *separation > *previousGap ? flatSteps + 1 : 0;
+            if (opening || flatSteps >= settings.flatOpeningSteps) {
+                Candidate candidate;
+                candidate.opening = previous;
+                candidate.direct = !opening || previous.y >= tip.y - settings.directOpeningRows;
+                if (candidate.direct)
+                    return candidate;
+
+                candidate.fit[0] = previous;
+                candidate.fit[1] = p;
+                candidate.rows = 2;
+                auto last = p;
+                int lastGap = *separation;
+                for (int extra = step + 1; extra <= limit; ++extra) {
+                    const auto q = pointAt(extra);
+                    if (q.y > last.y || !available(q))
+                        break;
+                    const auto qGap = gap(q, side);
+                    if (!qGap || *qGap < lastGap)
+                        break;
+                    if (q.y != last.y) {
+                        if (candidate.rows >= settings.projectionRows)
+                            break;
+                        candidate.fit[candidate.rows++] = q;
+                    } else if (side * (q.x - candidate.fit[candidate.rows - 1].x) > 0) {
+                        candidate.fit[candidate.rows - 1] = q;
+                    }
+                    last = q;
+                    lastGap = *qGap;
+                }
+                return candidate;
+            }
+            previous = p;
+            previousGap = separation;
+        }
+        return std::nullopt;
+    };
+
+    const cv::Point tipPoint(tip.x, tip.y);
     for (double floor : {constants::cyanFloor, constants::greenFloor, constants::darkFloor}) {
         cv::Mat band(roi.size(), CV_8UC1, cv::Scalar(0));
         for (int y = 0; y < roi.height; ++y)
@@ -129,129 +184,77 @@ std::optional<bool> pinchContact(const ShadowMeasurements &d, const std::vector<
                     front[label] = std::max(front[label], y + roi.y);
         std::vector<std::vector<cv::Point>> contours;
         cv::findContours(band, contours, cv::RETR_LIST, cv::CHAIN_APPROX_NONE);
-        for (const auto &contour : contours) {
-            if (contour.empty())
-                continue;
-            auto key = std::make_shared<std::vector<int>>();
-            key->reserve(contour.size());
-            for (auto p : contour)
-                key->push_back((p.y + roi.y) * d.width + p.x + roi.x);
-            std::sort(key->begin(), key->end());
-            for (int side : {-1, 1}) {
-                std::optional<Candidate> first;
-                for (size_t start = 0; start < contour.size(); ++start) {
-                    const auto touch = contour[start] + roi.tl();
-                    if (touch.y < top || touch.y > tip.y + 1)
+
+        for (int side : {-1, 1}) {
+            const std::vector<cv::Point> *selected = nullptr;
+            int start = 0, nearestDistance = 0;
+            cv::Point touch;
+            for (const auto &contour : contours) {
+                // An open, thin outline can repeat pixels on the way back.
+                if (contour.size() < settings.minimumContourPixels)
+                    continue;
+                std::array<cv::Point, settings.minimumContourPixels> distinct{};
+                auto filled = distinct.begin();
+                for (const auto &point : contour) {
+                    if (std::find(distinct.begin(), filled, point) == filled)
+                        *filled++ = point;
+                    if (filled == distinct.end())
+                        break;
+                }
+                if (filled != distinct.end())
+                    continue;
+                for (int i = 0; i < int(contour.size()); ++i) {
+                    const auto p = contour[i] + roi.tl();
+                    if (p.y > tip.y + 1)
                         continue;
-                    const auto touchGap = gap(touch, side);
+                    const auto delta = p - tipPoint;
+                    const int distance = delta.dot(delta);
+                    if (selected && (distance > nearestDistance ||
+                                     (distance == nearestDistance && p.y <= touch.y)))
+                        continue;
+                    const auto touchGap = gap(p, side);
                     if (!touchGap)
                         continue;
                     const bool touching =
-                        touch.y <= tip.y
+                        p.y <= tip.y
                             ? *touchGap <= settings.pinchGap
-                            : std::any_of(geometry.arc.begin(), geometry.arc.end(), [&](auto p) {
-                                  return std::hypot(double(p.x - touch.x), double(p.y - touch.y)) <=
-                                         settings.pinchGap;
+                            : std::any_of(geometry.arc.begin(), geometry.arc.end(), [&](auto q) {
+                                  return std::hypot(q.x - p.x, q.y - p.y) <= settings.pinchGap;
                               });
-                    if (!touching)
-                        continue;
-                    for (int direction : {-1, 1}) {
-                        auto previous = touch;
-                        auto previousGap = touchGap;
-                        int flatSteps = 0;
-                        for (size_t step = 1; step < contour.size(); ++step) {
-                            const auto index =
-                                size_t((int(start) + int(contour.size()) + direction * int(step)) %
-                                       int(contour.size()));
-                            const auto p = contour[index] + roi.tl();
-                            if (p.y < top || p.y > tip.y + settings.maximumForward)
-                                break;
-                            if (!available(previous) || !available(p)) {
-                                unavailable = true;
-                                break;
-                            }
-                            const auto separation = gap(p, side);
-                            if (!separation)
-                                break;
-                            const bool opening = p.y <= tip.y && previous.y <= tip.y &&
-                                                 p.y == previous.y - 1 &&
-                                                 *separation > *previousGap;
-                            if (p.y > tip.y && p.y == previous.y && *separation > *previousGap)
-                                ++flatSteps;
-                            else
-                                flatSteps = 0;
-                            if (opening || flatSteps >= settings.flatOpeningSteps) {
-                                Candidate c;
-                                c.side = side;
-                                c.floor = floor;
-                                c.touch = touch;
-                                c.opening = previous;
-                                c.front = front[labels.at<int>(contour.front())];
-                                c.outline = key;
-                                c.direct =
-                                    !opening || c.opening.y >= tip.y - settings.directOpeningRows;
-                                c.fit[0] = previous;
-                                c.fit[1] = p;
-                                c.rows = 2;
-                                // Fit up to four distinct rows of the outward section.
-                                // Equal-row travel refines that row's outermost point.
-                                auto last = p;
-                                int lastGap = *separation;
-                                if (opening)
-                                    for (size_t extra = step + 1; extra < contour.size(); ++extra) {
-                                        const auto next = size_t((int(start) + int(contour.size()) +
-                                                                  direction * int(extra)) %
-                                                                 int(contour.size()));
-                                        const auto q = contour[next] + roi.tl();
-                                        if (q.y < top || q.y > last.y || !available(q))
-                                            break;
-                                        const auto qGap = gap(q, side);
-                                        if (!qGap || *qGap < lastGap)
-                                            break;
-                                        if (q.y != last.y) {
-                                            if (c.rows >= settings.projectionRows)
-                                                break;
-                                            c.fit[c.rows++] = q;
-                                        } else if (side * (q.x - c.fit[c.rows - 1].x) > 0)
-                                            c.fit[c.rows - 1] = q;
-                                        last = q;
-                                        lastGap = *qGap;
-                                    }
-                                if (!first || nearer(c, *first))
-                                    first = std::move(c);
-                                break;
-                            }
-                            previous = p;
-                            previousGap = separation;
-                        }
+                    if (touching) {
+                        selected = &contour;
+                        start = i;
+                        nearestDistance = distance;
+                        touch = p;
                     }
                 }
-                if (first)
-                    candidates.push_back(std::move(*first));
             }
-        }
-    }
-    std::stable_sort(candidates.begin(), candidates.end(), nearer);
-    for (int side : {-1, 1}) {
-        std::vector<std::shared_ptr<const std::vector<int>>> tried;
-        for (const auto &c : candidates) {
-            if (c.side != side || std::any_of(tried.begin(), tried.end(),
-                                              [&](const auto &key) { return *key == *c.outline; }))
+            if (!selected)
                 continue;
-            if (int(tried.size()) >= settings.candidatesPerSide)
-                break;
-            tried.push_back(c.outline);
-            PinchAttempt attempt{
-                side, c.floor, {c.touch.x, c.touch.y}, {c.opening.x, c.opening.y}, c.direct, {}};
-            if (c.front > tip.y + settings.maximumForward)
+
+            PinchAttempt attempt;
+            attempt.side = side;
+            attempt.floor = floor;
+            attempt.touch = {touch.x, touch.y};
+            const auto label = labels.at<int>((*selected)[start]);
+            if (front[label] > tip.y + settings.maximumForward) {
                 attempt.decision = PinchDecision::ForwardShadow;
-            else if (c.direct)
-                attempt.decision = PinchDecision::Accepted;
-            else {
-                attempt.projectedX = projection(c, tip.y);
-                if (attempt.projectedX && *attempt.projectedX >= targetLeft &&
-                    *attempt.projectedX <= targetRight)
-                    attempt.decision = PinchDecision::Accepted;
+            } else {
+                auto opening = trace(*selected, start, -1, side);
+                const auto other = trace(*selected, start, 1, side);
+                if (other && (!opening || nearer(*other, *opening)))
+                    opening = other;
+                if (opening) {
+                    const auto &c = *opening;
+                    attempt.opening = {c.opening.x, c.opening.y};
+                    attempt.direct = c.direct;
+                    if (!c.direct)
+                        attempt.projectedX = projection(c, tip.y);
+                    const bool aligned = attempt.projectedX && *attempt.projectedX >= targetLeft &&
+                                         *attempt.projectedX <= targetRight;
+                    attempt.decision = c.direct || aligned ? PinchDecision::Accepted
+                                                           : PinchDecision::ProjectionMiss;
+                }
             }
             if (diagnostics)
                 diagnostics->attempts.push_back(attempt);

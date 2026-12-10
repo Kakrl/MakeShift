@@ -1,6 +1,7 @@
 #include "Pipeline.hpp"
 #include "Constants.hpp"
 #include "FingerSegmentation.hpp"
+#include "MaskCleanup.hpp"
 #include <algorithm>
 #include <stdexcept>
 
@@ -15,9 +16,15 @@ void Pipeline::setReference(const cv::Mat &image, cv::Size native,
                      !invertHomography(geometry->frameToSheet)))
         throw std::invalid_argument("Invalid keyboard geometry");
     auto reference = image.clone();
+    auto prepared = prepareShadowReference(reference);
+    auto regions = geometry ? std::optional<ProcessingRegions>(
+                                  processingRegions(*geometry, native, image.size(), prepared.ink))
+                            : std::nullopt;
     reference_ = std::move(reference);
     nativeSize_ = native;
     geometry_ = std::move(geometry);
+    shadowReference_ = std::move(prepared);
+    regions_ = std::move(regions);
     prevPressed_.clear();
     nextPressed_.clear();
     ++revision_;
@@ -25,6 +32,8 @@ void Pipeline::setReference(const cv::Mat &image, cv::Size native,
 void Pipeline::reset() {
     reference_.release();
     geometry_.reset();
+    regions_.reset();
+    shadowReference_ = {};
     nativeSize_ = {};
     prevPressed_.clear();
     nextPressed_.clear();
@@ -40,6 +49,12 @@ bool Pipeline::alreadyPressed(Point point) {
     }
     return false;
 }
+std::vector<Fingertip> Pipeline::referenceFingertips(const cv::Mat &current) const {
+    if (!ready())
+        return {};
+    auto seeds = seedFingers(current, reference_);
+    return identifyFingertipsFromMask(current.cols, current.rows, std::move(seeds)).candidates;
+}
 FrameResult Pipeline::processFrame(const cv::Mat &current, cv::Size native) {
     FrameResult result;
     // A changed camera/frame invalidates reference and geometry together.
@@ -51,8 +66,10 @@ FrameResult Pipeline::processFrame(const cv::Mat &current, cv::Size native) {
     validateImages(current, reference_);
 
     // 1. Uniform reference-minus-current RGB seeds on every key.
-    auto seeds = seedFingers(current, reference_);
-    auto initial = identifyFingertipsFromMask(current.cols, current.rows, std::move(seeds));
+    const auto *samples = regions_ ? &regions_->samples : nullptr;
+    auto seeds = seedFingers(current, reference_, samples);
+    auto initial =
+        identifyFingertipsFromMask(current.cols, current.rows, std::move(seeds), samples);
 
     // 2. Refine only tips inside the calibrated keyboard. Keep the full seed mask
     // so outside fingers remain occluders; never crop a finger at the boundary.
@@ -64,12 +81,19 @@ FrameResult Pipeline::processFrame(const cv::Mat &current, cv::Size native) {
                            return !geometry_ || !geometry_->withinHomography(nativeTip);
                        }),
         initial.candidates.end());
-    auto grown =
-        initial.candidates.empty() ? std::move(initial.mask) : refineFingerMask(current, initial);
-    auto fingers = identifyFingertipsFromMask(current.cols, current.rows, std::move(grown));
+    auto grown = initial.candidates.empty() ? std::move(initial.mask)
+                                            : refineFingerMask(current, initial, samples);
+    auto fingers =
+        identifyFingertipsFromMask(current.cols, current.rows, std::move(grown), samples);
 
-    // 3. Measure luma drops and estimate printed-ink gaps from non-finger paper.
-    result.shadows = measureShadows(current, reference_, fingers.mask);
+    // 3. Classify shadows, then clean print-band masks (temporary 3x3 closing).
+    result.shadows = regions_
+                         ? measureRegionShadows(current, reference_, shadowReference_, fingers.mask,
+                                                regions_->measurement, regions_->samples)
+                         : measureShadows(current, reference_, fingers.mask);
+    if (regions_ && cleanupClassifiedMasks(result.shadows, fingers.mask, regions_->cleanup))
+        fingers = identifyFingertipsFromMask(current.cols, current.rows, std::move(fingers.mask),
+                                             samples);
 
     // 4. Keep matched press anchors; only unmatched eligible tips need shadow checks.
     nextPressed_.clear();

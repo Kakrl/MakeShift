@@ -17,7 +17,7 @@ find_package(OpenCV 4.12 CONFIG REQUIRED COMPONENTS ${cv_components})
 
 add_library(makeshift_vision STATIC
     Vision.cpp ChromaticLookup.cpp MarkerDetection.cpp Pipeline.cpp ContactDetection.cpp Homography.cpp KeyboardGeometry.cpp FingerSegmentation.cpp
-    Fingertips.cpp ShadowMeasurements.cpp DarkShadow.cpp LightShadow.cpp MidShadow.cpp PinchContact.cpp)
+    Fingertips.cpp ShadowMeasurements.cpp ProcessingRegion.cpp MaskCleanup.cpp DarkShadow.cpp LightShadow.cpp MidShadow.cpp PinchContact.cpp)
 target_include_directories(makeshift_vision PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(makeshift_vision PUBLIC opencv_core opencv_imgproc opencv_objdetect)
 add_library(makeshift_shadow_view STATIC ShadowView.cpp)
@@ -50,6 +50,9 @@ if(BUILD_TESTING)
     add_executable(pinch_contact_tests ../../../tests/cv/test_pinch_contact.cpp)
     target_link_libraries(pinch_contact_tests PRIVATE makeshift_vision)
     add_test(NAME cv_pinch_contact COMMAND pinch_contact_tests)
+    add_executable(mask_cleanup_tests ../../../tests/cv/test_mask_cleanup.cpp)
+    target_link_libraries(mask_cleanup_tests PRIVATE makeshift_vision)
+    add_test(NAME cv_mask_cleanup COMMAND mask_cleanup_tests)
     add_executable(reference_policy_tests ../../../tests/cv/test_reference_policy.cpp)
     target_link_libraries(reference_policy_tests PRIVATE makeshift_vision)
     add_test(NAME cv_reference_policy COMMAND reference_policy_tests)

@@ -57,11 +57,13 @@ VisionFrameResult Vision::processFrame(const cv::Mat &native, int octaves) {
         const auto candidate = detectKeyboard(bgr, octaves);
         result.referenceScan = ReferenceScan::BlockedMarkers;
         if (candidate) {
-            const bool occupied = std::any_of(
-                result.detection.contacts.begin(), result.detection.contacts.end(),
-                [&](const auto &c) {
-                    const Point p{double(c.tip.x) * native.cols / result.analysisRgba.cols,
-                                  double(c.tip.y) * native.rows / result.analysisRgba.rows};
+            // Ordinary playing only samples press neighborhoods. Refresh attempts
+            // separately inspect the whole image to retain the full-paper guard.
+            const auto referenceTips = pipeline_.referenceFingertips(result.analysisRgba);
+            const bool occupied =
+                std::any_of(referenceTips.begin(), referenceTips.end(), [&](const auto &tip) {
+                    const Point p{double(tip.x) * native.cols / result.analysisRgba.cols,
+                                  double(tip.y) * native.rows / result.analysisRgba.rows};
                     // Guard both footprints when the paper has moved since capture.
                     return candidate->withinPaper(p) || (geometry() && geometry()->withinPaper(p));
                 });

@@ -31,9 +31,14 @@ inline constexpr int minimumTipSeparation = 12, maximumFingerWidth = 44, minimum
 inline constexpr int shaftHeight = 8, medianRadius = 2, maximumCandidates = 20;
 inline constexpr double minimumProminence = 2, separationWidthFraction = 0.85;
 inline constexpr double referenceFloor = 40;
-// Printed-ink recovery: local reference contrast and finite non-finger donors.
-inline constexpr int inkRadius = 3, inkMinimumDonors = 4;
-inline constexpr double inkReferenceRatio = 0.65;
+// Reference-ink identification only; classified-mask cleanup is the sole recovery.
+inline constexpr int inkRadius = 3;
+inline constexpr double inkReferenceRatio = 0.97, inkMinimumContrast = 8;
+inline constexpr int cleanupLineRadius = 2, pressContextPixels = 20;
+// Temporary experiment: false restores the vertical/horizontal recovery passes.
+inline constexpr bool morphologicalClosingEnabled = true;
+// Match the printable patch dimensions in frontend/src/cv/keyTargets.json.
+inline constexpr double whiteTargetDepthMm = 32, blackTargetDepthMm = 22.4, blackLengthMm = 90;
 inline constexpr int fallbackCrossSectionHeight = 7;
 inline constexpr double clearFloor = 5, cyanFloor = 20, greenFloor = 40, darkFloor = 60;
 inline constexpr double darkContactFloor = 85;

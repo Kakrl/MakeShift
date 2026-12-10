@@ -1,14 +1,16 @@
 #include "Fingertips.hpp"
 #include "Constants.hpp"
+#include "ProcessingRegion.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace makeshift::vision {
-FingertipEstimate identifyFingertipsFromMask(int w, int h, std::vector<uint8_t> mask) {
+FingertipEstimate identifyFingertipsFromMask(int w, int h, std::vector<uint8_t> mask,
+                                             const PixelRegion *region) {
     if (w < 1 || h < 1 || int64_t(w) * h > constants::maximumPixels ||
-        mask.size() != size_t(w) * h ||
-        std::any_of(mask.begin(), mask.end(), [](uint8_t value) { return value > 1; }))
+        mask.size() != size_t(w) * h || (region && region->size != cv::Size(w, h)) ||
+        (!region && std::any_of(mask.begin(), mask.end(), [](uint8_t value) { return value > 1; })))
         throw std::invalid_argument("Expected bounded binary finger mask");
     FingertipEstimate result{std::move(mask), {}};
     const int n = w * h;
@@ -18,7 +20,9 @@ FingertipEstimate identifyFingertipsFromMask(int w, int h, std::vector<uint8_t> 
     };
     std::vector<Component> components;
     int nextId = 0;
-    for (int start = 0; start < n; ++start) {
+    const size_t count = region ? region->pixels.size() : size_t(n);
+    for (size_t k = 0; k < count; ++k) {
+        const int start = region ? region->pixels[k] : int(k);
         if (!result.mask[start] || labels[start])
             continue;
         const int id = ++nextId;
@@ -86,6 +90,9 @@ FingertipEstimate identifyFingertipsFromMask(int w, int h, std::vector<uint8_t> 
                 if (envelope[col] == lowest)
                     supported.push_back(col);
             const int center = supported[supported.size() / 2], tipY = envelope[center];
+            // A cut at the processing boundary must not become a new fingertip.
+            if (region && (tipY + 1 >= h || !region->mask[(tipY + 1) * w + center]))
+                continue;
             const int radius = int(std::floor(constants::maximumFingerWidth / 2.0 + 0.5));
             int lowLeft = tipY, lowRight = tipY, leftValley = c.left, rightValley = c.right;
             for (int dx = 1; dx <= radius; ++dx) {
