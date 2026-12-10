@@ -39,10 +39,10 @@ describe("tutorial flows (#310)", () => {
     expect(FLOWS.map(({ id }) => id)).toEqual(["setup", "record", "pedals"]);
   });
 
-  it("prints, positions the paper, scans, then turns on sound", () => {
+  it("prints, positions the paper, checks lighting, scans, then turns on sound", () => {
     const { steps } = FLOWS[0];
     expect(steps[0].title).toBe("Download and print the paper piano sheet");
-    expect(steps.map(({ target }) => target)).toEqual(["print", "camera", "scan", "sound"]);
+    expect(steps.map(({ target }) => target)).toEqual(["print", "camera", "camera", "scan", "sound"]);
     expect(steps[1].body).toBe("Tape down loose edges without covering the markers. Tilt your screen down until all four markers show.");
   });
 
@@ -77,6 +77,18 @@ describe("walkthrough (#310)", () => {
     expect(screen.queryByRole("img", { name: /piano sheet/i })).toBeNull();
   });
 
+  it("shows the lighting image and message between positioning and scanning (#279)", () => {
+    open();
+    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByText("Next"));
+    expect(screen.getByRole("heading", { name: "Check your lighting" })).toBeTruthy();
+    expect(screen.getByText("Please make sure that there is some light in front of you to have a better experience!")).toBeTruthy();
+    expect(screen.getByRole("img", { name: /a light in front of you/i }).getAttribute("src")).toBe("/tutorial-lighting.png");
+    fireEvent.click(screen.getByText("Next"));
+    expect(screen.getByRole("heading", { name: "Scan the keyboard" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /a light in front of you/i })).toBeNull();
+  });
+
   it("previews other controls without running them", () => {
     const clicked = addTarget("record");
     open("record");
@@ -87,7 +99,7 @@ describe("walkthrough (#310)", () => {
 
   it("turns on sound from the last highlight and finishes", () => {
     open();
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByText("Next"));
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByText("Next"));
     fireEvent.click(screen.getByRole("button", { name: "Turn on sound" }));
     expect(onTurnOnSound).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();
@@ -103,7 +115,7 @@ describe("walkthrough (#310)", () => {
     const clicked = vi.fn();
     scan.addEventListener("click", clicked);
     const view = open("setup", false, { ...READY, scan: false, sound: false });
-    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByText("Next"));
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByText("Next"));
     expect(screen.getByText<HTMLButtonElement>("Next").disabled).toBe(true);
     expect(screen.getByText(/Press/).textContent).toBe("Press Enter to scan");
 
@@ -117,7 +129,7 @@ describe("walkthrough (#310)", () => {
 
   it("does not finish until sound is on (#325 review)", () => {
     const view = open("setup", false, { ...READY, sound: false });
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByText("Next"));
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByText("Next"));
     expect(screen.getByText<HTMLButtonElement>("Done").disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Turn on sound" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowRight" });
@@ -130,18 +142,18 @@ describe("walkthrough (#310)", () => {
 
   it("does not move on by itself after the player goes back", () => {
     const view = open("setup", false, { ...READY, scan: false });
-    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByText("Next"));
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByText("Next"));
     fireEvent.click(screen.getByRole("button", { name: "Scan keyboard" }));
     fireEvent.click(screen.getByText("Back"));
     view.rerender(createElement(Walkthrough, { onClose, ready: READY, onTurnOnSound }));
-    expect(screen.getByRole("heading", { name: /^Position/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Check your lighting" })).toBeTruthy();
   });
 
   it("shows the laptop tilting only when the player must look down", () => {
     for (const { id, steps } of FLOWS) {
       open(id);
-      for (const { target } of steps) {
-        expect(screen.queryAllByRole("img", { name: /lid tilts down/ })).toHaveLength(target === "camera" ? 1 : 0);
+      for (const { target, lookDown } of steps) {
+        expect(screen.queryAllByRole("img", { name: /lid tilts down/ })).toHaveLength(lookDown ? 1 : 0);
         fireEvent.click(screen.getByText(target === steps.at(-1)!.target ? "Done" : "Next"));
       }
       cleanup();
@@ -174,7 +186,7 @@ describe("walkthrough (#310)", () => {
     expect(document.activeElement).toBe(screen.getByRole("dialog"));
   });
 
-  it.each([["1", 4], ["2", 3], ["3", 3]])("picks a tutorial with %s", (key, count) => {
+  it.each([["1", 5], ["2", 3], ["3", 3]])("picks a tutorial with %s", (key, count) => {
     open(null);
     fireEvent.keyDown(screen.getByRole("dialog"), { key });
     expect(screen.getByText(`Step 1 of ${count}`)).toBeTruthy();
@@ -185,7 +197,7 @@ describe("walkthrough (#310)", () => {
     const primary = () => [...document.querySelectorAll("[data-flow].ms-key-primary")].map((el) => el.getAttribute("data-flow"));
     expect(primary()).toEqual(["setup"]);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter" });
-    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
     first.unmount();
 
     open(null);
@@ -210,17 +222,17 @@ describe("walkthrough (#310)", () => {
     fireEvent.keyDown(dialog, { key: "Enter", repeat: true });
     expect(screen.getByRole("heading", { name: /^Position/ })).toBeTruthy();
     fireEvent.keyDown(dialog, { key: "ArrowLeft" });
-    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
     fireEvent.keyDown(dialog, { key: "ArrowRight" });
-    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
-    for (let i = 0; i < 3; i++) fireEvent.keyDown(dialog, { key: "Enter" });
+    expect(screen.getByText("Step 2 of 5")).toBeTruthy();
+    for (let i = 0; i < 4; i++) fireEvent.keyDown(dialog, { key: "Enter" });
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("leaves Enter to a focused button, so it acts once", () => {
     open();
     fireEvent.keyDown(screen.getByText("Next"), { key: "Enter" });
-    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
   });
 
   it("downloads the sheet with D on the print step only", () => {
@@ -229,14 +241,14 @@ describe("walkthrough (#310)", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "d" });
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "d" });
     expect(clicked).toHaveBeenCalledOnce();
-    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 2 of 5")).toBeTruthy();
   });
 
   it("stays usable without speech support", () => {
     open();
     expect(screen.queryByRole("button", { name: /voice/ })).toBeNull();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "t" });
-    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
   });
 
   it("locks page scroll only while open", () => {

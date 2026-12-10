@@ -4808,3 +4808,21 @@ Follow-up 2026-12-09: Jadden Picardal reported that the recording count-in
 works on up-to-date Safari 27.0.1 (macOS 27.0.1). The stuck count-in screen
 appears limited to unsupported Safari 16.6, so no defect is filed. The full
 5.1.1 checklist on current Safari remains unrecorded.
+
+## Tutorial front lighting (issue #279)
+
+Local verification on 2026-12-09 in `enhancement/279-light-warning-tutorial`:
+
+- Set up now shows “Check your lighting” after positioning the paper and before
+  scanning, with `frontend/public/tutorial-lighting.png` and the requested message.
+- Lint, TypeScript, all 53 Vitest files (1,058 tests), all 42 token contrast
+  checks, and the production build passed.
+- A focused production browser check using installed Chrome passed at 320x700
+  and 1440x900: the lighting image decoded at its original width, the exact
+  message appeared, the card stayed within the viewport, and Next reached Scan
+  the keyboard. Screenshots were inspected locally; this was not a hardware test.
+- The Selenium accessibility suite reported 24 passing page/viewport checks.
+  The full UI navigation run and remaining browser suites were not completed.
+  Deployment and keyboard-layout checks could not launch bundled Chromium;
+  Playwright's installer rejects this host (`mac13-arm64`). Installed Chrome
+  was used for the focused lighting check above. New Actions evidence is pending.
