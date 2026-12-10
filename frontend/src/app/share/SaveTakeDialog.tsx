@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { blockedNameIssues, blockedNameMessage, RECORDING_LIMITS, type NameIssues } from "../../lib/recordings";
 import type { Recording } from "../midi/midiUtils";
 import { useDialogFocus } from "../useDialogFocus";
-import { AuthorNameField, BackIcon, CloseIcon, NameIssue, SharedConfirmation, SharingAs } from "./ShareParts";
+import { AuthorNameField, BackIcon, CloseIcon, NameIssue, RetentionNote, SharedConfirmation, SharingAs } from "./ShareParts";
 import SharedPlayer from "./SharedPlayer";
 import { focusOnFinePointer } from "./focusOnFinePointer";
 import {
@@ -227,6 +227,7 @@ export default function SaveTakeDialog({
                     <SharingAs name={authorName} />
                   )}
                   {nameIssues.authorName && <NameIssue message={nameIssues.authorName} />}
+                  <RetentionNote />
                 </div>
               )}
 

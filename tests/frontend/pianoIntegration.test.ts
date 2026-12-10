@@ -4,9 +4,8 @@ import { createChromaticKeyProducer } from "../../frontend/src/events/chromaticK
 import { connectPianoConsumers } from "../../frontend/src/events/pianoConsumers";
 import { createRecorder } from "../../frontend/src/app/midi/midiUtils";
 import type { BrowserAudio } from "../../frontend/src/app/audio/audioEngine";
-import { CURRENT_LAYOUT, SHEET_ID } from "../../frontend/src/cv/calibration";
 import { Synth } from "../../frontend/public/audio/synth.js";
-import { startingNotes, type KeyboardLayout } from "../../frontend/src/cv/keyboardLayout";
+import { startingNotes } from "../../frontend/src/cv/keyboardLayout";
 import { midiToPitch } from "../../frontend/src/cv/noteMap";
 
 let now: number;
@@ -20,14 +19,10 @@ let audio: { noteOn: ReturnType<typeof vi.fn>; noteOff: ReturnType<typeof vi.fn>
 let detach: () => void;
 let disconnect: ReturnType<typeof connectPianoConsumers>;
 
-function observe(layout: KeyboardLayout = CURRENT_LAYOUT) {
+function observe() {
   const camera = { deviceId: "fixture", width: 1000, height: 1000, facingMode: "" };
   const corners = [{ x: 100, y: 100 }, { x: 900, y: 100 }, { x: 900, y: 900 }, { x: 100, y: 900 }];
-  gate.observeCalibration({
-    version: 2, coordinates: "unmirrored-frame-pixels/marker-unit-square",
-    sheet: SHEET_ID, camera, corners, layout,
-    detector: "vision-reference-v1",
-  }, camera, corners);
+  gate.observeSheet(camera, corners);
   gate.observeTracking();
 }
 
@@ -36,7 +31,7 @@ it.each([1, 2, 3].flatMap(octaves => startingNotes(octaves).map(startingMidi => 
 }))))("renders and records every white key for $octaves octaves starting at MIDI $startingMidi", async (layout) => {
   gate.stop();
   gate.setLayout(layout);
-  observe(layout);
+  observe();
   expect(await gate.prepare()).toBe(true);
   snapshotId = gate.play()!;
   snapshot = createChromaticKeyProducer(gate);
@@ -44,7 +39,7 @@ it.each([1, 2, 3].flatMap(octaves => startingNotes(octaves).map(startingMidi => 
     gate.observeTracking();
     const expected = layout.startingMidi + Math.floor(keyIndex / 7) * 12 + [0, 2, 4, 5, 7, 9, 11][keyIndex % 7];
     snapshot([expected - layout.startingMidi], now, snapshotId);
-    expect(audio.noteOn).toHaveBeenLastCalledWith(expected, 0.45);
+    expect(audio.noteOn).toHaveBeenLastCalledWith(expected, 0.42);
     gate.flushNotes();
     expect([...pitches]).toEqual([expected]);
     const output = new Float32Array(96000);
@@ -142,7 +137,7 @@ it.each([{ velocity: 0.004, expected: 1 }, { velocity: 0.256, expected: 26 },
 it.each([48, 50, 52, 53, 55, 57, 59, 60].map((pitch, keyIndex) => ({ pitch, keyIndex })))(
   "maps key $keyIndex to MIDI $pitch in audio, recording and feedback", ({ pitch }) => {
     snapshot([pitch - gate.layout.startingMidi], now, snapshotId);
-    expect(audio.noteOn).toHaveBeenCalledWith(pitch, 0.45);
+    expect(audio.noteOn).toHaveBeenCalledWith(pitch, 0.42);
     expect(pitches.size).toBe(0); // Observers cannot delay audio.
     const output = render();
     let crossings = 0;
@@ -153,7 +148,7 @@ it.each([48, 50, 52, 53, 55, 57, 59, 60].map((pitch, keyIndex) => ({ pitch, keyI
     expect([...pitches]).toEqual([pitch]);
     now += 100;
     const take = finish();
-    expect(take.notes[0]).toMatchObject({ velocity: 45, startMs: 0, durationMs: 100 });
+    expect(take.notes[0]).toMatchObject({ velocity: 42, startMs: 0, durationMs: 100 });
     expect(pitches.size).toBe(0);
     expect(render().every((value) => value === 0)).toBe(true);
   },
@@ -164,8 +159,8 @@ it("preserves chord observation times despite deferred consumption", async () =>
   now += 80; snapshot([], now, snapshotId);
   now += 120; await vi.advanceTimersByTimeAsync(0);
   expect(finish().notes).toEqual([
-    { pitch: "C3", velocity: 45, startMs: 0, durationMs: 80 },
-    { pitch: "E3", velocity: 45, startMs: 0, durationMs: 80 },
+    { pitch: "C3", velocity: 42, startMs: 0, durationMs: 80 },
+    { pitch: "E3", velocity: 42, startMs: 0, durationMs: 80 },
   ]);
 });
 it("does not retrigger held snapshots and assigns a fresh press after release", () => {
@@ -179,7 +174,7 @@ it("does not retrigger held snapshots and assigns a fresh press after release", 
 it("flushes a press and terminal event before an immediate Stop snapshot", () => {
   snapshot([0], now, snapshotId); now += 20;
   const take = finish();
-  expect(take.notes).toEqual([{ pitch: "C3", velocity: 45, startMs: 0, durationMs: 20 }]);
+  expect(take.notes).toEqual([{ pitch: "C3", velocity: 42, startMs: 0, durationMs: 20 }]);
   expect(pitches.size).toBe(0);
   gate.flushNotes(); expect(recorder.stopRecording()).toEqual(take);
 });
@@ -225,7 +220,7 @@ it("routes black-key pitches through audio, recorder, and active-pitch feedback"
   const blackPitches = [49, 51, 54, 56, 58];
   for (const pitch of blackPitches) {
     snapshot([pitch - gate.layout.startingMidi], now, snapshotId);
-    expect(audio.noteOn).toHaveBeenLastCalledWith(pitch, 0.45);
+    expect(audio.noteOn).toHaveBeenLastCalledWith(pitch, 0.42);
     gate.flushNotes();
     expect(pitches.has(pitch)).toBe(true);
     now += 20;

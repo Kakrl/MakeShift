@@ -110,7 +110,9 @@ Audio/latency owner is Carl Xu. Offline/modal coverage maps to PT-01;
 paired synchronous profiling to PT-02; listening to PT-03. Physical latency
 2.3.1 and ten-trial dynamics 2.4.2 retain their original requirements.
 The guided calibration flow uses three steps: setup, lighting and explicit
-empty-keyboard reference capture through the Vision worker (#297). A validated
+empty-keyboard reference capture through the Vision worker (#297). A parallel
+MediaPipe worker estimates live strike velocity (#346), with a soft fallback
+on the same note-on when motion is unavailable. A validated
 version 2 record stores camera/layout/sheet geometry without hand landmarks or
 depth models. Home owns a separate worker and requires a fresh reference after
 navigation or reset. Initial empty-scene capture relies on user confirmation.
@@ -270,7 +272,7 @@ The visible key fills on an accepted press and the fingertip has a separate
 marker. Synthetic projection, worker delivery and PDF tests precede real-paper
 alignment and paired accuracy and onset measurements.
 
-Requirement 2.4 includes a Vision onset velocity estimated from projected
-fingertip approach speed. Audio and MIDI capture use the estimate or a
-fallback on the confirmed press frame. Physical dynamic range and reliability
+Requirement 2.4 includes an onset velocity estimated from MediaPipe hand
+landmarks. Vision confirms the key press. Audio and MIDI capture use the
+MediaPipe estimate or a fixed default on the confirmed press frame. Physical dynamic range and reliability
 across camera angles remain verification targets.

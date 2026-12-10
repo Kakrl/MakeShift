@@ -8,28 +8,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LiveSession } from "../../frontend/src/events/liveSession";
 import { storageKey } from "../../frontend/src/lib/storage";
-import {
-  CALIBRATION_KEY,
-  CURRENT_LAYOUT,
-  SHEET_ID,
-} from "../../frontend/src/cv/calibration";
-
-function validCalibration() {
-  return {
-    version: 2,
-    coordinates: "unmirrored-frame-pixels/marker-unit-square",
-    sheet: SHEET_ID,
-    camera: { deviceId: "camera", width: 1000, height: 1000, facingMode: "" },
-    layout: { ...CURRENT_LAYOUT },
-    corners: [
-      { x: 100, y: 100 },
-      { x: 900, y: 100 },
-      { x: 900, y: 900 },
-      { x: 100, y: 900 },
-    ],
-    detector: "vision-reference-v1",
-  };
-}
+const SHEET = {
+  camera: { deviceId: "camera", width: 1000, height: 1000, facingMode: "" },
+  corners: [
+    { x: 100, y: 100 },
+    { x: 900, y: 100 },
+    { x: 900, y: 900 },
+    { x: 100, y: 900 },
+  ],
+};
 
 vi.mock("../../frontend/src/app/audio/metronome", async original => {
   const actual = await original<typeof import("../../frontend/src/app/audio/metronome")>();
@@ -49,22 +36,21 @@ const camera = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, back: vi.fn() }) }));
-// The dynamic CVOverlayCoordinator feeds calibration and tracking to the live
-// session; this stub keeps a valid session fresh when `calibration.valid` is
-// set instead of running CV.
-const calibration = vi.hoisted(() => ({ valid: false }));
+// The dynamic CVOverlayCoordinator feeds sheet scans and tracking to the live
+// session; this stub keeps a valid session fresh when `scanned.valid` is set
+// instead of running CV.
+const scanned = vi.hoisted(() => ({ valid: false }));
 vi.mock("next/dynamic", async () => {
   const { default: LibraryPanel } = await import("../../frontend/src/app/midi/RecordingsLibraryPanel");
-  const { useEffect } = await import("react");
+  const { createElement: h, useEffect } = await import("react");
   return {
     default: (loader: () => unknown) =>
       loader.toString().includes("RecordingsLibraryPanel") ? LibraryPanel :
       function CoordinatorStub({ session }: { session: LiveSession }) {
         useEffect(() => {
-          if (!calibration.valid) return;
-          const saved = validCalibration();
+          if (!scanned.valid) return;
           const observe = () => {
-            session.observeCalibration(saved, saved.camera, saved.corners);
+            session.observeSheet(SHEET.camera, SHEET.corners);
             session.observeTracking();
           };
           // Child effects run before the page subscribes to the session.
@@ -75,7 +61,7 @@ vi.mock("next/dynamic", async () => {
             clearInterval(timer);
           };
         }, [session]);
-        return null;
+        return h("div", { "data-tour": "scan" });
       },
   };
 });
@@ -108,12 +94,14 @@ vi.stubGlobal("localStorage", {
   clear: () => store.clear(),
 });
 
-const { default: Home } = await import("../../frontend/src/app/page");
+const sessionStore = new Map<string, string>();
+vi.stubGlobal("sessionStorage", {
+  getItem: (key: string) => sessionStore.get(key) ?? null,
+  setItem: (key: string, value: string) => void sessionStore.set(key, String(value)),
+  removeItem: (key: string) => void sessionStore.delete(key),
+});
 
-// Playback settings unlock only once a calibration is saved.
-function saveCalibration() {
-  localStorage.setItem(CALIBRATION_KEY, JSON.stringify(validCalibration()));
-}
+const { default: Home } = await import("../../frontend/src/app/page");
 
 function renderHome() {
   render(createElement(Home));
@@ -153,7 +141,7 @@ describe("home page", () => {
     vi.useFakeTimers();
     localStorage.clear();
     push.mockClear();
-    calibration.valid = false;
+    scanned.valid = false;
     camera.value = { ...camera.value, cameraReady: true, status: "ready", error: null };
   });
 
@@ -165,7 +153,6 @@ describe("home page", () => {
   });
 
   it.each([undefined, null, {numerator:0,denominator:4}, {numerator:7,denominator:3}])("restores corrupt/legacy meter independently of tempo and metronome", meter => {
-    saveCalibration();
     localStorage.setItem(storageKey("playback-settings",1), JSON.stringify({tempo:180,metronome:false,meter}));
     renderHome();
     expect((screen.getByLabelText("Time signature numerator") as HTMLInputElement).value).toBe("4");
@@ -175,7 +162,7 @@ describe("home page", () => {
   });
 
   it("commits meter only on Enter/blur, explains invalid drafts, and restores preferences", () => {
-    saveCalibration(); renderHome();
+    renderHome();
     const numerator = screen.getByLabelText("Time signature numerator") as HTMLInputElement;
     fireEvent.change(numerator, { target: { value: "" } });
     expect(numerator.value).toBe("");
@@ -205,7 +192,7 @@ describe("home page", () => {
     expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("false");
   });
 
-  it("allows metronome settings before calibration while piano audio remains unavailable", async () => {
+  it("allows metronome settings before a keyboard scan while piano audio remains unavailable", async () => {
     renderHome();
     expect((screen.getByLabelText("Tempo") as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByLabelText("Time signature numerator") as HTMLInputElement).disabled).toBe(false);
@@ -218,7 +205,6 @@ describe("home page", () => {
   });
 
   it("persists tempo but resets the metronome to off across a remount", () => {
-    saveCalibration();
     renderHome();
     expect((screen.getByLabelText("Tempo") as HTMLInputElement).value).toBe("60");
     expect(screen.getByRole("switch", { name: "Metronome", hidden: true }).getAttribute("aria-checked")).toBe("false");
@@ -234,7 +220,7 @@ describe("home page", () => {
   });
 
   it("keeps the active tempo unchanged while typing and commits on Enter or blur", () => {
-    saveCalibration(); renderHome();
+    renderHome();
     const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     const stored = () => JSON.parse(localStorage.getItem(storageKey("playback-settings", 1))!).tempo;
     expect(stored()).toBe(60);
@@ -276,11 +262,7 @@ describe("home page", () => {
   });
 
   it("rejects invalid input and keeps controls usable when settings storage fails", () => {
-    // Calibration still loads; only the playback settings storage fails.
-    saveCalibration();
-    const read = window.localStorage.getItem.bind(window.localStorage);
-    vi.spyOn(window.localStorage, "getItem").mockImplementation((key: string) => {
-      if (key === CALIBRATION_KEY) return read(key);
+    vi.spyOn(window.localStorage, "getItem").mockImplementation(() => {
       throw new Error("blocked");
     });
     vi.spyOn(window.localStorage, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
@@ -301,7 +283,7 @@ describe("home page", () => {
   });
 
   it("allows intermediate digits and empty input without changing saved tempo", () => {
-    saveCalibration(); renderHome();
+    renderHome();
     const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     const key = storageKey("playback-settings", 1);
     for (const value of ["", "1", "12", "120"]) {
@@ -314,7 +296,7 @@ describe("home page", () => {
   });
 
   it.each(["", "19", "301", "120.5"])("rejects committed invalid tempo %s and Escape restores active value", value => {
-    saveCalibration(); renderHome();
+    renderHome();
     const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     fireEvent.change(input, { target: { value } });
     fireEvent.blur(input);
@@ -328,7 +310,7 @@ describe("home page", () => {
   });
 
   it("restores the applied tempo after an invalid Enter commit", () => {
-    saveCalibration(); renderHome();
+    renderHome();
     const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "90" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -340,7 +322,7 @@ describe("home page", () => {
   });
 
   it.each([20, 300])("commits boundary tempo %s on blur", value => {
-    saveCalibration(); renderHome();
+    renderHome();
     const input = screen.getByLabelText("Tempo") as HTMLInputElement;
     fireEvent.change(input, { target: { value: String(value) } }); fireEvent.blur(input);
     expect(JSON.parse(localStorage.getItem(storageKey("playback-settings", 1))!).tempo).toBe(value);
@@ -348,25 +330,113 @@ describe("home page", () => {
 
   it("shows the welcome modal on the first visit only", () => {
     renderHome();
-    expect(screen.getByText("Welcome to MakeShift")).toBeTruthy();
-    expect(screen.getByText("Read tutorial").classList.contains("ms-key-primary")).toBe(true);
     const welcome = screen.getByRole("dialog", { name: "Welcome to MakeShift" });
-    expect(within(welcome).getByText("Start calibration").classList.contains("ms-key-primary")).toBe(false);
-    fireEvent.click(screen.getByText("Skip for now"));
-    expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
+    expect(within(welcome).getAllByRole("button").map((button) => button.textContent)).toEqual(["Go to Tutorial", "Skip"]);
+    expect(welcome.textContent).toBe(
+      "Welcome to Your paper piano.Go to TutorialSkipAllow camera access when your browser asks.",
+    );
+    expect(welcome.classList.contains("inset-0")).toBe(true);
+    expect(within(welcome).getByRole("img", { name: "MakeShift" }).getAttribute("src")).toContain("makeshift-logo.svg");
+    expect(within(welcome).getByText("Go to Tutorial").classList.contains("ms-key-primary")).toBe(true);
+    fireEvent.click(within(welcome).getByText("Skip"));
+    expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
 
     cleanup();
     renderHome();
-    expect(screen.queryByText("Welcome to MakeShift")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
   });
 
-  it("opens the calibration intro from the Calibration tab and navigates", () => {
+  it("opens the tutorial from the welcome screen", () => {
+    renderHome();
+    fireEvent.click(screen.getByText("Go to Tutorial"));
+    expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
+    const tour = screen.getByRole("dialog", { name: "Tutorial" });
+    expect(within(tour).getByText("Step 1 of 4")).toBeTruthy();
+    fireEvent.click(within(tour).getByText("Back"));
+    expect(within(tour).getByRole("button", { name: "Set up" }).classList.contains("ms-key-primary")).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("opens the tutorial from the Tutorial tab and returns focus on Escape", () => {
     localStorage.setItem("hasVisited", "true");
     renderHome();
-    fireEvent.click(screen.getByRole("button", { name: "Calibration" }));
-    expect(screen.getByText("Before you begin")).toBeTruthy();
-    fireEvent.click(screen.getByText("Begin calibration"));
-    expect(push).toHaveBeenCalledWith("/calibration");
+    const tab = screen.getByRole("button", { name: "Tutorial" });
+    tab.focus();
+    fireEvent.click(tab);
+    expect(screen.getByRole("dialog", { name: "Tutorial" })).toBe(document.activeElement);
+    expect(screen.getByRole("button", { name: "Set up" }).classList.contains("ms-key-primary")).toBe(false);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(tab);
+  });
+
+  it("opens the tutorial instead of the welcome screen for ?tutorial=1", () => {
+    window.history.replaceState(null, "", "/?tutorial=1");
+    renderHome();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Welcome to MakeShift" })).toBeNull();
+    expect(window.location.search).toBe("");
+    expect(localStorage.getItem("hasVisited")).toBe("true");
+
+    cleanup();
+    window.history.replaceState(null, "", "/?tutorial=1");
+    renderHome();
+    expect(screen.getByRole("heading", { name: "Learn how to" })).toBeTruthy();
+  });
+
+  it.each([
+    ["Set up", ["print", "camera", "scan", "sound"]],
+    ["Record", ["record", "stop", "recordings"]],
+    ["Use pedals", ["pedals", "pedal-keys", "camera"]],
+  ])("highlights every %s tutorial target on Home, then closes", async (flow, targets) => {
+    localStorage.setItem("hasVisited", "true");
+    scanned.valid = true;
+    renderHome();
+    act(() => vi.advanceTimersByTime(0));
+    fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
+    const tour = screen.getByRole("dialog", { name: "Tutorial" });
+    fireEvent.click(within(tour).getByRole("button", { name: flow }));
+    targets.forEach((target, i) => {
+      const lit = [...document.querySelectorAll("[data-tour-active]")];
+      expect(lit.map((el) => el.getAttribute("data-tour"))).toEqual([target]);
+      if (i < targets.length - 1) fireEvent.click(within(tour).getByText("Next"));
+    });
+    // Set up finishes only once sound is on (#325 review).
+    if (flow === "Set up") {
+      expect(within(tour).getByText("Done")).toHaveProperty("disabled", true);
+      await act(async () => {
+        fireEvent.click(within(tour).getByRole("button", { name: "Turn on sound" }));
+      });
+    } else {
+      fireEvent.click(within(tour).getByText("Done"));
+    }
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector("[data-tour-active]")).toBeNull();
+  });
+
+  it("turns on piano audio with A once playing is ready, also during the tutorial", async () => {
+    localStorage.setItem("hasVisited", "true");
+    scanned.valid = true;
+    renderHome();
+    act(() => vi.advanceTimersByTime(0));
+    const sound = screen.getByRole("button", { name: "Turn on sound" });
+    expect(sound.getAttribute("aria-keyshortcuts")).toBe("A");
+    fireEvent.keyDown(document.body, { code: "KeyA", key: "a", ctrlKey: true });
+    fireEvent.keyDown(screen.getByLabelText("Tempo"), { code: "KeyA", key: "a" });
+    expect(screen.getByRole("button", { name: "Turn on sound" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole("dialog", { name: "Tutorial" }), { code: "KeyA", key: "a" });
+    });
+    expect(screen.queryByRole("button", { name: "Turn on sound" })).toBeNull();
+  });
+
+  it("ignores A before a keyboard scan and under other dialogs", async () => {
+    renderHome();
+    await act(async () => { fireEvent.keyDown(document.body, { code: "KeyA", key: "a" }); });
+    fireEvent.click(screen.getByText("Skip"));
+    await act(async () => { fireEvent.keyDown(document.body, { code: "KeyA", key: "a" }); });
+    expect(screen.getByRole("button", { name: "Turn on sound" })).toBeTruthy();
   });
 
   it("moves focus into the welcome dialog, keeps Tab inside, and closes on Escape", () => {
@@ -374,8 +444,8 @@ describe("home page", () => {
     const dialog = screen.getByRole("dialog", { name: "Welcome to MakeShift" });
     expect(document.activeElement).toBe(dialog);
 
-    const first = screen.getByText("Read tutorial");
-    const last = screen.getByText("Skip for now");
+    const first = screen.getByText("Go to Tutorial");
+    const last = screen.getByText("Skip");
     last.focus();
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(first);
@@ -384,44 +454,6 @@ describe("home page", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("returns focus to the Calibration tab when the calibration intro closes", () => {
-    localStorage.setItem("hasVisited", "true");
-    renderHome();
-    const tab = screen.getByRole("button", { name: "Calibration" });
-    tab.focus();
-    fireEvent.click(tab);
-    const dialog = screen.getByRole("dialog", { name: "Before you begin" });
-    expect(document.activeElement).toBe(dialog);
-    // Tab from the dialog itself lands on its first control, not the page behind.
-    document.body.focus();
-    fireEvent.keyDown(document, { key: "Tab" });
-    expect(dialog.contains(document.activeElement)).toBe(true);
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(tab);
-  });
-
-  it("prompts for calibration over a ready, uncalibrated camera", () => {
-    localStorage.setItem("hasVisited", "true");
-    renderHome();
-    expect(screen.getByRole("heading", { name: "Calibrate first!" })).toBeTruthy();
-    // Locked recording only shakes; the camera card starts calibration.
-    fireEvent.click(screen.getByRole("button", { name: "Calibrate first to play" }));
-    expect(screen.queryByText("Before you begin")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Start calibration" }));
-    expect(screen.getByText("Before you begin")).toBeTruthy();
-  });
-
-  it("hides the calibrate-first prompts once a calibration is saved", () => {
-    localStorage.setItem("hasVisited", "true");
-    saveCalibration();
-    renderHome();
-    expect(screen.queryByRole("heading", { name: "Calibrate first!" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Calibrate first to play" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Calibrate first to set tempo and metronome" })).toBeNull();
   });
 
   it("shows camera error feedback", () => {
@@ -438,8 +470,7 @@ describe("home page", () => {
 
   it.each([false, true])("saves a stopped take and supports quota retry (quota=%s)", async (quota) => {
     localStorage.setItem("hasVisited", "true");
-    calibration.valid = true;
-    localStorage.setItem(CALIBRATION_KEY, JSON.stringify(validCalibration()));
+    scanned.valid = true;
     renderHome();
     // Exercise recording with the metronome explicitly on via simulated audio.
     fireEvent.click(screen.getByRole("switch", { name: "Metronome", hidden: true }));
@@ -483,8 +514,7 @@ describe("home page", () => {
 
   async function recordTake() {
     localStorage.setItem("hasVisited", "true");
-    calibration.valid = true;
-    localStorage.setItem(CALIBRATION_KEY, JSON.stringify(validCalibration()));
+    scanned.valid = true;
     renderHome();
     fireEvent.click(screen.getByRole("switch", { name: "Metronome", hidden: true }));
     await act(async () => {

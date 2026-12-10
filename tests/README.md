@@ -1,5 +1,312 @@
 # MakeShift Testing
 
+## Strike diagnostics removal (PR #349)
+
+The camera panel no longer offers the Strike diagnostics control or readout.
+The page test verifies their absence after scan and confirms that accepted
+onset velocity still reaches audio and MIDI. Estimator and producer tests
+continue to cover prediction, the velocity floor, and rapid-repeat reuse.
+A production Chrome replay confirmed the control and readout were absent
+after scan and during play, with all 32 onsets reaching the AudioWorklet.
+
+## Additional piano gain (PR #349)
+
+The sampler doubles digital amplitude relative to the preceding #346 build
+at the same master setting below output protection, while keeping the
+quadratic velocity curve. Loud A4 is four times its pre-#346 reference.
+The volume browser test compares full-strength A4 before and after the
+production compressor and checks maximum-volume pedal chord peaks.
+Chromium measured 2× RMS before and after the production compressor at the
+default slider setting. All 129 maximum-volume sustained chord cases stayed
+below full scale, with a maximum peak of 0.89012. These are digital results.
+
+## Downward-only camera velocity (PR #349)
+
+Synthetic landmarks verify that sideways movement, depth changes, whole-hand
+translation and lifts do not contribute to velocity. A fast descent followed
+by a lift and a slow descent produces the same velocity as that slow descent
+alone. Tests include cumulative subpixel lifts, jitter without net progress,
+uneven frame timing, shadow contact delays and prediction across a missing
+frame. Worker integration uses signed camera-pixel motion.
+
+A production Chrome replay produced 32 notes. Six used MediaPipe, with
+measured velocities spanning 15% to 71%, and 26 used the 42% default.
+The clip provides no independent physical strike-speed reference.
+
+## MediaPipe gap prediction and 15% floor (PR #349)
+
+Landmark tests verify projection across a missing frame, unchanged speed
+for the projected contact, and rejection after an older gap, a direction
+change, an ambiguous match, or a lost hand. Camera dispatch tests verify
+the 15% minimum and that the predicted source remains linked to the
+original velocity during a repeat run. The sampled piano checks Soft A4 at
+2.25% of peak digital amplitude.
+
+A standalone production Chrome replay of `one_octave_1.mov` emitted 32
+notes, with a minimum of 15%, eight observed MediaPipe estimates and 24
+defaults. This clip did not produce a predicted strike. Synthetic
+landmarks exercise prediction and the page integration checks its label.
+
+## Rapid same-key strikes (PR #349)
+
+The camera's softest measured velocity is 12%, and the firm calibration
+still maps to 90%. Producer integration checks that quick repeats reuse
+the first hit's velocity in audio, MIDI and diagnostics. The cases cover
+measured and default first hits, interleaved keys, the 250 ms boundary,
+fresh velocity after a pause, and reset on a new session or scan.
+A production Chrome replay injected three follow-up B3 contacts roughly
+35–42 ms apart. The AudioWorklet received 42% for all four onsets, and the
+diagnostics labeled the follow-ups as repeats.
+
+## MediaPipe-only velocity (PR #349)
+
+Synthetic hand landmarks that previously yielded 20% and 47% now yield
+5% and 90%. The sampler sweep verifies distinct intermediate levels and
+preserves maximum velocity. Mocked workers verify that a shadow-confirmed
+note without a usable MediaPipe estimate dispatches without waiting,
+even when the Vision worker observed fingertip motion. The note producer
+uses the fixed 42% default for those onsets.
+
+A production Chrome replay of `one_octave_1.mov` showed eight MediaPipe
+strikes and 24 defaults, with every default reporting 42%. The last
+visible velocity matched the AudioWorklet onset. The clip has no labeled
+physical strike speeds.
+
+## Live strike diagnostics (PR #349)
+
+Vitest covers source attribution, completed worker jobs, and reporting
+the velocity dispatched for accepted strikes. A production Chrome replay
+of `one_octave_1.mov` verified the opt-in readout, the displayed
+percentage against the latest AudioWorklet note-on, and the camera and
+worker rates. The 32 strikes used MediaPipe 10 times, Vision 10 times,
+and the default 12 times. A second replay at a 390px viewport verified
+the final display fit and measured eight MediaPipe strikes, eleven Vision
+strikes and thirteen defaults. After startup both runs presented about
+30 camera FPS, with 43–58 Vision jobs and 16–21 MediaPipe jobs per
+second. Vision can process a camera image more than once. These rates
+describe the recorded-video test, not a hardware speed or latency result.
+
+## Gradual strike dynamics (PR #349)
+
+A simulated camera-speed sweep renders 61 distinct intermediate levels
+between the soft floor and full strength. The browser worklet check covers
+Soft A4 at 4% of full-strength digital amplitude, four increasing
+intermediate levels, and Loud A4 at twice its pre-#346 amplitude.
+
+A production Chrome replay of `one_octave_1.mov` emitted 32 note-ons.
+One reached the soft floor, none reached the maximum, and eleven rounded
+to the fallback velocity of 0.42. The clip has no labeled strike speeds.
+Live playing consistency and physical loudness remain pending.
+
+## MediaPipe-first pixel velocity (PR #349)
+
+A usable MediaPipe estimate now takes precedence over projected Vision
+motion. Both paths use a 250 ms history and map 1, 10.5 and 20 camera
+pixels per 25 ms to velocities 0.30, 0.50 and 1.00. Tests cover these
+anchors, conflicts between the sources, late or unusable data, camera
+movement compensation, and the 250 ms cutoff.
+
+All 1,065 Vitest cases, lint, TypeScript, contrast and the production
+build passed. An instrumented Chrome replay of `one_octave_1.mov`
+observed MediaPipe supplying velocity for 8 of 32 note-ons. The other
+24 used Vision or the default value. This checks source selection on
+recorded input. Speed calibration and live-camera consistency remain
+pending.
+
+## Palm-relative distal joint velocity (PR #349)
+
+The same synthetic downstroke produces the same velocity with a tilted or
+translated palm. An isolated jump at the adjacent joint or fingertip leaves
+the estimate soft, and missing 3D points or edge-on palms use Vision motion.
+All 1,060 Vitest cases passed along with lint, TypeScript, contrast, the
+production build, Chromium deployment, keyboard layout and worklet audio.
+
+The production Home camera path replayed `one_octave_1.mov` in Chrome
+159.0.8154.58. The worker returned complete, finite 3D landmarks for all 257
+detected hand observations, and the live audio path emitted 32 note-ons.
+The clip has no labeled physical strike speeds. Webcam repeatability and
+physical speed calibration remain pending.
+
+## One-second strike history (PR #349)
+
+The shared downstroke history increased from 240 ms to one second. A
+projected-motion regression includes the slower first half of an 800 ms
+descent. A landmark regression excludes the first 200 ms of a 1.2 second
+descent at the one-second boundary. All 1,055 Vitest tests, lint, TypeScript,
+contrast and the production build passed. Live-camera repeatability remains
+pending.
+
+## Contact timing and strike response (PR #349)
+
+On the same synthetic downstroke, counting one extra stationary camera frame
+after motion ended previously changed the landmark estimate from 1.00 to
+0.658 (about 43% of the former digital amplitude). The new tests give equal
+velocity at the end of the descent and after one or two settled frames.
+Both estimators map their medium reference speed to velocity 0.50 and reach
+full strength at lower proxy speeds. The mocked camera test covers bounded
+landmark corrections in both directions with measured motion.
+
+Lint, TypeScript, 1,053 Vitest tests, contrast and the production build
+passed. These are software checks of matched trajectories and provisional
+speed anchors. Live-camera repeatability and physical speed calibration
+remain pending.
+
+## Raised-finger downstroke average (PR #349)
+
+The estimator uses a 240 ms history and averages net displacement from the
+most recent raised position to the last sample available at contact. Tests
+cover lifting, holding high, slow and fast descents, a missing start frame,
+and equivalent motion sampled at uneven intervals. The live path still
+dispatches the note on the shadow-confirmed frame. All 1,048 Vitest cases
+passed along with lint, TypeScript, contrast, production build, Chromium
+deployment, worklet audio, layout, MIDI, local library, meter and recovery.
+
+A normal-speed Chrome replay of `one_octave_1.mov` produced 30 note-ons.
+The recording has no strike-speed labels. This verifies browser playback
+through the averaging path. Live repeatability, physical velocity ordering
+and acoustic latency remain pending.
+
+## Camera strike consistency (PR #349 follow-up)
+
+The revised estimator uses Vision motion toward the confirmed contact as the
+onset baseline. A fresh landmark match can add a bounded amount based on
+approach motion. A late result cannot raise the following note. Regressions
+cover fast strikes with ready, late, failed and invalidated landmark results,
+bounded changes on the same projected moderate strike, depth retreat and
+reversing projected motion. Lint, TypeScript, 1,044 Vitest cases, contrast and
+the production build passed. Chromium deployment, real worklet audio,
+keyboard layout, MIDI, local library, meter and recovery checks passed.
+
+Chrome 159.0.8154.58 replayed `one_octave_1.mov` at normal speed into the
+production Home camera input. The previous build sent 29 of 31 note-ons at
+velocity 0.30 and two at 1.00. The revised build sent 3 of 31 at 0.30, 12 at
+approximately 0.42, 5 at 1.00 and 11 at other velocities. The video has
+contact labels but no strike-speed labels. The replay shows less
+concentration at minimum velocity and does not establish physical speed
+ordering, live repeatability or acoustic latency.
+
+## MediaPipe strike velocity (issue #346)
+
+A clean npm install, lint, TypeScript, all 1,037 Vitest cases, contrast and
+the production build passed. Chromium deployment, audio, keyboard layout,
+MIDI, local library, meter and recovery checks passed. Chrome Selenium
+navigation and accessibility checks passed.
+
+Windows, Node 22, Chromium 151.0.7922.34: the production deployment runner
+loaded the local model and WASM and successfully processed a blank frame.
+Chrome 159.0.8154.58 returned finite 21-point landmarks on eight sampled
+frames of the tracked `one_octave_1.mov` replay. One frame returned duplicate
+handedness labels, which the wrist-matching regression now covers.
+
+Synthetic estimator cases cover a short fast tap vs. sustained slower
+motion, delayed contact, slow fallback, stale or future results, two-hand
+reordering, duplicate and ambiguous matches, and held-note behavior. Mocked
+worker cases confirm that shadow-confirmed notes dispatch on the same frame
+whether landmark results are available, late, failed or invalidated. Local/preview
+`/?dev=1&velocity=vision` selects the comparison estimator. Physical speed
+labels, live-webcam repeatability, and physical press-to-sound latency remain
+pending.
+
+## Softer strikes and camera velocity (issue #346 follow-up)
+
+All 1,026 Vitest cases passed on Windows and Node 22. Synthetic fingertip
+motion checks produced the same velocity under steady motion, a single fast
+jump and a slow contact frame, with uneven frame timing and raw contact
+flicker represented. The camera pipeline uses the current matched tip when
+the confirmed press anchor differs. Audio and MIDI use a 0.30 fallback when
+motion is unavailable. Lint, TypeScript, contrast and the production build
+passed.
+
+Chromium 151.0.7922.34 rendered Soft A4 at 0.0625× the RMS of Loud A4 at
+48 kHz. Loud A4 retained 2.00× its pre-#346 amplitude and matched full
+velocity. The 129 maximum-volume pedal chord renders peaked at 0.8855 or
+lower after compression. Real-camera repeatability and physical listening
+remain pending.
+
+## Linear strike volume (issue #346)
+
+On Windows with Node 22 and Chromium 151.0.7922.34, the browser audio check
+rendered the production A4 sample bank at 48 kHz. At the same master level,
+Loud A4 measured 2.00× the former RMS amplitude, matched full velocity, and
+Soft A4 measured 0.25× the new Loud A4. The volume runner's 129 maximum-volume
+pedal chord cases peaked at 0.8855 or lower after compression.
+
+All 1,023 Vitest cases passed, including linear single-note amplitude across
+velocity levels and camera saturation at velocity 1. Lint, TypeScript,
+contrast and the production build passed. Physical listening and Actions
+verification are pending.
+
+## Automatic sheet setup on Home (issue #312)
+
+The Calibration page and saved calibration are gone. Home's Scan keyboard
+button is the only setup step: a complete live marker scan of the selected
+layout readies the sheet through `LiveSession.observeSheet`. `/calibration`
+permanently redirects to `/`. Octaves, paper count and saved keyboard profiles
+moved to Home's Keyboard popover, and the too bright / too dark alert now shows
+on Home. The Calibration tab, the "Calibrate first!" prompts and locks, and the
+calibration intro are removed. The tutorial's Set up flow is print, position,
+Scan the keyboard, then Turn on sound.
+
+`calibrationWorkflow.test.tsx`, `sheetAlignment.test.tsx` and the homePage,
+recordingControls, liveSession and walkthrough cases for saved calibration were
+removed or rewritten. The inventory retires 1.1.2, 4.1.9, 6.2.3, 6.2.4,
+CPROF-02, CPROF-03, CHELP-01 and REC-02, marks 3.2.3 and 3.4.4 as partly
+retired, and rewrites 1.1.5 for the camera and marker-corner checks. No Vitest
+case covers profile save, load, rename or delete in the Keyboard popover yet.
+
+Local macOS run on 2026-12-08:
+
+- Lint and TypeScript passed.
+- Vitest: 1019 tests passed with `NODE_OPTIONS=--no-experimental-webstorage`.
+- Not run locally: the production build and the Selenium and Playwright browser
+  suites (`uiNavigation`, `accessibility`, `keyboardA11y`, `keyboardLayout`,
+  `deployment`, `recovery`, `cameraLayout`, `visionLive`). CI runs most of them;
+  Actions evidence is pending.
+
+## Tutorial walkthrough and welcome screen (issues #310 and #311)
+
+The tutorial page is now a walkthrough over Home (TOUR-01 to TOUR-03). Only the
+print, scan and sound steps run their control; other steps preview theirs. Set up
+waits at Scan the keyboard and Turn on sound until each is done. The #325 review
+removed the separate Calibrate step. Since #312 there is no calibration page:
+the scan step runs Home's Scan keyboard control directly. Dev mode (`?dev=1`)
+skips the scan and sound waits. The full-page welcome screen has a
+greeting, subhead, camera access note and two buttons (3.1.3). `/tutorial` redirects to `/?tutorial=1`.
+A first visit starts in Set up; Back reaches the menu. Touch screens are told to
+tap Next instead of pressing Enter. The highlight now moves on layout, resize and
+scroll changes instead of on every animation frame.
+
+Local macOS run on 2026-12-02, Node 25.9.0, with fake media:
+
+- Lint, TypeScript, all contrast pairs and the production build passed.
+- Vitest: 53 files / 1009 tests passed with
+  `NODE_OPTIONS=--no-experimental-webstorage`. Without it, 14 tests in
+  `pedalControls` and `volume` fail because Node 25 supplies its own
+  `localStorage`.
+- Selenium: 3.1.1, 3.1.2, 6.2.1 and TOUR-03 passed at every size.
+- Chromium deployment, keyboard layout and audio checks passed; the database
+  was unconfigured.
+The About page (#313) now matches Home and Calibration: a centered title in the
+dark stage, a release pill in its corner, and the open source note and GitHub
+link under the side keys, which now include Print piano sheets. The Requirements
+and Output cards are gone. Checked by eye in headless Chrome at 1440x900 and
+500px wide.
+
+- Re-run on 2026-12-04 after review changes: lint, TypeScript, contrast and
+  build passed; Vitest 53 files / 1011 tests passed; Selenium 3.1.1, 3.1.2,
+  6.2.1 and TOUR-03 passed at every size.
+
+The first Actions run failed TOUR-03 at 1024x768
+([run](https://github.com/Kakrl/MakeShift/actions/runs/47036380409)): the card
+glided in from the top-left corner, so the click missed it. The glide now starts
+after the first placement, and the test waits for the card to stop.
+
+The voice reads only the two look-down steps. It is on by default and uses the browser's own speech. Tests mock it, so
+real speech was not heard. On Home, A turns on piano audio when it is ready.
+
+Screen readers, other browsers and real players were not
+tested. 6.3.1 to 6.3.3 still need a manual review of the new record copy.
+
 See [CV measurements](../docs/cv_measurements.md) for the latest latency,
 accuracy, octave counts, pooled averages and links to raw results.
 
@@ -1968,7 +2275,9 @@ No test implementation requires an exception to this layout.
 | Deployment smoke | `cd frontend && npm run test:deployment` | Production server or Vercel URL in `MAKE_SHIFT_URL`; `npx playwright install chromium`; network for jsDelivr WASM; `EXPECT_DATABASE=ok` requires Supabase secrets (`infisical run`) |
 | CV video replay | `cd frontend && npm run test:cv-video:auto` (all checked-in clips, sequentially) | Builds/starts production app once; Playwright Chromium installed once where supported (Apple Silicon Mac uses installed Chrome); optional `-- --clip N` or `-- --browser chrome`; per-clip and combined reports saved under `frontend/test-results/cv-video/` |
 | Contrast audit | `cd frontend && npm run test:contrast` | Node 20. Writes `frontend/test-results/contrast-report.json` |
-| MIDI production download | `cd frontend && npm run test:midi-browser` | Running production server; Playwright and Edge; optional MAKE_SHIFT_URL / MIDI_BROWSER_CHANNEL |
+| Hosted recording round trip | `node tests/frontend/recordingsHosted.mjs` | MAKE_SHIFT_URL must explicitly select an approved HTTPS deployment; creates one temporary recording, increments its replay count, deletes it; consumes one upload slot |
+| Hosted redirects | `node tests/frontend/httpsRedirect.mjs` | Public official HTTPS hostname by default; MAKE_SHIFT_URL selects another HTTPS deployment; HEAD requests only; invoked by frontend CI |
+| MIDI download and browser restart | `cd frontend && npm run test:midi-browser` | Running production server; Playwright; temporary persistent profile; optional MAKE_SHIFT_URL / MIDI_BROWSER_CHANNEL (Edge default, Chromium in CI) |
 | Pipeline profiling | `cd frontend && npm run test:performance-browser` | Production server on port 3100, Playwright + Edge; synthetic camera; local only |
 | Selenium UI navigation | `cd frontend && npm run test:ui-selenium` | Running production server; optional MAKE_SHIFT_URL; Chrome and chromedriver found or downloaded by Selenium Manager. Prints `KNOWN FAIL` for D25 without failing |
 | Selenium keyboard and WCAG (3.4.2) | `cd frontend && npm run test:keyboard-a11y-selenium` | Running production server; optional MAKE_SHIFT_URL; Chrome found by Selenium Manager. Screen reader review stays manual |
@@ -2404,6 +2713,7 @@ defect report is filed.
 
 | ID | Severity | Area | Defect | Location | Issue | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| D307 | High | Sharing / hosted API | Selected chi deployment accepts a fixture upload but list/read return 502 while health returns ok; [API-08 report](manual/2026-12-03_API-08.md). Cleanup request completed; independent 404 check blocked. | chi `/api/recordings` and `/api/recordings/:id` | [#307](https://github.com/Kakrl/MakeShift/issues/307), [#318](https://github.com/Kakrl/MakeShift/issues/318) (both closed) | Current chi observation requires follow-up; root cause unconfirmed, hosted verification blocked |
 | D1 | High | CV / UI | (Req 1.1, 3.2) The ArUco marker and virtual keyboard overlay from PR #63 never renders. `MarkerTrackingOverlay` is imported in `page.tsx` but no JSX uses it. The `<MarkerTrackingOverlay videoRef={videoRef} />` element was dropped while resolving conflicts in merge `1669079` ("Merge branch 'main' into feature/visual-keyboard"). ESLint flags it as an unused variable, but warnings don't fail CI | `frontend/src/app/page.tsx:10` | | Open |
 | D2 | High | MIDI / UI | (Req 4.1, 4.2) Original audit found UI-only recording/export. Recording now calls the recorder through shared-event consumers (#139); production download is verified locally by 4.2.3 (#141, D18). Delete clears the completed take but lacks browser verification; Listen has no handler. Issue #88 adds recorder-owned UI state and accessible pause/count-in announcements. Real-file parsing exposed origin chords shifted by the writer treating tick zero as absent; explicit ticks fix that locally. Complete file-control coverage in 4.2.2 remains pending. | `frontend/src/app/page.tsx`, `frontend/src/events/pianoIntegration.ts` | [#28](https://github.com/Kakrl/MakeShift/issues/28), [#140](https://github.com/Kakrl/MakeShift/issues/140) | Recording/export fixes verified locally in [#139](https://github.com/Kakrl/MakeShift/pull/139) / [#141](https://github.com/Kakrl/MakeShift/pull/141); review/merge pending; Listen and full file-control verification open |
 | D3 | Medium | CI | The Vitest suite (4.1.3-4.1.7, 4.2.3) is not run in CI. `frontend-ci.yml` runs lint, type check, contrast, and build, but not `vitest run`, so MIDI regressions merge undetected | `.github/workflows/frontend-ci.yml` | [#152](https://github.com/Kakrl/MakeShift/issues/152) | Fixed in [#158](https://github.com/Kakrl/MakeShift/pull/158) |
@@ -3555,8 +3865,8 @@ On 2026-11-07, the clean comparison passed on PR #269 at revision
 The logs show a dependency comparison and no introduced high/critical findings.
 This confirms workflow execution and dependency-review API access, superseding
 the earlier inconclusive API probes. Harry elected to skip the controlled
-known-vulnerable update test; blocking behavior remains unverified and that
-acceptance criterion of #197 remains unmet. See the retained verification
+known-vulnerable update test at this checkpoint; blocking behavior was then
+unverified. This was superseded by the [completed DEP-01 negative control](#dependency-review-rejection-verification-dep-01-2026-12-05). See the retained verification
 procedure in docs/dev_process.md and inventory entry DEP-01.
 
 ### PR #269 dependency scopes review fix (2026-11-14)
@@ -3570,7 +3880,7 @@ decision, as recorded above. Actionlint 1.7.12 and `git diff --check` passed;
 the scope input and its values were checked against the pinned action's
 `action.yml`. The expanded-scope clean check passed at `6994a1e` on
 2026-11-14 ([job](https://github.com/Kakrl/MakeShift/actions/runs/43597152952/job/132453993053)); logs confirm runtime, development
-and unknown scopes. Vulnerable-update rejection remains unverified.
+and unknown scopes. Vulnerable-update rejection was unverified at this checkpoint; see the completed [DEP-01 rejection verification](#dependency-review-rejection-verification-dep-01-2026-12-05).
 
 ## Count-in synchronization diagnostics (#225)
 
@@ -3810,6 +4120,49 @@ stress and physical listening remain unverified. GitHub Actions evidence for
 this change remains pending. The metric intentionally has no retries or
 server-enforced deduplication; see [the contract](../docs/supabase.md#qualifying-replays-and-recommendations-290).
 
+## Inactive recording cleanup verification (issue #289)
+
+Added the disposable `database/recording_retention.sql` regression and
+`frontend/sharedRetention.test.tsx`, and extended `sharedSongLink.test.tsx`.
+Inventory RETAIN-01 and RETAIN-02 cover the database cleanup and the user
+notice. [The contract](../docs/supabase.md#inactive-recording-cleanup-289)
+describes the rule, schedule and deployment.
+
+Local execution on macOS (Darwin 27.0.0, Apple silicon), 2026-12-08:
+
+- SQL: `recording_retention.sql` and the existing `recording_replays.sql`
+  passed on real PostgreSQL 17.12 from the `embedded-postgres`
+  17.12.0-beta.19 npm package, installed in a temporary directory outside the
+  repository (not a product dependency). A local Node harness created the
+  Supabase roles (`service_role` with BYPASSRLS), expanded the scripts' psql
+  relative includes and ran each in a fresh database. The retention script
+  covers never-replayed and replayed rows on both sides of the 30-day boundary
+  (exactly 30 days kept, 30 days plus 1 ms deleted), legacy rows getting a
+  full window, hidden rows, a replay before cleanup, a replay after deletion,
+  a rerun deleting nothing, the run log, role privileges and refused windows.
+  The harness printed the expected notice that pg_cron is unavailable.
+- Mutation check: changing the rule to `<=` failed with "Expected 3
+  deletions, got 5"; backdating `retention_started_at` for existing rows
+  failed the full-window assertion. Both were reverted.
+- Concurrency: the same harness ran two real sessions against the committed
+  migrations. An uncommitted replay kept its row while cleanup ran (cleanup
+  skipped the locked row without waiting); a replay waiting on an uncommitted
+  cleanup returned false once cleanup committed; a committed replay kept an
+  expired row; a rolled-back replay left the row for the next run. This
+  harness is not in the repository because it needs a second connection and
+  the `pg` package; the committed SQL script covers the single-session cases.
+- Frontend under Node 24.21.0 (CI uses Node 20): `npm run lint`,
+  `npx tsc --noEmit`, `npx vitest run` (1000 passed, 53 files),
+  `npm run test:contrast` and `npm run build` passed. Under the machine's
+  default Node 25.9.0, `volume.test.tsx` and `pedalControls.test.tsx` fail
+  with `localStorage.clear is not a function` because Node's built-in
+  `localStorage` shadows jsdom's; this is unrelated to #289.
+- Production server on port 3289: `npm run test:my-recordings-browser`,
+  `npm run test:ui-selenium` and `npm run test:a11y-selenium` passed.
+
+Hosted migration, pg_cron scheduling, a scheduled run on Supabase and GitHub
+Actions evidence remain pending. No SQL check runs in CI.
+
 ## PR #302 Play again review fix (2026-12-01)
 
 Review [comment 1](https://github.com/Kakrl/MakeShift/pull/302#discussion_r4743447381)
@@ -3972,6 +4325,371 @@ paired false/missed/wrong-note counts and onset timing remain pending. The
 [paired verification procedure](../docs/cv_video_tests.md#compare-contact-targets)
 records the required conditions and measurement limits.
 
+## Seeded recording lifecycle verification (4.1.1, 2026-12-02)
+
+For [#319](https://github.com/Kakrl/MakeShift/issues/319), extended the existing
+[real-writer export suite](frontend/recordingExport.test.ts) with
+`exports seeded random notes across pause and resume`. Seed 42 produces eight
+repeatable pitches, velocities and durations around a fixed Start/Pause/Resume/
+Stop sequence. Expected events are calculated from accepted generated durations,
+independently of recorder helpers; the existing parser reads actual MIDI bytes.
+The assertion compares all note-on/off ticks, pitches and converted velocities,
+excluding a five-second pause and attempted notes during pause and after Stop.
+Existing fixed cases retain chord, held-note closure and same-tick ordering
+coverage. No production code, dependencies or workflows changed.
+
+Local Windows / Node 22.17.0 / Vitest 4.1.11 execution, based on main c444c7a:
+
+- MIDI utility plus export suites: 28 passed, including the new seeded case
+  (25 utility and three export cases). Repeated after adding the full stopped
+  note-on/off attempt; all 28 passed.
+- Full Vitest suite: 963 passed across 52 files.
+- Lint, TypeScript, all 40 contrast pairs and production build passed.
+- [Existing main CI job](https://github.com/Kakrl/MakeShift/actions/runs/46803764629/job/143196490065)
+  already passed the 25 MIDI utility, 69 recording-control and two original
+  export cases; it does not include this new case. The new test is discovered
+  by the existing Vitest CI command, but its Actions execution remains pending
+  until these changes are pushed.
+
+The original RVTM's 4.1.1 automated MIDI-stream gap is addressed locally.
+Issue #319 also explicitly requests a real-camera pause/resume check, including
+held-key suppression through resume and a fresh press after count-in. Historical
+manual reports do not establish that full scenario on current main. Keep the
+inventory's physical portion pending until a dated report records it. No new
+browser, camera, physical audio or MIDI-importer run was performed here.
+
+## Browser restart persistence verification (4.2.1, 2026-12-02)
+
+Extended [midiExport.browser.mjs](frontend/midiExport.browser.mjs) to use a
+unique temporary persistent browser profile. The first process seeds a saved
+fixture, downloads it twice with exact MIDI byte assertions, renames it and
+verifies reload. The runner snapshots its stored library, fully closes that
+browser (asserting disconnection), then launches another process on the same
+disk profile. The second process has no storage-seeding init script: it checks
+unchanged stored data, finds the renamed take and downloads a third MIDI file
+whose bytes exactly equal the original. Existing deletion, reload and page-error
+checks remain. The runner closes its browser and removes only its own temporary
+profile in finally cleanup.
+
+Local execution, Windows / Chromium 151.0.7922.34, production build from c444c7a:
+
+- `npm start -- -p 3319`, then from frontend:
+  `MAKE_SHIFT_URL=http://127.0.0.1:3319 MIDI_BROWSER_CHANNEL=chromium npm run test:midi-browser`.
+  Both the initial run and the final explicit-browser-disconnection run passed:
+  reload, full restart without reseeding, rename/delete and three exact downloads.
+  In PowerShell set these environment variables with `$env:NAME='value'` first.
+- Full lint and TypeScript passed; targeted lint of the final browser runner and
+  `git diff --check` also passed. The workflow YAML parsed successfully and
+  its new step invokes the existing runner with Chromium.
+- Added `MIDI export and browser restart persistence` to frontend-ci.yml after
+  its production server starts. This runner was previously local-only. No new
+  package or application behavior changed. Updated inventory 4.2.1, 4.2.3 and
+  LIB-04 and the AGENTS check table. GitHub Actions execution of this new step
+  remains pending until the changes are pushed; no passing CI result is claimed.
+
+Scope: seeded saved recording, Chromium disk-profile restart and actual export.
+This does not verify recording from a physical camera, a fresh capture/save
+session, acoustic playback, every browser or every OS. The physical recording/
+save scenario requested by #319 remains part of the later batched manual run.
+Existing historical evidence is retained separately.
+
+## Hosted transport verification (5.2.1-5.2.3, 2026-12-03)
+
+[Manual/inspection report](manual/2026-12-03_5.2_transport.md) with linked
+sanitized TLS, redirect and browser-network JSON. Both the documented official
+chi hostname and user-reported seven hostname passed trusted TLS 1.2/1.3 and
+HTTP 308 checks for root/API paths. Final Chromium capture observed 41/47 unique
+request metadata entries, no insecure traffic and no uncaught page errors in
+five page flows plus audio initialization and Shared list access. Unknown
+deployed revisions and unexercised write/physical flows are explicit limits.
+
+The old missing-deployment/API blockers in 5.2.1-5.2.3 are obsolete. Certificate
+checks are executed; redirect/frontend-network repository automation and CI are
+still pending. #307/#318 are closed; the separate chi list 502 observation
+remains undiagnosed even though both health checks now pass and seven lists
+successfully. No hosted writes, configuration changes or new issue updates
+were performed. These checks do not claim complete application compatibility.
+
+## Transport automation verification (5.2.2/5.2.3, 2026-12-03)
+
+For #319, added [httpsRedirect.mjs](frontend/httpsRedirect.mjs) and a frontend CI
+step selecting the documented public chi hostname. It checks HTTP root and an
+API query, requires a redirect preserving host/path/query, then validates the
+HTTPS destination connection. It reports, but does not classify as a TLS
+failure, a 502 from an otherwise secure API. Actual public run:
+[redirect-runner.json](manual/evidence/2026-12-03_5.2_transport/redirect-runner.json).
+The public check runs against the deployment, not branch-specific Vercel settings.
+
+Added five parameterized [API client cases](frontend/recordingsApi.test.ts)
+covering list/read/upload/delete/replay, expected methods/paths and same-origin
+HTTPS resolution. Fetch is intercepted: no data is uploaded, deleted or counted.
+The [deployment runner](frontend/deployment.browser.mjs) now observes requests
+and WebSockets across its page/audio and camera-recovery contexts, rejecting
+HTTP/ws except requests to its exact local loopback host/port when the base
+itself is HTTP. HTTPS deployments have no loopback exception. This assertion
+covers exercised flows only; live writes and physical states remain separate.
+
+Local Windows / Node 22.17.0 verification:
+
+- Public redirect runner passed: HTTP 308 on root and API query; HTTPS root
+  200, API 502 recorded separately. Certificate validation remained enabled.
+- All 66 recordings API tests passed, including the five new HTTPS operation
+  cases. Full Vitest: 968 passed across 52 files. Lint and TypeScript passed.
+- Workflow YAML parsed; new hosted step invokes the Node runner. The existing
+  deployment smoke step invokes the browser guard; no new dependency added.
+- Default local deployment smoke stalled and was stopped. A temporary diagnostic
+  used --disable-gpu without modifying committed launch options and passed all
+  production smoke scenarios in Chromium 151.0.7922.34: sheets, ten assets,
+  five pages, three audio rounds, camera denial/retry/loss/recovery and transport.
+- A second temporary diagnostic injected an HTTP request to localhost:3319 while
+  the permitted local origin was 127.0.0.1:3319. The guard rejected it with the
+  expected insecure-request assertion. No runner source remained modified by
+  these diagnostics. Default launch and new checks still need GitHub Actions
+  execution; no CI pass or Linux/physical-device compatibility is claimed here.
+
+The earlier [hosted inspection report](manual/2026-12-03_5.2_transport.md)
+remains the observed-public-traffic evidence. These follow-up implementations
+supersede its earlier note that no repeatable transport runner existed. Actual
+hosted upload/delete/replay, deployed revision identity and physical calibration/
+playing are not established by intercepted URL tests or the local smoke run.
+
+## Hosted recording round-trip runner (#319, 2026-12-03)
+
+Added [recordingsHosted.mjs](frontend/recordingsHosted.mjs), mapped by API-08.
+It requires an explicitly supplied HTTPS MAKE_SHIFT_URL. The sequence checks
+health, uploads one synthetic ten-second 7/8 take, reads and compares metadata
+and notes, rejects 4,999 ms listening credit, accepts 5,000 ms and reads a count
+of one. Finally it deletes only the returned fixture ID using the returned
+delete token, then verifies the recording is missing. Tokens remain in memory
+and are not printed or written. There is no automatic retry.
+
+The script reports listening credit directly to verify the real API contract;
+it does not prove actual browser listening time or acoustic playback. It does
+not verify migration history/backfill, list sorting/pagination, rate-limit
+boundaries or all of #319. Those remain separate checks.
+
+Implementation verification, Windows/Node 22.17.0:
+
+- `node --check tests/frontend/recordingsHosted.mjs` and targeted ESLint passed.
+- A temporary intercepted-fetch harness ran all nine expected requests without
+  network access and verified cleanup. A second dry run returned an incorrect
+  BPM, triggered the expected assertion and verified finally cleanup still ran.
+  These are runner checks, not evidence of a real database round trip.
+- The target deployment has not been selected and this runner has not been run
+  against a hosted site. API-08 stays In Progress; no CI or hosted pass claimed.
+- It is not wired into normal PR CI because it creates public data and consumes
+  an upload slot. Explicitly controlled execution/CI wiring remains pending.
+
+To run after target approval, set MAKE_SHIFT_URL to that HTTPS origin and run
+`node tests/frontend/recordingsHosted.mjs` from the repository root. Uploads
+must be enabled and the deployed API/schema compatible. One upload consumes a
+rate-limit slot even after deletion. If upload responses are lost or cleanup
+fails, investigate that fixture before rerunning; cleanup is best effort.
+
+## Hosted recording execution (API-08, 2026-12-03)
+
+Harry selected https://make-shift-chi.vercel.app after approving the mutating
+fixture test. One run of recordingsHosted.mjs passed health and upload creation
+(201), then failed at the first recording read (502). Finally cleanup completed
+without an error; independent removal confirmation and all replay/meter assertions
+were blocked by the read service. No second upload was attempted.
+
+[Full execution report](manual/2026-12-03_API-08.md), including the synthetic ID,
+sanitized failure, read-only follow-up and limits. The health check only selects
+id, so its success does not establish schema/query compatibility. Logs and hosted
+migration state are not available here; a missing/incompatible schema field is
+only a possibility. API-08 stays Blocked until the deployment is repaired and the
+run repeated. No GitHub defect status, deployment or database schema was changed.
+
+## Hosted search/filter runner extension (#319, 2026-12-04)
+
+Extended [recordingsHosted.mjs](frontend/recordingsHosted.mjs), using the same
+single disposable upload. The ten-second fixture now has C4 and C#5 notes,
+requiring two octaves. Read-back asserts two notes/two octaves. Six list queries
+check case-insensitive title search, exclusion/inclusion for one/two octaves,
+literal percent/underscore nonmatches and an explicitly empty ID filter. Each
+query is restricted to the fixture ID (or an empty ID list), and cleanup still
+deletes only that fixture. No other takes are intentionally listed or changed.
+
+Verification: Node syntax and targeted ESLint passed. A temporary intercepted
+fetch harness exercised all 15 requests, including six list queries, and
+verified cleanup. A second harness deliberately treated percent as a wildcard;
+the new assertion failed with the expected unexpected ID and cleanup still ran.
+This validates runner behavior only; no hosted traffic or writes were performed
+for this extension. The earlier failed single-note chi run remains historical
+evidence; it did not execute these new checks. API-08/SF-07 remain pending live
+verification. Pagination, ordering, migration/backfill and UI favorites are not
+covered by this single-fixture extension.
+
+## Hosted pagination runner (#319, 2026-12-05)
+
+`tests/frontend/recordingsPagination.mjs` performs eight read-only requests:
+two pages for each of newest, oldest, longest and most-replays. Supply
+`MAKE_SHIFT_URL` as an HTTPS deployment and `RECORDING_IDS` as seven distinct,
+visible recording UUIDs, separated by commas. Run
+`node tests/frontend/recordingsPagination.mjs` from the repository root.
+The recordings must remain visible and unchanged throughout the run.
+
+Each sort must return six entries, a next cursor, then one entry and no
+further cursor. The combined IDs must match the selected set without
+duplicates. Most-replays also checks that eligible recordings precede short
+recordings and eligible replay counts descend, including across pages. It
+also checks primary newest, oldest and longest order across pages.
+Equal-value tie-breakers remain unchecked. It
+creates no fixtures and consumes no upload slots. Fewer than seven suitable
+recordings blocks execution; do not interpret that as a pagination failure.
+
+Local verification: Node syntax check passed. An intercepted-response harness
+passed all eight requests and checked ID scoping and cursor forwarding. A
+duplicate across pages caused the expected assertion failure. These are
+runner checks only; no hosted pagination pass or CI integration is claimed.
+Recommendation checks additionally passed intercepted data with a high-count
+9999 ms recording after eligible recordings. Negative controls rejected a
+short recording before an eligible one and increasing eligible replay counts
+across the page boundary. Meaningful hosted ranking coverage requires mixed
+eligibility and different replay counts; ties remain unverified. Primary ordering checks for newest, oldest and
+longest also passed intercepted responses; each rejected a deliberately
+out-of-order pair spanning the page boundary.
+
+## Hosted upload rate-limit runner (#319, 2026-12-05)
+
+Run `node tests/frontend/recordingsRateLimit.mjs` from the repository root with
+an explicitly selected HTTPS `MAKE_SHIFT_URL`. This is a mutating manual runner,
+not a default CI step. Coordinate a quiet network and wait at least ten minutes
+after its last upload before running: uploads behind the same NAT share a limit.
+Do not run alongside the hosted recording round-trip runner.
+
+The test expects five accepted uploads, then a sixth response of 429 with a
+positive integer Retry-After no greater than 600 seconds. Returned IDs and
+delete tokens stay in memory. Cleanup attempts every created fixture, including
+an unexpectedly accepted sixth recording; cleanup failures and the original
+assertion failure are reported together. Deleting recordings does not restore
+upload slots. Lost upload responses or missing credentials can require manual
+cleanup; do not retry writes automatically.
+
+Syntax and lint passed. Intercepted-response checks verified the successful
+sequence, early rate limiting, a missing Retry-After header, and an unexpectedly
+accepted sixth upload. All failure scenarios attempted cleanup of every known
+fixture. No hosted writes were made and no hosted rate-limit pass is claimed.
+This does not verify window expiry, another client's independence, migration
+installation or SQL rollback under insert failure.
+
+
+## Dependency review rejection verification (DEP-01, 2026-12-05)
+
+Disposable [PR #332](https://github.com/Kakrl/MakeShift/pull/332) introduced
+exact development dependency lodash@4.17.20 in manifest/lockfile metadata only.
+The [Dependency Review job](https://github.com/Kakrl/MakeShift/actions/runs/47610279112/job/145958129882)
+failed on High-severity GHSA-35jh-r3h4-6jhm and GHSA-r5fr-rjxr-66jc, with
+"Dependency review detected vulnerable packages." The draft was closed without
+merging and its remote branch deleted. The [execution report](manual/2026-12-05_DEP-01.md)
+records exact revisions, cleanup and limits. The earlier expanded-scope clean
+comparison [passed](https://github.com/Kakrl/MakeShift/actions/runs/43597152952/job/132453993053).
+Together these satisfy the clean and known-vulnerable rejection demonstration;
+they do not establish detection of unknown malicious releases. No fixture
+dependency was added to main or to this verification branch.
+
+## Verification branch reconciliation (#319, 2026-12-06)
+
+Reconciled `test/319-midi-verification` with upstream main
+`65c6e17569ea0b7e62a902d25aa61b2044256468` and reapplied the uncommitted
+verification changes. Retained upstream changes to the audio, pitch controls,
+contact targets, release packaging and shared test rows. Two inventory conflict
+blocks were resolved by preserving the upstream rows and applying only the
+changed #319 rows. A pre-reconciliation safety stash is retained locally.
+
+Windows, Node 22.17.0, MakeShift 0.7.2; local production server at
+`http://127.0.0.1:3319`, database unconfigured. This is local execution evidence,
+not a GitHub Actions result or a physical compatibility claim.
+
+| Check | Actual result |
+| :--- | :--- |
+| `npm run lint` | PASS |
+| `npx tsc --noEmit` | PASS |
+| `npx vitest run` | PASS: 973 tests in 51 files |
+| `npm run test:contrast` | PASS: 42 token pairs |
+| `npm run build` | PASS; verified Vision assets prepared |
+| MIDI browser, `MIDI_BROWSER_CHANNEL=chromium` | PASS: full browser restart without reseeding, rename/delete and three exact MIDI downloads; Chromium 151.0.7922.34 |
+| Keyboard-layout browser, Chromium | PASS: pitch/octave/paper controls, persistence, warning/override, calibration invalidation and MIDI bounds with fake camera |
+| Selenium navigation | PASS: visibility and tab positioning at 1024x768, 1440x900, 1920x1080; calibration navigation at 1440x900 |
+| Browser audio, Chromium | PASS: production sampled output, range, output bounds, Stop, suspension recovery and navigation cleanup; no physical audibility measurement |
+| Deployment browser, default launch | Stalled without output and was interrupted; no pass claimed for this configuration |
+| Deployment diagnostic, temporary `--disable-gpu` | PASS: ten assets, five pages, matching sheet downloads, three audio rounds with no note requests, fake camera denial/retry/loss/recovery, secure-traffic guard; committed launch options unchanged |
+| `node tests/frontend/httpsRedirect.mjs` | PASS: HTTP 308 to exact HTTPS root/API destinations; HTTPS root 200, recordings API 502 |
+| Four new runner syntax checks | PASS: HTTPS redirect, hosted round trip, pagination and rate-limit scripts |
+| Frontend workflow YAML parsing | PASS: js-yaml parsed workflow and both added steps were present; actionlint not available locally, not claimed |
+| `git diff --check` | PASS |
+
+The browser-audio range check reported no tuning or transition failures. Its
+measurements are digital graph/main-thread observations and do not establish
+speaker quality, physical latency or real-time worklet deadlines. No new
+hosted upload, deletion or replay increment was performed during this run.
+The public recordings API still returned 502 in the read-only transport check.
+Harry separately observed health status ok while listing failed; a basic
+health pass does not verify the full recordings query or schema. Root cause
+remains unconfirmed pending deployment-owner investigation.
+
+### Manual report follow-up
+
+- [Recording, pedals and physical MIDI export](manual/2026-12-06_319-recording.md).
+- [Actual take saved across a full browser restart](manual/2026-12-06_319-persistence.md).
+- [Fresh-profile Chrome, Firefox and Safari compatibility](manual/2026-12-06_5.1.1-compatibility.md).
+
+The procedures were subsequently filled with Harry's December 6 observations,
+supplied MIDI and REAPER screenshots. They document partial coverage and
+remaining gaps, not unconditional passes. Team review remains pending.
+
+
+## Submission evidence and remaining gaps (#319, 2026-12-06)
+
+Harry confirmed the test date and unchanged Windows 11 / ROG Flow X13 setup.
+Fresh Chrome 155.0.8059.84 and Firefox 161.0.1 on chi completed calibration,
+playing/chords, recording and export. MIDI files parse at 60 BPM and 4/4; the
+Chrome chord export contains overlapping C3/E3/G3 and was imported in REAPER.
+Sustain worked and was retained in playback. Soft and sostenuto were tried but
+not audibly distinguished. The exact deployed commit is unknown; About showed
+v0.7.2. Browser-restart persistence was reported separately, without an exact
+before/after physical-take MIDI comparison.
+
+Safari is blocked by unavailable hardware/access. Hosted DB round trips remain
+blocked by the recordings API error. No teammate has accepted a Safari handoff
+or due date in the supplied evidence; no deployment repair date is agreed.
+These dates/owners must be coordinated, not invented for the assignment. #319
+remains open. The PR references it but does not claim complete closure.
+
+The source MIDI and screenshots are retained under
+`tests/manual/evidence/2026-12-06_319-midi-and-browsers/`. Original filenames
+were renamed for stable links; contents were not edited.
+
+## Final pre-PR checks (#319, 2026-12-06)
+
+After bringing upstream `1df8a26` into the verification branch, lint, TypeScript,
+973 Vitest tests in 51 files, 42 contrast checks, production build and the
+Chromium MIDI browser-restart/download runner passed. The first standalone
+type check found stale generated Next route types for the upstream-deleted
+Documentation page; the production build regenerated them and the subsequent
+type check passed. No application-source fix was needed for that stale output.
+No full browser-suite rerun is claimed at this final base; the earlier browser
+runs remain tied to the reconciliation record above; subsequent CI is recorded below.
+All five copied user evidence files matched their originals byte-for-byte;
+`sha256.json` preserves their hashes. Report links and whitespace checks passed.
+
+
+## PR #339 CI execution evidence (2026-12-06 local / 2026-12-07 UTC)
+
+[Full frontend job](https://github.com/Kakrl/MakeShift/actions/runs/47725814367/job/146323723684) passed at tested code commit
+`3e63e75d6b44ca8e9efd8090782a1b604167cb25`. It ran lint, TypeScript,
+973 Vitest tests in 51 files, 42 contrast checks, the production build, public
+HTTP-to-HTTPS redirects, normal deployment smoke, keyboard layout, MIDI restart
+persistence, Selenium navigation/contrast/keyboard checks, meter editing, playing
+recovery, My recordings/profile checks and browser audio smoke. The MIDI runner
+reported a full browser restart without reseeding and three exact downloads.
+
+The committed deployment runner passed on Linux CI without the local Windows
+GPU diagnostic. This is branch execution evidence, not evidence of a main-branch
+merge, physical audio quality or successful hosted database round trips. Vercel
+preview deployment separately requires maintainer authorization. The manual
+reports and remaining gaps above are unchanged.
 ## Standalone release layout regression (2026-12-06)
 
 The #320 repo-wide Turbopack root produces
@@ -4057,7 +4775,6 @@ supplemental check does not exercise the Poppler pytest fixture.
 Ruff passed for the generator and sheet test file. No browser code changed.
 Physical printing, shadow-detection improvements, latency and new CI execution
 remain unverified.
-
 
 ## Uniform white-space Vision processing (2026-12-08)
 
@@ -5123,3 +5840,36 @@ WASM passed Node and Chrome worker parity across 30 frames and 23,347,200
 compared plane samples. The pre-cleanup WASM also passed against the same
 rebuilt native oracle. The frontend copy matches the rebuilt WASM SHA-256
 `4afdd499cf1947181f44b8d8ed3d4fc88c91ddb1456684e1ce63ebaaa1059991`.
+
+## REPLAY-03 test flake fix (PR #342, 2026-12-08)
+
+`songsDialogFind.test.tsx` ("does not render a recording twice when rankings
+change between pages", REPLAY-03) failed once in PR #342 CI with
+`Unable to find an element with the text: Ranked c`. The test fired the stubbed
+IntersectionObserver callback as soon as the first page rendered, but the
+dialog creates its observer in an effect that can run later; the shared
+callback variable could still hold an earlier test's observer. The test now
+resets the callback before each test and waits for the current observer.
+Locally the file passed 15 consecutive runs, and the full Vitest suite passed
+1023 tests under Node 24.21.0.
+
+## Safari 16.6 manual observation (5.1.1, reported 2026-12-09)
+
+The tester used https://make-shift-chi.vercel.app in Safari
+16.6 (18615.3.12.11.2). Non-recording checklist items were reported working.
+The count-in was audible, but its gray screen stayed visible and recording
+could not begin. Stop exited the screen and the app remained usable. The
+tester reported no console output. See the [manual report](manual/2026-12-09_5.1.1-safari.md).
+
+This is a failed recording workflow on Safari 16.6, below the documented
+Safari 17+ target. Supported-browser impact and root cause remain unconfirmed;
+track the observation under #319 pending triage. Safari hardware is now
+available to the reporting tester, superseding the historical lack-of-access
+notes above, but Safari 17+ coverage remains pending. Fresh-profile status,
+app About version and deployed commit were not supplied. No source fix,
+independent Safari reproduction or complete 5.1.1 pass is claimed.
+
+Follow-up 2026-12-09: Jadden Picardal reported that the recording count-in
+works on up-to-date Safari 27.0.1 (macOS 27.0.1). The stuck count-in screen
+appears limited to unsupported Safari 16.6, so no defect is filed. The full
+5.1.1 checklist on current Safari remains unrecorded.

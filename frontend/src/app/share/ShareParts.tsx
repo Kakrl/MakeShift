@@ -6,6 +6,7 @@ import {
   OCTAVE_CHOICES,
   RECORDING_LIMITS,
   RECORDING_SORTS,
+  SHARED_RETENTION_DAYS,
   type RecordingSort,
 } from "../../lib/recordings";
 import CopyLinkButton from "./CopyLinkButton";
@@ -53,6 +54,14 @@ export function SharingAs({ name }: { name: string }) {
   return (
     <p className="text-[14px] text-ink-muted">
       Shared as <span className="font-medium text-ink">{name}</span>. You can change it in My recordings.
+    </p>
+  );
+}
+
+export function RetentionNote() {
+  return (
+    <p className="mt-2 text-[13px] text-ink-muted">
+      Shared songs are removed after {SHARED_RETENTION_DAYS} days without a play.
     </p>
   );
 }

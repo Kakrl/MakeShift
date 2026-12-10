@@ -78,7 +78,8 @@ MakeShift/
 ├── frontend/
 │   ├── scripts/prepare-vision.mjs  # verify/copy tracked WASM assets before dev/build
 │   ├── public/
-│   │   ├── vision/                 # module worker and ignored build-copied WASM bundle
+│   │   ├── models/                 # MediaPipe hand landmark model
+│   │   ├── vision/                 # contact and hand motion workers; build-copied WASM runtimes
 │   │   └── audio/                   # worklet, sampled-piano.js, procedural synth.js and piano-samples/
 │   ├── src/
 │   │   ├── app/
@@ -86,35 +87,37 @@ MakeShift/
 │   │   │   ├── api/recordings/      # shared recordings list/read/upload/delete routes
 │   │   │   ├── audio/               # browser owner, countIn.ts scheduler, pianoSamples.ts loader and Audio check page
 │   │   │   ├── about/
-│   │   │   ├── calibration/
 │   │   │   ├── cv/                  # Vision key highlights and falling-note drawing
 │   │   │   ├── cv-verification/     # local file entry for sheet and paced latency runners
 │   │   │   ├── documentation/
 │   │   │   ├── midi/                # MIDI recorder, export and playback timeline
 │   │   │   ├── play/[id]/           # share link; opens the song, or "Song not found", in the shared songs dialog
 │   │   │   ├── share/               # share API client and store, mock fixtures, save and songs dialogs, piano roll
-│   │   │   ├── tutorial/
+│   │   │   ├── tutorial/            # tutorial walkthrough over Home: flows, speech, card placement; /tutorial redirect
 │   │   │   ├── PipelineDiagnostics.tsx # opt-in metrics and report export
 │   │   │   ├── CameraContext.tsx
 │   │   │   ├── CameraStatusOverlay.tsx
-│   │   │   ├── SheetAlignment.tsx        # saved/current sheet-reference comparison and legend
 │   │   │   ├── CVOverlayCoordinator.tsx # Vision snapshot/session coordinator
 │   │   │   ├── globals.css          # --color-* theme tokens
+│   │   │   ├── KeyboardSettings.tsx # Home Keyboard popover: octaves, paper count, saved profiles
 │   │   │   ├── layout.tsx
-│   │   │   ├── lighting.ts
+│   │   │   ├── lighting.ts          # mean-luminance brightness guidance
 │   │   │   ├── page.tsx
 │   │   │   ├── SideNav.tsx          # shared responsive nav tabs
-│   │   │   └── useKeyboardLayout.ts # shared layout subscription
+│   │   │   ├── useKeyboardLayout.ts # shared layout subscription
+│   │   │   └── useLighting.ts       # Home too bright / too dark alert
 │   │   ├── cv/                      # Vision workers and shared geometry
-│   │   │   ├── calibration.ts       # version 2 setup validation/storage
+│   │   │   ├── calibration.ts       # camera signature and marker-corner geometry checks
 │   │   │   ├── keyboardLayout.ts    # octave/start/paper dimensions and validation
 │   │   │   ├── visionCameraPipeline.ts # bounded fresh-camera scheduler
-│   │   │   ├── visionFingerSpeed.ts # projected approach speed for onset velocity
+│   │   │   ├── strikeApproach.ts    # timestamped downstroke average
+│   │   │   ├── landmarkMotionPipeline.ts # optional worker with bounded frame transport
+│   │   │   ├── landmarkStrikeVelocity.ts # palm-relative motion matched to confirmed targets
 │   │   │   ├── visionReplay.ts      # ordered offline production-worker client
 │   │   │   └── videoEvaluation.ts   # version 2 sidecar validation and scoring
 │   │   ├── events/                  # shared schema, clocks, session, chromatic snapshot producer and audio adapter
 │   │   ├── lib/                     # shared utilities (versioned storage, recordings API schema)
-│   │   │   ├── calibrationProfiles.ts # named step 1 calibration profiles
+│   │   │   ├── calibrationProfiles.ts # named keyboard profiles
 │   │   │   └── keyboardSettings.ts  # persisted layout and synchronous invalidation
 │   │   │   ├── blockedNameWords.json # CMU blocked words for shared names (#280)
 │   │   │   ├── keyboardSettings.ts  # persisted layout and synchronous invalidation
@@ -162,6 +165,7 @@ MakeShift/
 │   │   ├── deployment.browser.mjs    # production assets, camera recovery, offline playing
 │   │   ├── runCvVideo.mjs             # builds app and runs a labeled CV replay
 │   │   ├── homePage.test.ts
+│   │   ├── walkthrough.test.tsx      # tutorial flows, navigation and card placement
 │   │   ├── supabaseHealth.test.ts    # /api/health database check
 │   │   ├── recordingsApi.test.ts     # recordings routes and client, mocked database
 │   │   ├── nameFilter.test.ts        # blocked-name matching, schema and upload route
@@ -169,7 +173,6 @@ MakeShift/
 │   │   ├── sharedSongLink.test.tsx   # /play/<id> redirect, playback, MIDI and missing song
 │   │   ├── pianoIntegration.test.ts # deterministic note-to-audio/MIDI/feedback
 │   │   ├── fingerVelocity.test.ts   # motion estimator, lifecycle and DSP response
-│   │   ├── sheetAlignment.test.tsx     # saved/current outline freshness and camera compatibility
 │   │   ├── recovery.browser.mjs       # production recovery keyboard/status/responsive checks
 │   │   ├── liveSession.test.ts       # readiness transitions and stale-input safety
 │   │   ├── noteEvents.test.ts        # shared events, lifecycle, clocks and MessagePort
@@ -179,10 +182,10 @@ MakeShift/
 │   │   ├── midiExport.browser.mjs  # production Export UI and downloaded MIDI bytes
 │   │   ├── cameraLayout.browser.mjs # home camera feed 16:9 across viewports
 │   │   ├── keyboardLayout.test.ts   # physical layout proportions and MIDI bounds
-│   │   ├── visionFingerSpeed.test.ts # onset motion, matching and fallback
+│   │   ├── landmarkStrikeVelocity.test.ts # landmark matching, timing and brief taps
 │   │   ├── keyBoundary.test.ts      # projected key interior and gray-band geometry
 │   │   ├── keyboardLayout.browser.mjs # production layout/override/persistence controls
-│   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, keyboard clearance, docs and calibration nav
+│   │   ├── uiNavigation.selenium.mjs # Selenium control visibility, tab position, keyboard clearance, tutorial highlights, docs nav and /calibration redirect
 │   │   ├── accessibility.selenium.mjs # Selenium axe-core contrast, viewport and 200% zoom checks
 │   │   ├── midiUtils.test.ts
 │   │   ├── storage.test.ts           # versioned localStorage module
@@ -316,9 +319,14 @@ owner. These alerts do not guarantee detection of unknown malicious releases.
 On 2026-11-07, PR #269's clean comparison passed at revision
 `b103a9f2329e43292631597e711a21778a7746f3`
 ([job log](https://github.com/Kakrl/MakeShift/actions/runs/42398149038/job/128479890167)).
-Harry elected to skip the controlled known-vulnerable update test. Rejection
-behavior remains unverified and that acceptance criterion of #197 remains
-unmet. The procedure below is retained for future verification.
+The initially skipped rejection test was completed on 2026-12-05. Disposable
+[PR #332](https://github.com/Kakrl/MakeShift/pull/332) added development dependency
+lodash@4.17.20; the [Dependency Review job](https://github.com/Kakrl/MakeShift/actions/runs/47610279112/job/145958129882)
+failed specifically on its High-severity advisories. The draft was closed
+without merging and its remote fixture branch deleted. See the
+[DEP-01 execution report](../tests/manual/2026-12-05_DEP-01.md) for revisions,
+advisories, the clean comparison and limits. The procedure below is retained
+for future reruns.
 
 Verification before claiming the gate works:
 

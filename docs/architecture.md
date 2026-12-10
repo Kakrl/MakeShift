@@ -32,9 +32,9 @@ flowchart TD
 
 | Area | Existing implementation | Planned delivery |
 | :--- | :--- | :--- |
-| UI/camera | Next.js/React camera and calibration UI | Validated session lifecycle (#24, #87) |
-| CV | Home, calibration and replay: native Vision WASM module worker, manual empty reference, chromatic pressed-key snapshots | Physical contact accuracy and latency verification (#34/#39/#30), velocity estimation; bounded worker transport implemented |
-| Calibration | Three-step Vision setup flow and validated version 2 record; Home captures a separate live reference | Versioned validated result (#87) |
+| UI/camera | Next.js/React camera, Home keyboard scan and keyboard settings UI | Validated session lifecycle (#24, #87) |
+| CV | Home and replay: native Vision WASM module worker, manual empty reference, chromatic pressed-key snapshots | Physical contact accuracy and latency verification (#34/#39/#30), velocity estimation; bounded worker transport implemented |
+| Calibration | Home Scan keyboard captures the live Vision reference; a complete live marker scan readies the sheet. The separate setup page and saved version 2 record were removed in #312 | Physical setup verification |
 | Native audio | C++ PortAudio, nanobind, SPSC queue; ten 100 ms decaying sine hits at 44.1 kHz | Remains a native reference |
 | Browser audio | JavaScript AudioWorklet, ten stereo sampled voices, 19 preloaded Salamander recordings, +6 dB bass balance, press/session identities, velocity and Audio check page ([details](browser_audio.md)); native engine preserved | Shared event adapter (#86) implemented; ADSR (#27) implemented with user-reported listening pass; live readiness/wiring (#24, #28) |
 | MIDI | Instance-owned note-list recorder with pause/resume and on-demand midi-writer-js export (#108, #115); recording playback transport API (#130), with pause/seek/rate control independent of React ([contract](note_events.md#recording-playback-timeline-130)) | Complete lifecycle verification (#88), export verification (#107), persistence, playback UI (#131/#132), and real-browser playback timing verification |
@@ -50,7 +50,7 @@ hit API supports note-off.
 
 | Context | Responsibility |
 | :--- | :--- |
-| Main thread/session controller | User activation, camera lifecycle, worker coordination, calibration/configuration revisions, UI |
+| Main thread/session controller | User activation, camera lifecycle, worker coordination, sheet scan/configuration revisions, UI |
 | CV worker | Expensive inference, marker tracking, geometry, contact state and musical events |
 | AudioWorklet | Fixed voice pool, envelope state, mixing; no network or blocking work |
 | MIDI consumer | Recording timeline and file generation; cannot delay audio dispatch |
@@ -60,7 +60,7 @@ Schedule newly available frames and bound pending work. Prefer recent frames to
 a backlog, count dropped frames, and evaluate missed brief presses. Document
 frame transfer/copy costs and ownership; dispose of transferred resources.
 Reuse detectors. Stop media tracks and close workers/models when sessions end.
-Preserve still-image calibration separately from the live Vision worker.
+Home setup uses the live Vision worker only; no still-image calibration is kept (#312).
 
 The offline replay inspector can opt into same-frame native shadow diagnostic
 planes, transferred alongside its compact result. It draws classification and
@@ -108,16 +108,16 @@ The [JavaScript contract](../backend/cv_wasm_interface.md) now returns compact
 fingertip/press/geometry snapshots with an optional diagnostic getter. Chromatic
 lookup now lives in a separate native `ChromaticLookup.cpp` and Vision returns
 sorted unique `pressedKeys` semitone offsets from fixed press anchors. Frontend
-application integration and calibration use these snapshots. The frontend owns starting MIDI pitch, session/event identities, worker scheduling
+application integration uses these snapshots. The frontend owns starting MIDI pitch, session/event identities, worker scheduling
 and audio dispatch.
 
 ## Calibration, geometry and contact
 
-The versioned result contains coordinate conventions, sheet transform, keyboard
-configuration, camera/frame compatibility properties, and contact-model inputs.
-Validate persisted data, unsupported versions and storage failures. Define
-recovery when camera, sheet or configuration changes; a boolean cannot establish
-continued validity.
+#312 removed the saved versioned calibration result. A live marker scan on Home
+readies the sheet: `LiveSession.observeSheet` checks the camera signature,
+marker-corner geometry and a usable layout on each Vision frame. Camera,
+sheet or configuration changes need a new scan; a boolean cannot establish
+continued validity. See [sheet setup](calibration.md).
 
 Separate canonical keyboard geometry from camera-space projection. Cache stable
 inputs, invalidate or reproject when inputs change, and make detection/drawing
@@ -126,9 +126,9 @@ TypeScript; a backend spatial hash is not required.
 
 Issue #36 implements a shared white-key layout for 1–3 octaves with C-root
 starting pitches, actual-size starter/extension PDFs, declared paper coverage
-and explicit override. Physical layout changes invalidate calibration and release
+and explicit override. Physical layout changes invalidate the sheet scan and release
 notes synchronously. Geometry reflects assembled marker spacing and preserves
-23.5 mm key pitch. #288 moves pitch selection to Home and retains the calibrated
+23.5 mm key pitch. #288 moves pitch selection to Home and retains the scanned
 geometry. The producer latches each onset's pitch until release and rejects
 frames captured before a pitch change.
 See [sheet/layout semantics](piano_sheet.md). Black-key geometry, collision
@@ -153,19 +153,24 @@ The home coordinator now uses [VisionCameraPipeline](../frontend/src/cv/visionCa
 A main-thread canvas reads unmirrored RGBA only when the worker is ready and no
 frame is pending; its buffer is transferred to the module worker. New camera
 frames are sampled after completion, with no queued backlog. Vision owns marker
-scanning, reference/geometry, contact retention and chromatic lookup. A temporary
-Scan keyboard button requests capture on the next submitted frame. Calibration uses the same worker for explicit setup capture and saves version 2
-camera/layout/geometry metadata. Home captures its own live reference after navigation.
+scanning, reference/geometry, contact retention and chromatic lookup. The
+Scan keyboard button requests capture on the next submitted frame. Since #312
+this is the only setup capture, and nothing is saved between page loads.
 Replay uses the same worker protocol with explicit reference-frame sidecars.
-The legacy browser hand/depth/contact/shadow pipeline and packages are removed.
+The legacy browser contact pipeline was removed. MediaPipe Hand Landmarker
+returns as an optional source of velocity input (#346).
 
 Frames carry the main observation timestamp and captured musical session ID.
 Replies older than 500 ms, worker errors and camera/source changes fail closed;
 reset epochs reject pending old results. Reference revisions clear the producer's
 old key snapshot without restarting a valid empty-playing session. Main-thread
 pitch conversion is `startingMidi + chromaticOffset`. After the shadow detector
-confirms a press, the camera client can attach an onset velocity from recent
-fingertip motion using frames it has already received. Audio dispatch precedes React drawing,
+confirms a press, the camera client matches it to a fingertip from the optional
+MediaPipe worker and uses recent motion already available. The two workers share
+the captured frame, with at most one request outstanding per worker. A late,
+missing or ambiguous landmark estimate leaves the contact-frame Vision estimate
+in place. When neither is usable, note-on uses a quiet 0.42 fallback.
+Audio dispatch precedes React drawing,
 MIDI and accepted-pitch feedback. Paper and keyboard octave counts must match
 because Vision currently accepts only one octave parameter.
 
@@ -190,7 +195,7 @@ and event delivery remain on the main thread.
 Specify ordering, malformed/duplicate events, repeated pitches and same-key
 multi-finger policy. Match releases to presses; a late release for a stolen
 voice must not stop its replacement. Reject old-session events and avoid mixing
-old calibration with a new geometry revision.
+old sheet geometry with a new geometry revision.
 
 Name timestamp units and origins. Separate observation/event time from processing
 and delivery time. Frame timestamps do not automatically measure physical contact
@@ -230,8 +235,8 @@ Offline samples and actual audible output require separate verification.
 
 ## Session and recording lifecycle
 
-#24 gates detected-note playback on valid calibration, usable tracking and ready
-audio. Define startup, playing, interruption, stopped and error states.
+#24 gates detected-note playback on a valid live sheet scan, usable tracking and
+ready audio. Define startup, playing, interruption, stopped and error states.
 Stopping the live session, invalidation and unusable tracking release notes; recovery must not replay
 old queued input. New sessions have new identities. #89 verifies denial/loss of
 camera, backgrounding, navigation, audio suspension and restart. Errors provide
@@ -247,7 +252,7 @@ a MIDI file. Audio cannot await file generation.
 | Area | Existing tools / planned additions |
 | :--- | :--- |
 | Application | Next.js, React, TypeScript, npm lockfile |
-| CV | Home/calibration/replay: native Vision/OpenCV WASM module worker |
+| CV | Home/replay: native Vision/OpenCV WASM module worker |
 | Audio | Native PortAudio reference; browser count-in and AudioWorklet synthesis implemented (#35), ADSR implemented (#27), user-reported listening pass |
 | MIDI | midi-writer-js; complete UI integration planned |
 | Native reference | C++23, CMake, PortAudio, nanobind, Python 3.12 |
@@ -325,11 +330,10 @@ and a WebAssembly migration are outside this documentation change.
 Shared opt-in instrumentation lives in `frontend/src/diagnostics/`, consumed by
 CV, audio and events without importing instrumentation from the CV subsystem.
 Developer visibility switches live in `frontend/src/debugFlags.ts`.
-Outside production, `?dev=1` on the home page skips saved calibration: a
-manually captured Vision reference with accepted marker geometry and fresh worker
-results gates playing instead.
-The home calibration tab is disabled in dev mode; open `/` without the flag
-to calibrate.
+Outside production, `?dev=1` on the home page shows tracking debug, skips the
+welcome screen and lets the tutorial skip its scan and sound waits. Playing
+still needs a Vision reference with accepted marker geometry and fresh worker
+results. The Calibration tab was removed in #312.
 
 ## Pedal controls (#176)
 

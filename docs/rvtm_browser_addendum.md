@@ -23,7 +23,7 @@ Native tests remain native evidence and cannot prove browser integration.
 | 2.4 | Timestamp-aware velocity estimation and browser amplitude response | 2.4.1–2.4.2; #34, #35 |
 | 3.2 | Feedback consumes the same press/session state as audio and recording | 3.2.1–3.2.2; #28, #24, #88 |
 | 3.1, packaging checkpoint | About shows the installed build's product version. The release tag and build package identify that same version and source revision | 3.1.5, REL-01, REL-02; #330 |
-| 4.1, 4.2 | Browser MIDI recording lifecycle and actual export | 4.1.1–4.1.7, 4.2.2–4.2.3; #88, #65. Persistence test 4.2.1 remains separately planned |
+| 4.1, 4.2 | Browser MIDI recording lifecycle and actual export | 4.1.1–4.1.7, 4.2.1–4.2.3; #88, #65, #319. Seeded recorder/export and browser-process restart persistence passed locally; physical recording/save and intentional chord import remain pending |
 | 5.1, 5.2 | Browser-only playing, HTTPS assets and permissions; no per-note network dependency | 5.1.1, 5.2.1–5.2.3; #89 |
 | 5.3 | Application/model readiness measured separately from warm note latency | 5.3.1; #89, #38 |
 
@@ -251,8 +251,9 @@ volume control shared by live notes and recording playback. Smooth gain and
 post-render compression preserve note data, register balance and velocity
 data while controlling peaks. #315 maps 50% to unity and 100% to twice the
 signal before peak protection and compression. Loud A4 shares the strongest
-Vision strike velocity and uses the same sampled-piano gain curve. Master
-volume scales the mix and recorded velocities retain their original values.
+camera strike velocity and uses the same sampled-piano gain curve. #346
+adds a 2× gain increase over the preceding piano build. Master volume
+scales the mix and recorded velocities retain their original values.
 VOL-01 covers UI/storage, VOL-02 owner routing
 and lifecycle, VOL-03 decoded PCM/keyboard verification, and VOL-04 speaker and
 headphone listening. No physical latency or acoustic distortion pass is implied
@@ -295,6 +296,18 @@ are preserved. Counts are best effort with no automatic retries or claim of
 fraud resistance. See [the contract](supabase.md#qualifying-replays-and-recommendations-290)
 and inventory REPLAY-01 through REPLAY-05 for simulated, SQL and browser
 coverage; hosted database execution remains separate from local verification.
+
+## Inactive shared recording cleanup (#289)
+
+RETAIN-1: delete a shared recording once its latest qualifying replay
+(REPLAY-1), or its upload when it has none, is more than 30 days old.
+Recordings that existed before the policy get a full 30 days from its
+introduction. Cleanup is scheduled, safe to rerun, rechecks eligibility while
+deleting so a concurrent replay keeps the recording, and logs each run.
+Browser-local takes are untouched. RETAIN-2: both share forms state the 30-day
+rule before sharing, and a removed song's link shows "Song not found" with
+that rule. See [the contract](supabase.md#inactive-recording-cleanup-289) and
+inventory RETAIN-01 and RETAIN-02; hosted scheduling remains unverified.
 ## Vision-only frontend calibration and replay (#297)
 
 Requirements 1.1/6.2 retain validated calibration and recovery, now using a
@@ -302,8 +315,13 @@ three-step Vision setup flow and version 2 camera/layout/geometry record.
 Hand-depth capture is removed; saved setup never restores a worker reference.
 Requirements 2.1/2.4 retain intentional contact and dynamics targets. Vision
 provides projected fingertip-speed onset estimates and a fallback for
-missing history (2.4.1). Physical soft/fast separation remains pending
-(2.4.2). Replay uses explicit
+missing history (2.4.1). The #346 hybrid keeps Vision contact confirmation and
+matches it to timestamped MediaPipe motion that is already available. The
+contact-frame Vision estimate covers stale, missing, or ambiguous MediaPipe
+results. If both are missing, velocity falls back to 0.42. See
+[the velocity contract](cv_wasm.md#frontend-worker-integration) and MP-VEL-01 through
+MP-VEL-03. Physical soft/fast separation and latency remain pending (2.4.2,
+2.3). Replay uses explicit
 empty reference frames and chromatic labels, and rejects old sidecars until
 reviewed/migrated. Coverage maps to existing 1.1.2, 1.1.4, 1.1.6, 6.2.1,
 6.2.2, CV-VIDEO-01 and VISION-REPLAY-01 rows. Historical legacy tests are retired

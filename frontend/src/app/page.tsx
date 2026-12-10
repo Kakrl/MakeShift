@@ -5,15 +5,20 @@ import { registerCameraVideo } from "../diagnostics/cameraVideo";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
 import { useCamera } from "./CameraContext";
 import CameraStatusOverlay from "./CameraStatusOverlay";
 import PlayAlongBar from "./midi/PlayAlongBar";
 import { scorePlayAlongPress, startPlayAlong, stopPlayAlong } from "./midi/playAlong";
 import SideNav from "./SideNav";
+import Walkthrough from "./tutorial/Walkthrough";
+import type { TourStart } from "./tutorial/flows";
 import PedalControls from "./PedalControls";
 import VolumeControl from "./VolumeControl";
 import Popover from "./Popover";
+import KeyboardSettings from "./KeyboardSettings";
+import { useLighting } from "./useLighting";
+import { LIGHTING_MESSAGES } from "./lighting";
+import Image from "next/image";
 import Link from "next/link";
 import PageTopBar from "./PageTopBar";
 import {
@@ -24,7 +29,6 @@ import {
 import { createMetronome } from "./audio/metronome";
 import { browserAudio } from "./audio/audioEngine";
 import { LiveSession } from "../events/liveSession";
-import { loadCalibration } from "../cv/calibration";
 import { startingNotes } from "../cv/keyboardLayout";
 import { midiToPitch } from "../cv/noteMap";
 import { connectPianoConsumers } from "../events/pianoConsumers";
@@ -47,6 +51,9 @@ const SETTINGS_NAME = "playback-settings";
 const SETTINGS_VERSION = 1;
 type PlaybackSettings = { tempo: number; meter?: unknown };
 const DEFAULT_SETTINGS: PlaybackSettings = { tempo: 60 };
+
+// A first visit skips the menu; Back still reaches it.
+const SETUP_START: TourStart = { flowId: "setup", index: 0 };
 
 function isPlaybackSettings(value: unknown): value is PlaybackSettings {
   if (typeof value !== "object" || value === null) return false;
@@ -123,90 +130,11 @@ function MetronomeIcon() {
   );
 }
 
-function LockIcon() {
-  return (
-    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
-      <rect x="2.5" y="6" width="9" height="6.5" rx="1.75" fill="currentColor" />
-      <path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
-}
 
-// A quick "nope" shake: big at first, settling fast.
-const SHAKE: Keyframe[] = [
-  { transform: "translateX(0)" },
-  { transform: "translateX(-7px)" },
-  { transform: "translateX(6px)" },
-  { transform: "translateX(-4px)" },
-  { transform: "translateX(3px)" },
-  { transform: "translateX(-1px)" },
-  { transform: "translateX(0)" },
-];
-// Reduced motion: a soft pulse instead of side-to-side movement.
-const PULSE: Keyframe[] = [{ opacity: 1 }, { opacity: 0.5 }, { opacity: 1 }];
 
-/**
- * Sits on top of a locked group of controls. It adds no layout, so nothing
- * moves when calibration unlocks the group. Hovering or pressing it shakes
- * the pill to say "not yet"; the camera card is where calibration starts.
- */
-function CalibrateFirstLock({ label, className = "" }: { label: string; className?: string }) {
-  const pill = useRef<HTMLSpanElement>(null);
-  const shake = () => {
-    const el = pill.current;
-    if (!el?.animate) return;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    // Restart from rest so repeated hovers and clicks always read clearly.
-    el.getAnimations().forEach((animation) => animation.cancel());
-    el.animate(reduce ? PULSE : SHAKE, { duration: reduce ? 320 : 420, easing: "ease-out" });
-  };
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onPointerEnter={(event) => { if (event.pointerType === "mouse") shake(); }}
-      onClick={shake}
-      className={`group absolute -inset-2 z-10 flex cursor-pointer items-center justify-center rounded-[14px] focus-visible:outline-none ${className}`}
-    >
-      <span ref={pill} className="ms-lock-pill">
-        <LockIcon />
-        Calibrate first!
-      </span>
-    </button>
-  );
-}
 
-/** A small keyboard with one key held down, used in the onboarding dialogs. */
-function KeysIllustration() {
-  const whites = [0, 1, 2, 3, 4, 5, 6];
-  const blacks = [0, 1, 3, 4, 5];
-  // A chord held down: three keys lit in the rainbow colors.
-  const HELD: Record<number, string> = { 0: "var(--color-red)", 2: "var(--color-yellow)", 4: "var(--color-blue)" };
-  return (
-    <svg aria-hidden="true" width="112" height="56" viewBox="0 0 112 56" fill="none">
-      <rect x="0.5" y="0.5" width="111" height="55" rx="9.5" fill="var(--color-well)" stroke="var(--color-divider)" />
-      {whites.map((i) => (
-        <rect
-          key={i}
-          x={5 + i * 14.6}
-          y={HELD[i] ? 6 : 5}
-          width="13.2"
-          height={HELD[i] ? 45 : 46}
-          rx="3"
-          fill={HELD[i] ?? "var(--color-white)"}
-          stroke={HELD[i] ? "var(--color-ink)" : "var(--color-divider)"}
-          strokeOpacity={HELD[i] ? 0.25 : 1}
-        />
-      ))}
-      {blacks.map((i) => (
-        <rect key={i} x={14.4 + i * 14.6} y="5" width="8.4" height="27" rx="2.5" fill="var(--color-ink)" />
-      ))}
-    </svg>
-  );
-}
 
 export default function Home() {
-  const router = useRouter();
   const [session] = useState(() => new LiveSession(browserAudio));
   const [liveStatus, setLiveStatus] = useState(session.status);
   const [activePitches, setActivePitches] = useState<ReadonlySet<number>>(new Set());
@@ -284,11 +212,15 @@ export default function Home() {
 
   // ── Welcome modal (first visit only) ────────────────────────────────────
   const [showWelcome, setShowWelcome] = useState(false);
-  const [showCalibrationIntro, setShowCalibrationIntro] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [firstVisit, setFirstVisit] = useState(false);
+  const [tutorialStart, setTutorialStart] = useState<TourStart | null>(null);
+  const closeTutorial = useCallback(() => {
+    setShowTutorial(false);
+    setTutorialStart(null);
+  }, []);
   const welcomeRef = useRef<HTMLDivElement>(null);
-  const calibrationIntroRef = useRef<HTMLDivElement>(null);
   useDialogFocus(welcomeRef, showWelcome, () => setShowWelcome(false));
-  useDialogFocus(calibrationIntroRef, showCalibrationIntro, () => setShowCalibrationIntro(false));
 
   // ── Recording state machine ──────────────────────────────────────────────
   //   countInBeat      → 0 pending, then 1 … beatsPerMeasure, then recording
@@ -308,10 +240,8 @@ export default function Home() {
   const videoRef = useRef<HTMLVideoElement>(null);
   useEffect(() => registerCameraVideo(videoRef.current), []);
   const { stream, cameraReady } = useCamera();
-  // Drives the calibration prompt; live readiness stays with the session.
-  // null until storage is read, so calibrated users never see the prompt flash.
-  const [hasCalibration, setHasCalibration] = useState<boolean | null>(null);
   const [devMode, setDevMode] = useState(false);
+  const lighting = useLighting(videoRef, cameraReady);
 
   useEffect(() => {
     if (stream && videoRef.current) videoRef.current.srcObject = stream;
@@ -330,17 +260,29 @@ export default function Home() {
       setSettingsLoaded(true);
       const dev = isDevMode();
       setDevMode(dev);
-      setHasCalibration(dev || loadCalibration() !== null);
       // Show welcome modal only on the very first visit. Arriving from a
       // share link (`/play/<id>` → `?song=<id>`) opens that song instead; the
       // welcome waits for the next visit rather than stacking under it.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("tutorial")) {
+        setShowTutorial(true);
+        url.searchParams.delete("tutorial");
+        window.history.replaceState(window.history.state, "", url);
+        try {
+          const first = !localStorage.getItem("hasVisited");
+          setFirstVisit(first);
+          if (first) setTutorialStart(SETUP_START);
+          localStorage.setItem("hasVisited", "true");
+        } catch { /* Storage blocked. */ }
+      }
       const openingSharedSongs = new URLSearchParams(window.location.search).get("song") !== null;
       if (!dev && !openingSharedSongs) try {
         if (!localStorage.getItem("hasVisited")) {
           setShowWelcome(true);
+          setFirstVisit(true);
           localStorage.setItem("hasVisited", "true");
         }
-      } catch { /* Calibration displays storage recovery separately. */ }
+      } catch { /* Storage blocked. */ }
     }, 0);
     return () => clearTimeout(timer);
   }, []);
@@ -589,19 +531,24 @@ export default function Home() {
   const recordLabel = isRecording && !isPaused ? "Pause" : isPaused ? "Resume" : "Record";
   const recordDisabled = !libraryLoaded || !canPlay || countInBeat !== null || audioPreparing || liveStatus.state === "starting";
   const stopDisabled = !isRecording && countInBeat === null && !audioPreparing && liveStatus.state !== "starting";
+  const soundDisabled = !canPlay || audioPreparing || liveStatus.state === "starting";
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "KeyA" || event.repeat || event.defaultPrevented || event.isComposing) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (soundDisabled || liveStatus.state === "playing") return;
+      if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable]:not([contenteditable=false])")) return;
+      if (document.querySelector('[aria-modal="true"]:not(.ms-tour)')) return;
+      event.preventDefault();
+      void enableAudio();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  });
   // Metronome settings are usable independently once preferences have loaded.
   const settingsLocked = !settingsLoaded || isRecording || countInBeat !== null || audioPreparing;
   const pitchLocked = settingsLocked || liveStatus.state === "starting";
   const { octaves, startingMidi } = session.layout;
-  const needsCalibration = hasCalibration === false;
-  const openCalibration = () => setShowCalibrationIntro(true);
-  // Home CV loops can starve the route transition on slow CPUs (#260).
-  const [leavingForCalibration, setLeavingForCalibration] = useState(false);
-  const goToCalibration = () => {
-    setShowCalibrationIntro(false);
-    setLeavingForCalibration(true);
-    router.push("/calibration");
-  };
   const settingLabel = settingsLocked ? "text-ink-muted" : "text-ink";
   const statusTone =
     liveStatus.state === "error" ? "bg-danger" :
@@ -614,9 +561,8 @@ export default function Home() {
           role={liveStatus.state === "error" ? "alert" : "status"}
           className={`flex items-start gap-2 pb-1 text-[13px] leading-5 ${liveStatus.state === "error" ? "text-danger" : "text-ink-muted"}`}
         >
-          <span aria-hidden="true" className={`mt-[7px] size-1.5 shrink-0 rounded-full transition-colors duration-200 ${statusTone}`} />
+          {liveStatus.message && <span aria-hidden="true" className={`mt-[7px] size-1.5 shrink-0 rounded-full transition-colors duration-200 ${statusTone}`} />}
           {liveStatus.message}
-          {liveStatus.action === "calibrate" && !devMode && <a href="/calibration" className="shrink-0 underline underline-offset-2">Calibrate</a>}
           {liveStatus.action === "reload" && <button onClick={() => window.location.reload()} className="shrink-0 underline underline-offset-2">Reload tracker</button>}
         </p>
       </PageTopBar>
@@ -626,113 +572,68 @@ export default function Home() {
 
       {/* ── Welcome Modal (first visit) ─────────────────────────────────────── */}
       {showWelcome && (
-        <div className="ms-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div ref={welcomeRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="welcome-title" className="ms-dialog w-[540px] max-w-full max-h-[90dvh] overflow-y-auto focus:outline-none">
-            <div className="px-6 sm:px-9 pt-8 sm:pt-9 pb-6 sm:pb-8">
-              <KeysIllustration />
-              <h2 id="welcome-title" className="mt-5 mb-2 font-display text-[26px] sm:text-[32px] font-bold leading-tight tracking-tight text-ink">
-                Welcome to MakeShift
-              </h2>
-              <p className="text-[15px] text-ink-muted leading-relaxed mb-7">
-                Turn paper and your webcam into a piano! Here&apos;s how:
-              </p>
-
-              <ol className="flex flex-col gap-4 mb-8">
-                {[
-                  { title: "Watch the tutorial", body: "See how it works." },
-                  { title: "Calibrate", body: "Show MakeShift your paper piano." },
-                  { title: "Play!", body: "Tap the striped rectangles on the paper keys." },
-                ].map(({ title, body }, i) => (
-                  <li key={title} className="flex gap-3.5 items-start">
-                    <span className={`ms-step ${rainbow(i * 2).fill}`}>{i + 1}</span>
-                    <div>
-                      <p className="text-[15px] font-semibold text-ink">{title}</p>
-                      <p className="text-[14px] text-ink-muted leading-relaxed">{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => { setShowWelcome(false); router.push("/tutorial"); }}
-                  className="ms-key ms-key-primary flex-1 py-3"
-                >
-                  Read tutorial
-                </button>
-                <button
-                  onClick={() => { setShowWelcome(false); setShowCalibrationIntro(true); }}
-                  className="ms-key flex-1 py-3"
-                >
-                  Start calibration
-                </button>
-              </div>
-
-              <button
-                onClick={() => setShowWelcome(false)}
-                className="ms-key ms-key-ghost w-full mt-2 text-[13px]"
-              >
-                Skip for now
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Calibration Intro Modal ─────────────────────────────────────────── */}
-      {showCalibrationIntro && (
         <div
-          className="ms-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={() => setShowCalibrationIntro(false)}
+          ref={welcomeRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="welcome-title"
+          aria-describedby="welcome-subhead welcome-camera"
+          className="ms-welcome fixed inset-0 z-50 flex overflow-y-auto bg-surface px-6 py-10 focus:outline-none"
         >
-          <div
-            ref={calibrationIntroRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="calibration-intro-title"
-            className="ms-dialog w-[520px] max-w-full max-h-[90dvh] overflow-y-auto focus:outline-none"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-6 sm:px-8 pt-8 pb-6">
-              <h2 id="calibration-intro-title" className="font-display text-[24px] sm:text-[28px] font-bold leading-tight tracking-tight text-ink">Before you begin</h2>
-              <p className="mt-3 text-[15px] text-ink-muted leading-relaxed">
-                Grab your paper piano and find a bright spot.
-              </p>
-            </div>
-            <ol className="ms-well mx-4 sm:mx-6 p-4 flex flex-col gap-3">
-              {[
-                "Pick your keyboard",
-                "Check the lighting",
-                "Capture the empty keyboard",
-              ].map((text, i) => (
-                <li key={i} className="flex items-start gap-3">
-                  <span className={`ms-step size-6 text-[12px] ${rainbow(i).fill}`}>{i + 1}</span>
-                  <span className="text-[15px] text-ink leading-relaxed">{text}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="px-6 sm:px-8 pt-6 pb-7 flex gap-3 justify-end">
+          <div className="m-auto flex w-full max-w-[880px] flex-col items-center text-center">
+            <h2 id="welcome-title" className="ms-rise flex w-full flex-col items-center gap-4 font-display text-[clamp(30px,4.6vw,52px)] font-bold leading-none tracking-tight text-ink">
+              Welcome to{" "}
+              <Image
+                src="/makeshift-logo.svg"
+                alt="MakeShift"
+                width={409}
+                height={76}
+                priority
+                className="h-auto w-full max-w-[680px] select-none"
+                draggable={false}
+              />
+            </h2>
+            <p id="welcome-subhead" className="ms-rise mt-4 text-[clamp(20px,2.6vw,30px)] leading-snug text-ink-muted [--i:1]">
+              Your paper piano.
+            </p>
+            <div className="ms-rise mt-10 flex w-full max-w-[400px] flex-col gap-3 [--i:2] sm:flex-row">
               <button
-                onClick={goToCalibration}
-                className="ms-key ms-key-ghost px-5"
+                onClick={() => { setShowWelcome(false); setTutorialStart(SETUP_START); setShowTutorial(true); }}
+                className="ms-key ms-key-primary flex-1 py-3.5 text-[18px]"
               >
+                Go to Tutorial
+              </button>
+              <button onClick={() => setShowWelcome(false)} className="ms-key flex-1 py-3.5 text-[18px]">
                 Skip
               </button>
-              <button
-                onClick={goToCalibration}
-                className="ms-key ms-key-primary px-6 py-3"
-              >
-                Begin calibration
-              </button>
             </div>
+            <p id="welcome-camera" className="ms-rise mt-8 text-[16px] leading-relaxed text-ink-muted [--i:3]">
+              Allow camera access when your browser asks.
+            </p>
           </div>
         </div>
       )}
+
+      {showTutorial && (
+        <Walkthrough
+          firstVisit={firstVisit}
+          ready={{
+            scan: devMode || liveStatus.canStart,
+            sound: devMode || liveStatus.state === "playing",
+          }}
+          start={tutorialStart}
+          onTurnOnSound={() => {
+            if (!soundDisabled && liveStatus.state !== "playing") void enableAudio();
+          }}
+          onClose={closeTutorial}
+        />
+      )}
+
       <div className="ms-stage-row flex flex-col lg:flex-row pl-(--gutter-l) pr-(--gutter-r)">
         <div className="w-full min-w-0 lg:w-auto lg:flex-1">
-          {/* Keep the camera sized like the calibration and about pages. */}
-          <div className="ms-stage w-full aspect-video bg-surface-dark relative overflow-hidden">
+          {/* Keep the camera sized like the About page. */}
+          <div data-tour="camera" className="ms-stage w-full aspect-video bg-surface-dark relative overflow-hidden">
             <video
               ref={videoRef}
               autoPlay
@@ -740,39 +641,18 @@ export default function Home() {
               muted
               className="absolute inset-0 w-full h-full object-cover scale-x-[-1]"
             />
-            {!leavingForCalibration && (
-              <CVOverlayCoordinator
-                showControls={!needsCalibration}
-                session={session}
-                videoRef={videoRef}
-                enabled={canPlay && liveStatus.state === "playing"}
-                activePitches={activePitches}
-              />
-            )}
+            <CVOverlayCoordinator
+              session={session}
+              videoRef={videoRef}
+              enabled={canPlay && liveStatus.state === "playing"}
+              activePitches={activePitches}
+            />
             <CameraStatusOverlay />
             <PlayAlongBar layout={session.layout} />
-            {devMode && <p className="ms-pill absolute top-3 right-3 z-30 py-1.5 px-3 text-[12px] font-semibold">Dev mode: calibration skipped</p>}
-
-            {/* Calibrate-first call to action: the first thing to do on this page */}
-            {needsCalibration && cameraReady && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center p-3 pointer-events-none">
-                <section
-                  aria-labelledby="calibrate-first-title"
-                  className="ms-dialog pointer-events-auto flex max-w-[440px] flex-col items-center gap-2 px-6 py-4 sm:px-9 sm:py-7 text-center"
-                >
-                  <div className="hidden sm:block mb-1"><KeysIllustration /></div>
-                  <h2 id="calibrate-first-title" className="text-[24px] sm:text-[34px] font-bold leading-tight tracking-[-0.01em] text-ink">
-                    Calibrate first!
-                  </h2>
-                  <p className="hidden sm:block text-[15px] leading-relaxed text-ink-muted">
-                    Show MakeShift your paper piano. Then you can play!
-                  </p>
-                  <button onClick={openCalibration} className="ms-key ms-key-primary mt-2 px-7">
-                    Start calibration
-                  </button>
-                </section>
-              </div>
+            {lighting && lighting !== "ok" && (
+              <p role="status" className="ms-chip ms-chip-danger absolute top-3 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap">{LIGHTING_MESSAGES[lighting]}</p>
             )}
+
 
             {/* Live recording indicator */}
             {isRecording && (
@@ -809,20 +689,22 @@ export default function Home() {
           <div className="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-3 py-3 lg:justify-between">
             <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-3 sm:w-auto">
               <div className="relative flex flex-wrap items-center justify-center gap-x-2 gap-y-3 max-sm:w-full">
-              <div className="ms-split max-sm:w-full max-sm:justify-center">
+              <div data-tour="sound" className="ms-split max-sm:w-full max-sm:justify-center">
                 {liveStatus.state === "playing" ? null : (
                   <button
                     onClick={() => enableAudio()}
-                    disabled={!canPlay || audioPreparing || liveStatus.state === "starting"}
+                    disabled={soundDisabled}
+                    aria-label="Turn on sound"
+                    aria-keyshortcuts="A"
                     className="ms-key ms-transport-key"
                   >
                     <SpeakerIcon />
                     Turn on sound
+                    <kbd aria-hidden="true" className="ms-pedal-kbd">A</kbd>
                   </button>
                 )}
                 <Popover
                   label="Sound"
-                  disabled={needsCalibration}
                   triggerLabel={liveStatus.state === "playing" ? "Sound on, volume" : "Volume"}
                   triggerClassName={`ms-key ms-transport-key ${liveStatus.state === "playing" ? "" : "px-2.5"}`}
                   trigger={liveStatus.state === "playing"
@@ -838,6 +720,7 @@ export default function Home() {
 
               <div className="relative flex gap-2">
                 <button
+                  data-tour="record"
                   onClick={handlePlay}
                   aria-label={isRecording && !isPaused ? "Pause recording" : isPaused ? "Resume recording" : "Start recording"}
                   disabled={recordDisabled}
@@ -849,6 +732,7 @@ export default function Home() {
                   {recordLabel}
                 </button>
                 <button
+                  data-tour="stop"
                   onClick={handleStop}
                   aria-label="Stop recording"
                   disabled={stopDisabled}
@@ -858,9 +742,6 @@ export default function Home() {
                   Stop
                 </button>
               </div>
-              {needsCalibration && (
-                <CalibrateFirstLock label="Calibrate first to play" />
-              )}
               </div>
 
               <div className="flex items-center gap-2">
@@ -874,6 +755,15 @@ export default function Home() {
                   {startingNotes(octaves).map((note) => <option key={note} value={note}>{midiToPitch(note)}</option>)}
                 </select>
               </div>
+
+              <Popover
+                label="Keyboard"
+                triggerLabel={`Keyboard: ${octaves} octave${octaves === 1 ? "" : "s"}`}
+                triggerClassName="ms-key ms-transport-key tabular-nums"
+                trigger={<>{octaves} octave{octaves === 1 ? "" : "s"}<ChevronIcon /></>}
+              >
+                <KeyboardSettings disabled={pitchLocked} />
+              </Popover>
 
               <Popover
                 label="Metronome"
@@ -961,14 +851,14 @@ export default function Home() {
                 </div>
               </Popover>
             </div>
-            <PedalControls locked={needsCalibration} active={liveStatus.state === "playing" && countInBeat === null && !audioPreparing} clearRef={pedalClearRef} onTransition={state => { session.flushNotes(); recorder.pedals(state); }} />
+            <PedalControls active={liveStatus.state === "playing" && countInBeat === null && !audioPreparing} clearRef={pedalClearRef} onTransition={state => { session.flushNotes(); recorder.pedals(state); }} onHelp={() => { setTutorialStart({ flowId: "pedals", index: 0 }); setShowTutorial(true); }} />
             {pitchError && <p role="alert" className="w-full text-[14px] text-danger">Could not save the starting note. Enable browser storage and retry.</p>}
             {metronomeError && <p role="alert" className="w-full text-center text-[14px] text-danger lg:text-left">{metronomeError}</p>}
           </div>
         </div>
 
         {/* Right sidebar (below the camera under lg) */}
-        <SideNav onCalibrationClick={() => setShowCalibrationIntro(true)} calibrationDisabled={devMode} showPianoSheetDownload>
+        <SideNav onTutorialClick={() => setShowTutorial(true)} showPianoSheetDownload>
           <div className="mt-6 lg:mt-[42px] lg:pl-[43px]">
             <RecordingsLibrary ref={recordingsLibraryRef} onStatusChange={updateLibraryStatus} onPlayAlong={playAlong} />
           </div>

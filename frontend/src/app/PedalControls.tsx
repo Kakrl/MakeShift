@@ -26,7 +26,7 @@ function KeyChip({ code }: { code: string }) {
   return code ? <kbd aria-hidden="true" className="ms-pedal-kbd">{keyName(code)}</kbd> : null;
 }
 
-export default function PedalControls({ active, locked = false, clearRef, onTransition }: { onTransition?: (state: PedalState) => void; active: boolean; locked?: boolean; clearRef?: { current: (() => void) | null } }) {
+export default function PedalControls({ active, locked = false, clearRef, onTransition, onHelp }: { onTransition?: (state: PedalState) => void; active: boolean; locked?: boolean; clearRef?: { current: (() => void) | null }; onHelp?: () => void }) {
   const [state, setState] = useState<PedalState>({ sustain: false, sostenuto: false, soft: false });
   const [bindings, setBindings] = useState(defaultBindings);
   const [capture, setCapture] = useState<Pedal | null>(null);
@@ -80,7 +80,7 @@ export default function PedalControls({ active, locked = false, clearRef, onTran
       }
       if (!active || browserAudio.isInputPaused) { owner?.suppressKey(e.code); return; }
       if (!active || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
-          (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=dialog]"))) return;
+          (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=dialog]:not(.ms-tour)"))) return;
       if (owner?.keydown(e.code, e.repeat)) e.preventDefault();
     };
     const up = (e: KeyboardEvent) => owner?.keyup(e.code);
@@ -122,7 +122,7 @@ export default function PedalControls({ active, locked = false, clearRef, onTran
   }
 
   const anyDown = state.sustain || state.sostenuto || state.soft;
-  return <div role="group" aria-label="Piano pedals" className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-ink">
+  return <div role="group" aria-label="Piano pedals" data-tour="pedals" className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-ink">
     <div className="flex items-center gap-1.5">
       {pressable.map(id => {
         const code = bindings[id].code;
@@ -137,13 +137,13 @@ export default function PedalControls({ active, locked = false, clearRef, onTran
       <button type="button" aria-label={pedalNames.none} title={pedalNames.none} disabled={!active || !anyDown} onClick={() => controller.current?.toggle("none")} className="ms-key ms-key-ghost ms-pedal ms-pedal-release">
         <ReleaseIcon /><KeyChip code={bindings.none.code} />
       </button>
-      <button type="button" aria-label="Pedal keys" aria-haspopup="dialog" disabled={locked} onClick={() => setOpen(true)} className="ms-key ms-key-ghost ms-key-icon">
+      <button type="button" aria-label="Pedal keys" data-tour="pedal-keys" aria-haspopup="dialog" disabled={locked} onClick={() => setOpen(true)} className="ms-key ms-key-ghost ms-key-icon">
         <GearIcon />
       </button>
     </div>
     {loadNote && <p role="status" className="basis-full text-[13px] text-ink-muted">{loadNote}</p>}
     {open && <PedalSettingsDialog bindings={bindings} capture={capture} note={note} onCapture={startCapture}
-      onMode={setMode} onClearKey={clearKey} onReset={reset} onClose={close} />}
+      onMode={setMode} onClearKey={clearKey} onReset={reset} onClose={close} onHelp={onHelp && (() => { close(); onHelp(); })} />}
   </div>;
 }
 

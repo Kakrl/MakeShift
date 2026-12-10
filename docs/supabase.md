@@ -117,11 +117,15 @@ in the mock store, and their links keep `?mock=1`.
 | `created_at` | `timestamptz` | Default `now()` |
 | `replay_count` | `integer` | Non-negative qualifying replay count, default 0 |
 | `last_replayed_at` | `timestamptz` | Latest qualifying increment, initially null |
+| `retention_started_at` | `timestamptz` | Start of the inactivity window: upload time, or when the #289 migration ran for older rows |
+
+`recording_cleanup_runs` logs each inactive-recording cleanup: `ran_at`,
+`inactive_for` and `deleted_count`.
 
 `upload_rate_limits` holds one row per accepted upload still inside the
 window: `key_hash` (SHA-256 hex of the client key) and `created_at`.
 
-Row level security is enabled with no policies on both tables, and
+Row level security is enabled with no policies on all three tables, and
 `anon`/`authenticated` have no grants; only `service_role` can execute
 `upload_recording`. Browsers therefore cannot read or write the table with the
 publishable key; every access goes through a server route.
@@ -314,3 +318,127 @@ Hosted Supabase migration, PostgREST access and deployment round trips remain
 unverified. After approval, apply pending migrations using the commands above,
 confirm the migration list, and verify list/read and a qualifying replay against
 a disposable shared recording before rollout.
+
+## Inactive recording cleanup (#289)
+
+Shared recordings are deleted after 30 days without a qualifying replay (#290).
+Browser-local takes in My recordings are never touched.
+
+| Piece | Value |
+| :--- | :--- |
+| Migration | `20261208000000_recording_retention.sql` |
+| Function | `public.delete_inactive_recordings(p_inactive_for interval default '30 days')`, returns the deleted count; refuses windows under 1 day |
+| Schedule | pg_cron job `delete-inactive-recordings`, hourly at minute 17 (UTC) |
+| Results | One `recording_cleanup_runs` row per run; pg_cron status in `cron.job_run_details` |
+| User notice | `SHARED_RETENTION_DAYS` in [`recordings.ts`](../frontend/src/lib/recordings.ts); keep it equal to the SQL default |
+
+**Rule.** A recording's last activity is the later of `retention_started_at`
+and `last_replayed_at`. It is deleted once that time is strictly more than 30
+days before the run. New uploads start their window at upload time. Rows that
+exist when the migration runs get `retention_started_at` set to that moment, so
+every existing recording gets a full 30 days. Hidden recordings follow the same
+rule. With an hourly schedule, an expired recording can stay listed for up to
+one hour.
+
+**Concurrency.** Cleanup locks expired rows with `for update skip locked`, then
+rechecks the rule as it deletes. A replay committed before the lock moves
+`last_replayed_at` and the row is kept. A replay still in progress holds the
+row lock, so cleanup skips it for that run. A replay after the delete finds no
+row and returns `counted: false`. Reruns delete nothing new.
+
+**Users.** Both share forms say "Shared songs are removed after 30 days without
+a play." before the Share button. A deleted song's link returns `404` and the
+existing "Song not found" view, which now names the 30-day rule. The list
+simply stops returning the row.
+
+### Deploying
+
+1. Apply the migration: `npx supabase db push --linked`. On hosted Supabase it
+   enables pg_cron (`create extension if not exists pg_cron with schema
+   pg_catalog`) and schedules the job. Databases without pg_cron get the
+   function and a notice, but no schedule.
+2. Confirm the job: `select jobname, schedule, command from cron.job where
+   jobname = 'delete-inactive-recordings';`
+3. After the next minute 17, confirm a run: `select * from
+   public.recording_cleanup_runs order by id desc limit 5;` and `select status,
+   return_message from cron.job_run_details order by start_time desc limit 5;`
+4. The first deletions are possible 30 days after the migration ran.
+
+To change the window, reschedule with `select cron.schedule(
+'delete-inactive-recordings', '17 * * * *', $$select
+public.delete_inactive_recordings(interval 'N days')$$);` and update
+`SHARED_RETENTION_DAYS`. Pause cleanup with `select
+cron.unschedule('delete-inactive-recordings');`.
+
+Regression SQL:
+[recording_retention.sql](../tests/database/recording_retention.sql). Run it
+like the replay script, against a disposable empty database:
+
+```sh
+psql -v ON_ERROR_STOP=1 "$TEST_DATABASE_URL" -f tests/database/recording_retention.sql
+```
+
+Local results are in
+[the testing guide](../tests/README.md#inactive-recording-cleanup-verification-issue-289).
+Hosted migration, pg_cron scheduling and a real cleanup run are unverified.
+
+## Explicit hosted round-trip verification (#319)
+
+[recordingsHosted.mjs](../tests/frontend/recordingsHosted.mjs) requires
+MAKE_SHIFT_URL to explicitly select an approved HTTPS deployment. From the
+repository root run `node tests/frontend/recordingsHosted.mjs` after selecting
+that target. It uploads one synthetic 7/8 recording, verifies read data and
+replay rejection/qualification, then deletes its fixture and verifies 404.
+This is a mutating test, consumes one upload-rate slot and must not run against
+an arbitrary deployment by default. The delete token stays in memory; only
+that run's returned recording ID is targeted for cleanup. A lost creation
+response or failed cleanup can require manual fixture cleanup before retry.
+
+No Supabase dashboard credentials are needed when the selected public API is
+configured, sharing is enabled and the schema is compatible. This public API
+check does not inspect migration history or prove backfill/role configuration.
+Actual target selection and hosted execution are pending; see
+[implementation checks and limits](../tests/README.md#hosted-recording-round-trip-runner-319-2026-12-03).
+
+### Selected-host execution update, 2026-12-03
+
+The approved API-08 runner was executed once on the selected chi hostname.
+Health and fixture creation succeeded, but its first read returned 502. Finally
+cleanup completed; subsequent read-only checks still failed, so removal's 404
+confirmation and metadata/meter/replay verification remain blocked. See the
+[actual execution report](../tests/manual/2026-12-03_API-08.md). Do not interpret
+passing health (select id only) as confirmation that list/read schema is valid.
+Server/database logs and migration/schema verification are needed before retest;
+no migration or hosting change was made during this run.
+
+### Search/filter runner extension, 2026-12-04
+
+The hosted runner now uses one two-note/two-octave fixture and checks title
+search, octave boundaries, literal search characters and an empty ID selection.
+It uses the same single upload slot and limits list queries to its own ID.
+[Implementation verification](../tests/README.md#hosted-searchfilter-runner-extension-319-2026-12-04)
+used intercepted responses only; live verification remains blocked by the
+previous chi read failure. No new hosted run is claimed. This does not verify
+pagination, replay ranking or migration backfill.
+
+### Read-only pagination verification (#319)
+
+The separate `tests/frontend/recordingsPagination.mjs` runner accepts an
+explicit HTTPS `MAKE_SHIFT_URL` and seven comma-separated visible UUIDs in
+`RECORDING_IDS`. It checks six-plus-one pagination for all four sorts without
+creating or modifying database rows. Most-replays checks eligibility grouping
+and descending eligible replay counts across pages. It does not verify
+tie-breakers or migration backfill. Primary newest, oldest and longest
+ordering is also checked across pages. Hosted execution
+remains pending; see the
+[runner verification](../tests/README.md#hosted-pagination-runner-319-2026-12-05).
+
+### Hosted rate-limit verification (#319)
+
+`tests/frontend/recordingsRateLimit.mjs` uploads five synthetic takes, expects
+429 plus Retry-After on the sixth, and deletes the fixtures using their tokens.
+It requires an explicit HTTPS `MAKE_SHIFT_URL` and a quiet ten-minute upload
+window on the test network. It must be invoked separately from other upload
+tests; deletion does not restore quota. The runner has only been verified with
+intercepted responses. No hosted execution is claimed. See the
+[procedure and limits](../tests/README.md#hosted-upload-rate-limit-runner-319-2026-12-05).

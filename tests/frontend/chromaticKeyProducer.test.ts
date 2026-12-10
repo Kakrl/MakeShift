@@ -5,9 +5,7 @@ import { connectPianoConsumers } from "../../frontend/src/events/pianoConsumers"
 import { createRecorder } from "../../frontend/src/app/midi/midiUtils";
 import type { BrowserAudio } from "../../frontend/src/app/audio/audioEngine";
 import { STRONG_STRIKE_VELOCITY } from "../../frontend/public/audio/strike-velocity.js";
-import { VisionFingerSpeed } from "../../frontend/src/cv/visionFingerSpeed";
-import { MARKER_HEIGHT_MM } from "../../frontend/src/cv/keyboardGeometry";
-import type { Homography } from "../../frontend/src/cv/homography";
+import { strikeVelocity } from "../../frontend/src/cv/strikeApproach";
 let now: number;
 let session: LiveSession;
 let producer: ReturnType<typeof createChromaticKeyProducer>;
@@ -27,7 +25,7 @@ const corners = [
   { x: 100, y: 900 },
 ];
 function observe() {
-  session.observeUncalibratedSheet(camera, corners);
+  session.observeSheet(camera, corners);
   session.observeTracking();
 }
 beforeEach(async () => {
@@ -71,10 +69,10 @@ it("sends a chromatic chord to audio immediately, then MIDI and feedback, holds 
   const id = session.sessionId;
   producer([0, 1, 4, 12], now, id);
   expect(audio.noteOn.mock.calls).toEqual([
-    [48, 0.45],
-    [49, 0.45],
-    [52, 0.45],
-    [60, 0.45],
+    [48, 0.42],
+    [49, 0.42],
+    [52, 0.42],
+    [60, 0.42],
   ]);
   expect(pitches.size).toBe(0);
   session.flushNotes();
@@ -94,15 +92,15 @@ it("sends a chromatic chord to audio immediately, then MIDI and feedback, holds 
       .stopRecording()!
       .notes.map((n) => [n.pitch, n.velocity, n.durationMs]),
   ).toEqual([
-    ["C3", 45, 50],
-    ["E3", 45, 50],
-    ["C4", 45, 50],
-    ["C#3", 45, 75],
+    ["C3", 42, 50],
+    ["E3", 42, 50],
+    ["C4", 42, 50],
+    ["C#3", 42, 75],
   ]);
 });
 it("rejects old-session and pre-play frames and creates fresh identities after restart", async () => {
   const old = session.sessionId;
-  producer([0], now, old);
+  producer([1], now, old, new Map([[1, 0.8]]));
   session.stop();
   now += 10;
   observe();
@@ -113,7 +111,60 @@ it("rejects old-session and pre-play frames and creates fresh identities after r
   producer([1], now, null);
   expect(audio.noteOn).toHaveBeenCalledTimes(calls);
   producer([1], now, current);
-  expect(audio.noteOn).toHaveBeenLastCalledWith(49, 0.45);
+  expect(audio.noteOn).toHaveBeenLastCalledWith(49, 0.42);
+});
+it("dispatches measured and default velocities for newly accepted keys after count-in", () => {
+  const id = session.sessionId;
+  const velocities = new Map([[0, 0.55], [1, 0.8]]);
+  session.pauseInput();
+  producer([0], now, id, velocities);
+  session.resumeInput();
+  producer([0, 1, 2], now, id, velocities);
+  producer([0, 1, 2], now, id, velocities);
+  expect(audio.noteOn.mock.calls).toEqual([[49, 0.8], [50, 0.42]]);
+});
+it.each([
+  { measured: 0.26, expected: 0.26 },
+  { measured: undefined, expected: 0.42 },
+])("keeps a rapid repeat run at its first velocity of $expected", ({ measured, expected }) => {
+  const id = session.sessionId;
+  const release = () => {
+    now += 30;
+    observe();
+    producer([], now, id);
+  };
+
+  producer([0], now, id, measured === undefined ? undefined : new Map([[0, measured]]));
+  release();
+  now += 80;
+  producer([1], now, id, new Map([[1, 0.9]]));
+  release();
+  now += 80;
+  producer([0, 1], now, id, new Map([[0, 0.75]]));
+  release();
+  now += 220;
+  producer([0], now, id, new Map([[0, 0.05]]));
+  release();
+  now += 221;
+  observe();
+  producer([0], now, id, new Map([[0, 0.7]]));
+  release();
+
+  expect(audio.noteOn.mock.calls).toEqual([
+    [48, expected], [49, 0.9], [48, expected], [49, 0.9], [48, expected], [48, 0.7],
+  ]);
+  session.flushNotes();
+  expect(recorder.stopRecording()!.notes.map(note => note.velocity)).toEqual([
+    expected * 100, 90, expected * 100, 90, expected * 100, 70,
+  ]);
+});
+it("clears repeat history on a new keyboard reference and clamps a low incoming estimate", () => {
+  const id = session.sessionId;
+  producer([0], now, id, new Map([[0, 0.9]]));
+  producer([], ++now, id);
+  producer.clearRepeatHistory();
+  producer([0], ++now, id, new Map([[0, 0.05]]));
+  expect(audio.noteOn).toHaveBeenLastCalledWith(48, 0.15);
 });
 it("preserves count-in suppression until release and a fresh press", () => {
   const id = session.sessionId;
@@ -127,22 +178,14 @@ it("preserves count-in suppression until release and a fresh press", () => {
   producer([0], now, id);
   expect(audio.noteOn).toHaveBeenCalledTimes(1);
 });
-it("forwards a strong Vision A4 onset at the Audio check velocity", async () => {
+it("forwards a full-strength camera A4 onset at the Audio check velocity", async () => {
   session.stop();
   const layout = { octaves: 1, whiteKeys: 8, startingMidi: 60 } as const;
   session.setLayout(layout);
   observe();
   await session.prepare();
   const id = session.play()!;
-  const tracker = new VisionFingerSpeed(layout);
-  const identity: Homography = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  const approach = { point: { x: 0.7, y: 136 / MARKER_HEIGHT_MM }, pressed: false };
-  const contact = { point: { x: 0.7, y: 145 / MARKER_HEIGHT_MM }, pressed: true };
-  tracker.observe(now, 1, id, identity, [approach], new Map());
-  now += 40;
-  const velocities = tracker.observe(now, 1, id, identity, [contact],
-    new Map([[9, [contact.point]]]));
-  producer([9], now, id, velocities);
+  producer([9], now, id, new Map([[9, strikeVelocity(1280)]]));
   expect(audio.noteOn).toHaveBeenLastCalledWith(69, STRONG_STRIKE_VELOCITY);
 });
 it.each([2, 3])(
@@ -159,8 +202,8 @@ it.each([2, 3])(
     const id = session.play();
     producer([1, octaves * 12], now, id);
     expect(audio.noteOn.mock.calls).toEqual([
-      [61, 0.45],
-      [60 + octaves * 12, 0.45],
+      [61, 0.42],
+      [60 + octaves * 12, 0.42],
     ]);
   },
 );

@@ -98,7 +98,7 @@ physical sound output time. See [note events](note_events.md) for audio mapping.
 
 | Field | Boundary and limitation |
 | :--- | :--- |
-| processedFps / frameInterval | Submitted Vision camera frames on Home/calibration. Busy/skipped frames are excluded. Unmount resets interval tracking. This is processing rate, not camera FPS. |
+| processedFps / frameInterval | Submitted Vision camera frames on Home. Busy/skipped frames are excluded. Unmount resets interval tracking. This is processing rate, not camera FPS. |
 | deliveredFps / presentationInterval | Browser `presentedFrames` advance divided by elapsed video callback intervals. Includes missed callback presentations; resets across video-element replacement. Null without video callbacks. Not sensor FPS. |
 | frameAge | Diagnostic `requestVideoFrameCallback` entry timestamp minus `presentationTime`; browser presentation-to-callback age, not exposure or physical press age. Unsupported callbacks leave the metric null. |
 | droppedFrames | Sum of gaps in `presentedFrames` between diagnostic callbacks on the same video element. Starts unavailable until two callbacks establish a gap (including zero). Does not count sensor, decoder or worker scheduler drops. |
@@ -131,7 +131,7 @@ Navigation off the owning page closes audio and CV owners; CameraProvider
 retains its one shared stream until provider teardown/retry. Tests must compare
 against these expected baselines, not require zero on every Play/Stop.
 
-Home, calibration and replay count their owned Vision workers. GPU allocations, native OpenCV heaps,
+Home and replay count their owned Vision workers. GPU allocations, native OpenCV heaps,
 and browser-internal objects are not enumerated. `performance.memory` supplies
 optional JS heap bytes where supported; otherwise null. This nonstandard value
 is approximate and GC-dependent, not proof of a leak or total process memory.
@@ -191,9 +191,10 @@ The branch now merges current main directly; earlier stacked rebase instructions
 are obsolete. Preserve upstream changes when integrating later main updates.
 
 Shared metrics and the explicit camera-video registry live in
-`frontend/src/diagnostics/`, outside CV/audio/event ownership. Home and calibration
-register their actual camera element; unrelated videos are never sampled. A hidden
-calibration video may produce no presentation samples. Developer switches live in
+`frontend/src/diagnostics/`, outside CV/audio/event ownership. Home registers its
+actual camera element; unrelated videos are never sampled. The calibration page
+that also registered one was removed in #312. A hidden camera video may produce
+no presentation samples. Developer switches live in
 `frontend/src/debugFlags.ts`; existing CV visualization defaults are preserved.
 The registry tests cover stale-view cleanup and unrelated videos, and the panel
 test covers idle state and callback cancellation. The worker clock adapter and

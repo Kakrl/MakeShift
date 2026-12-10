@@ -36,7 +36,8 @@ to add extension sheets.
 ### 2. Position the paper and camera
 
 Place the printed piano sheet on a flat surface between you and your webcam,
-with all four markers visible in the camera view.
+with all four markers visible in the camera view. Tape or weigh down loose
+edges so the sheet stays flat and still, without covering the markers.
 
 Use even lighting and avoid strong shadows across the paper.
 
@@ -46,41 +47,43 @@ Open the [MakeShift website](https://make-shift-chi.vercel.app).
 Check that the address bar shows exactly `make-shift-chi.vercel.app`; other
 addresses are not run by the MakeShift team.
 
-1. Select **Start calibration** in the welcome window. If you have
-   visited before and it does not appear, select **Calibration** instead.
-2. Read the preparation instructions and select **Begin calibration**.
+1. On your first visit, select **Go to Tutorial** for a short tour, or **Skip**.
+   The first tour starts with **Set up**. Later, choose **Set up**, **Record** or
+   **Use pedals**, or press **1**, **2** or **3**.
+   Open the tour again at any time with the **Tutorial** tab. Set up waits at
+   **Scan the keyboard** and **Turn on sound** until each is done. Steps where you look down at the paper
+   are read aloud; press **T** there to turn the voice off or on. On a touch
+   screen, tap **Next** instead of pressing keys. Press **Enter** or the right arrow for the next step, the left
+   arrow to go back, **D** to download the piano sheet, and **Escape** to close.
 
 Select **Allow** whenever your browser asks for camera access.
 
 ## First Workflow
 
-### 1. Calibrate your keyboard
+### 1. Set up your keyboard
 
-Calibration validates your keyboard setup and camera view.
-With the calibration screen open:
+Home sets up the keyboard. There is no separate setup page.
 
-1. Choose how many octaves you want to play. Set the number of
-   paper octaves to match your printed keyboard: one for the starter
-   sheet, plus one for each extension sheet you added. To reuse a
-   setup, pick it from **Profile**, or select **Save profile** to name
-   the current one. A profile only fills in these settings; the paper
-   is still checked again.
-2. Follow the lighting instructions.
-3. Remove your hands and other objects, show all four markers, and
-   select **Capture reference**. Select **?** on the camera for tips.
-4. After **Sheet geometry validated**, select **Next Step**, then
-   **Start Playing** to save your setup and return to Home.
+1. Select the octave button next to **Lowest C** to open **Keyboard**.
+2. Choose how many **Octaves** you want to play. An octave is the 8 white
+   keys from one C to the next C, the same keys as one printed sheet.
+3. Set **Paper octaves** to match your printed keyboard: one for the
+   starter sheet, plus one for each extension sheet you added. Each
+   extension shares its first C with the last C of the sheet before it.
+4. To reuse a setup, pick it from **Profile**. Select **Save profile**
+   to name the current one.
 
-Keep the camera and paper in their calibrated positions.
-If you move either, you may need to repeat calibration.
+If the camera shows **Too dark** or **Too bright**, change the lighting
+until the message goes away.
 
-### 2. Enable sound and play
+### 2. Scan the keyboard, enable sound and play
 
-On Home, remove your hands and other objects, keep all four markers
-in view, and select **Scan keyboard**. Home needs its own empty-keyboard
-reference after navigation or reload; the saved setup does not restore it.
+Remove your hands and other objects, keep all four markers in view, and
+select **Scan keyboard**. Scan again after a reload, a camera change, or a
+change to **Octaves**, **Paper octaves** or the paper fit. After the first scan, MakeShift re-checks the
+paper every 10 seconds while your hands are off it.
 
-Once **Turn on sound** becomes available, select it.
+Once **Turn on sound** becomes available, select it or press **A**.
 
 On Home, choose **Lowest C** to set the pitch of the leftmost printed key.
 You can change it during free play without scanning again. Release and press
@@ -114,6 +117,17 @@ MIDI stores note instructions rather than recorded sound.
 To hear the file in another music application, open it there
 and assign an instrument.
 
+### 5. Use pedals
+
+While sound is on, select **Sustain**, **Sostenuto** or **Soft** under the
+camera, or press its key. The up-arrow button releases every pedal.
+Sostenuto holds only notes that are already pressed. Soft affects new notes.
+
+Select the gear to change pedal keys and choose **Hold** or **Toggle**. Select
+**Pedal help** there to open the pedal tutorial.
+Foot pedals that type a key work too. New recordings and MIDI downloads
+include pedal changes.
+
 ## Expected Results
 
 You should now be able to:
@@ -139,9 +153,9 @@ Improve the lighting and remove anything covering the markers.
 Clear the keyboard, show all four markers, select **Scan keyboard**,
 and wait for tracking to settle.
 
-If you moved the paper or camera, restore their calibrated
-positions or repeat calibration. A visible keyboard outline
-alone does not guarantee that the app is ready.
+If you moved the paper or camera, clear the keyboard and select
+**Scan keyboard** again. A visible keyboard outline alone does not
+mean the app is ready.
 
 ### I cannot hear notes
 

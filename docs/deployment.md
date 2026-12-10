@@ -2,7 +2,7 @@
 
 Vercel hosts MakeShift (#89). Vercel serves pages, the AudioWorklets, the
 DSP modules, 19 piano MP3 recordings and the verified Vision WASM bundle.
-Home, calibration and replay load CV assets from the same origin.
+Home and replay load CV assets from the same origin.
 Once loaded, camera, CV, audio and MIDI run on the device: playing makes no
 network requests (checked by `npm run test:deployment`). Server routes only
 back shared recordings: `/api/health` verifies hosted database configuration
@@ -15,7 +15,7 @@ and `/api/recordings` lists, reads, uploads and deletes shared takes
 | Production | <https://make-shift-chi.vercel.app> (from `main`), the [confirmed official address](#official-address-and-impersonation-response-199) |
 | Previews | Public (Vercel Authentication off since 2026-09-30). A maintainer adds the `preview-link` label to a PR; [`preview.yml`](../.github/workflows/preview.yml) uploads the PR source to Vercel and comments the link. The label is removed after each run, so re-add it after reviewing new commits. `vercel deploy` also works locally |
 | Environment variables | Synced from Infisical `makeshift` (Production to Production, Development to Preview); see below |
-| CI | `frontend-ci.yml` builds with Node 20, starts `npm start` and runs `test:deployment` against it. It does not test the Vercel deployment itself |
+| CI | `frontend-ci.yml` builds with Node 20, starts `npm start` and runs browser checks against it. A separate read-only redirect step checks the documented public production hostname; this does not verify its database or physical workflows |
 
 ## Run a published build
 
@@ -104,8 +104,22 @@ entries only from a completed manual report in `tests/manual/`.
 
 ## Verifying a deployment
 
-The smoke test waits for Home Vision readiness and the initial calibration setup controls, and for
-the Audio check, Tutorial and About page controls or headings. It checks displayed
+`node tests/frontend/httpsRedirect.mjs` from the repository root checks HTTP-to-HTTPS
+redirects on the public official hostname, preserving host, path and query. Set
+`MAKE_SHIFT_URL` to another HTTPS deployment to select it explicitly. Requests
+are HEAD only, and a database 502 is reported separately from transport success.
+The frontend CI workflow invokes this hosted check in addition to its local build.
+
+The deployment browser smoke test rejects observed HTTP requests and insecure
+WebSockets. Only a local HTTP server on loopback permits requests to that exact
+same host/port for CI; HTTPS deployments have no such exception. This guard
+covers exercised flows, not every physical state or real database mutation.
+Vitest separately checks that list/read/upload/delete/replay client paths resolve
+to HTTPS on the deployed origin, using intercepted fetch responses and no writes.
+
+The smoke test waits for Home Vision readiness and the Scan keyboard button, checks that
+`/calibration` lands on Home, and waits for the Audio check and About page controls or
+headings, and the Tutorial dialog. It checks displayed
 and uncaught errors after those signals instead of waiting for all network traffic
 to stop. Audio checks still require successful initialization before asserting
 that playing notes makes no requests.
@@ -117,9 +131,10 @@ npm run test:deployment                          # MAKE_SHIFT_URL=<url> for remo
 EXPECT_DATABASE=ok MAKE_SHIFT_URL=<preview-url> npm run test:deployment
 ```
 
-The script checks the pages `/`, `/calibration`, `/audio`, `/tutorial` and
-`/about`, runtime asset types, camera denial and recovery, that playing makes
-no network requests, and `/api/health`.
+The script checks the pages `/`, `/audio`, `/tutorial` and `/about`, that
+`/calibration` redirects to `/` (#312), runtime asset types, piano sheet
+downloads from Home, About and the Tutorial, camera denial and recovery on
+Home, that playing makes no network requests, and `/api/health`.
 
 Previews are public so reviewers can open them. They use the Preview
 environment secrets server-side only; no secret reaches the browser.

@@ -117,6 +117,7 @@ import { browserAudio } from "../../frontend/src/app/audio/audioEngine";
 import Home from "../../frontend/src/app/page";
 import Coordinator from "../../frontend/src/app/CVOverlayCoordinator";
 import { loadKeyboardLayout, saveKeyboardLayout } from "../../frontend/src/lib/keyboardSettings";
+import { saveVelocityEnabled } from "../../frontend/src/lib/velocitySetting";
 import { getPlayAlong } from "../../frontend/src/app/midi/playAlong";
 
 let root: Root;
@@ -160,7 +161,8 @@ beforeEach(async () => {
     function (this: HTMLCanvasElement) {
       return Object.assign(
         Object.fromEntries(contextMethods.map((name) => [name, vi.fn()])),
-        { canvas: this },
+        { canvas: this, getImageData: (_x: number, _y: number, w: number, h: number) =>
+          ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) },
       ) as unknown as CanvasRenderingContext2D;
     },
   );
@@ -168,13 +170,6 @@ beforeEach(async () => {
     vi.spyOn(HTMLVideoElement.prototype, name as "readyState", "get").mockReturnValue(value);
   }
   vi.spyOn(console, "log").mockImplementation(() => {});
-  localStorage.setItem("makeshift.calibration.v2", JSON.stringify({
-    version: 2, coordinates: "unmirrored-frame-pixels/marker-unit-square", sheet: "aruco-0-3-white-keys-v1",
-    camera: { deviceId: "camera-1", width: 1000, height: 1000, facingMode: "" },
-    layout: { octaves: 1, startingMidi: 48, whiteKeys: 8 },
-    corners: [{ x: 100, y: 100 }, { x: 900, y: 100 }, { x: 900, y: 900 }, { x: 100, y: 900 }],
-    detector: "vision-reference-v1",
-  }));
   // Explicit tempo keeps lifecycle timing independent of the user default.
   localStorage.setItem("makeshift:playback-settings:v1", JSON.stringify({ tempo: 120, metronome: true }));
   localStorage.setItem("hasVisited", "true");
@@ -201,7 +196,7 @@ afterEach(async () => {
 });
 
 function soundAvailable(): boolean {
-  const sound = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound");
+  const sound = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound");
   return sound !== undefined && !sound.disabled;
 }
 
@@ -265,21 +260,19 @@ async function chooseStartingNote(midi: number) {
   });
 }
 
-it("changes Lowest C on Home with existing calibration and records the new pitches", async () => {
-  const calibration = localStorage.getItem("makeshift.calibration.v2");
+it("changes Lowest C on Home and records the new pitches", async () => {
   await click(button("Turn on sound"));
   await keys(0);
-  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(48, 0.45);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(48, 0.42);
   await chooseStartingNote(60);
   expect(lowestC().value).toBe("60");
-  expect(localStorage.getItem("makeshift.calibration.v2")).toBe(calibration);
   expect(browserAudio.pauseInput).toHaveBeenCalledTimes(1);
   await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
   await keys();
   await keys(1);
   await advance(0);
-  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(61, 0.45);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(61, 0.42);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain("C#4");
   expect(fixtures.initializeAudio).toHaveBeenCalledTimes(1);
   await keys();
@@ -319,50 +312,32 @@ it("locks Lowest C through count-in, recording and pause and defers another tab'
   expect(fixtures.takes.at(-1)?.notes[0].pitch).toBe("C3");
 });
 
-it("uses one recovery announcement and preserves calibrated/current alignment through displacement, misses and restoration", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+it("keeps playing through a sheet shift and a missed detection, since the live scan sets the position (#312)", async () => {
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   await click(enable);
   await keys(0);
-  const saved = localStorage.getItem("makeshift.calibration.v2");
   fixtures.markerShift = 20;
   await advance(10_000);
-  const status = host.querySelector('[role="status"]')!;
-  expect(status.textContent).toContain("sheet or camera may have moved");
-  expect(host.textContent).not.toContain("Saved data is checked before playing");
-  expect(soundAvailable()).toBe(false);
-  expect(host.querySelector('a[href="/calibration"]')?.textContent).toBe("Calibrate");
-  expect(host.textContent).toContain("Calibrated position (solid)");
-  expect(host.textContent).toContain("Current position unavailable");
-  expect(browserAudio.releaseAll).toHaveBeenCalled();
-  expect(localStorage.getItem("makeshift.calibration.v2")).toBe(saved);
   fixtures.missNextDetection = true;
   await advance(10_000);
-  expect(host.textContent).toContain("Current position unavailable");
   fixtures.markerShift = 0;
-  await advance(10_000);
-  expect(status.textContent).toContain("Select Turn on sound");
-  expect(status.textContent).not.toMatch(/calibrat/i);
-  expect(soundAvailable()).toBe(true);
+  await keys(0);
+  expect(host.querySelector('[role="status"]')?.textContent).not.toMatch(/calibrat/i);
   expect(host.querySelector('a[href="/calibration"]')).toBeNull();
+  expect(host.textContent).not.toContain("Calibrated position");
 });
 
-it("offers audio recovery without recalibration and names camera changes without alleging sheet movement", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+it("offers audio recovery without calibration advice", async () => {
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   await click(enable);
   await act(async () => fixtures.invalidate?.());
   expect(host.querySelector('[role="status"]')?.textContent).toContain("Audio interrupted");
   expect(host.querySelector('a[href="/calibration"]')).toBeNull();
   expect(soundAvailable()).toBe(true);
-  fixtures.cameraDevice = "camera-2";
-  await frame();
-  expect(host.querySelector('[role="status"]')?.textContent).toContain("camera changed");
-  expect(host.querySelector('[role="status"]')?.textContent).not.toContain("moved");
-  expect(host.textContent).not.toContain("Sheet-reference alignment");
-  expect(soundAvailable()).toBe(false);
 });
 
 it("announces temporary tracking pause and explicit audio recovery without calibration advice", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   await click(enable);
   await keys(0);
   await act(async () => { now += 600; await vi.advanceTimersByTimeAsync(600); });
@@ -386,8 +361,8 @@ it("dispatches a chord and release/repress before React commits the Vision snaps
     fixtures.keys?.(chord);
     fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
-    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(1, 48, 0.45);
-    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(2, 52, 0.45);
+    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(1, 48, 0.42);
+    expect(browserAudio.noteOn).toHaveBeenNthCalledWith(2, 52, 0.42);
     fixtures.keys?.(chord);
     expect(browserAudio.noteOn).toHaveBeenCalledTimes(2);
     now += 40;
@@ -400,10 +375,10 @@ it("dispatches a chord and release/repress before React commits the Vision snaps
   await advance(60);
   await click(button("Stop recording"));
   expect(fixtures.takes.at(-1)!.notes).toEqual([
-    { pitch: "C3", velocity: 45, startMs: 0, durationMs: 40 },
-    { pitch: "E3", velocity: 45, startMs: 0, durationMs: 40 },
-    { pitch: "C3", velocity: 45, startMs: 40, durationMs: 60 },
-    { pitch: "E3", velocity: 45, startMs: 40, durationMs: 60 },
+    { pitch: "C3", velocity: 42, startMs: 0, durationMs: 40 },
+    { pitch: "E3", velocity: 42, startMs: 0, durationMs: 40 },
+    { pitch: "C3", velocity: 42, startMs: 40, durationMs: 60 },
+    { pitch: "E3", velocity: 42, startMs: 40, durationMs: 60 },
   ]);
 });
 
@@ -414,7 +389,7 @@ it("accepts a black-key offset from the Vision snapshot", async () => {
 
   await keys(1); // Synthetic C# offset.
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(49, 0.45);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(49, 0.42);
   await advance(0);
   expect(host.querySelector('[data-key-midi="49"][data-key-active="true"]')?.getAttribute("fill"))
     .toBe("var(--color-blue)");
@@ -437,7 +412,7 @@ it("switches the output when the Vision key snapshot changes", async () => {
   vi.mocked(browserAudio.noteOff).mockClear();
 
   await keys(0);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.45);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.42);
   now += 20;
   await keys(4);
 
@@ -453,7 +428,7 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
 
   await keys(0, 0);
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(1);
-  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.45);
+  expect(browserAudio.noteOn).toHaveBeenCalledWith(48, 0.42);
 
   await keys(0);
   expect(browserAudio.noteOff).not.toHaveBeenCalled();
@@ -462,8 +437,18 @@ it("deduplicates a Vision key snapshot and holds until the key disappears", asyn
   expect(browserAudio.noteOff).toHaveBeenCalledTimes(1);
 });
 
-it("uses measured onset velocity for audio and MIDI and preserves the original held note", async () => {
+it("plays the fixed velocity while Velocity is off by default", async () => {
   await start();
+  fixtures.keyVelocities.set(0, 0.95);
+  await keys(0);
+  expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.42);
+});
+
+it("preserves live onset velocity in audio and MIDI with the strike diagnostics removed", async () => {
+  expect(saveVelocityEnabled(true).ok).toBe(true);
+  await start();
+  expect([...host.querySelectorAll("button")].some(button => button.textContent?.trim() === "Strike diagnostics")).toBe(false);
+  expect(host.querySelector("[data-strike-diagnostics]")).toBeNull();
   fixtures.keyVelocities.set(0, 0.3);
   await keys(0);
   expect(browserAudio.noteOn).toHaveBeenCalledExactlyOnceWith(48, 0.3);
@@ -479,11 +464,10 @@ it("uses measured onset velocity for audio and MIDI and preserves the original h
   expect(fixtures.takes.at(-1)!.notes.map(note => note.velocity)).toEqual([30, 85]);
 });
 
-it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after recalibration", async (octaves) => {
+it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after a new scan", async (octaves) => {
   await start();
   await keys(0);
   await advance(100);
-  const oldCalibration = JSON.parse(localStorage.getItem("makeshift.calibration.v2")!);
   const layout = { octaves, startingMidi: 60, whiteKeys: octaves * 7 + 1, paperOctaves: octaves };
   await act(async () => {
     expect(saveKeyboardLayout(layout).ok).toBe(true);
@@ -491,13 +475,12 @@ it.each([2, 3])("uses %i-octave live geometry, shifted notes and feedback after 
     expect(browserAudio.releaseAll).toHaveBeenCalled();
   });
   expect(fixtures.takes.at(-1)?.notes[0]).toMatchObject({ pitch: "C3", durationMs: 100 });
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   expect(soundAvailable()).toBe(false);
-  localStorage.setItem("makeshift.calibration.v2", JSON.stringify({ ...oldCalibration, layout }));
   await advance(10_000);
   await click(enable);
   await keys(12 * octaves);
-  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(60 + 12 * octaves, 0.45);
+  expect(browserAudio.noteOn).toHaveBeenLastCalledWith(60 + 12 * octaves, 0.42);
   await advance(0);
   expect(host.querySelector('[aria-label="Sounding notes"]')?.textContent).toContain(`C${4 + octaves}`);
 });
@@ -645,20 +628,6 @@ it("resume keeps the live audio session without reinitializing it", async () => 
 });
 
 
-it("rejects a legacy boolean and interrupts recording when persisted calibration changes", async () => {
-  await start();
-  await keys(0);
-  localStorage.removeItem("makeshift.calibration.v2");
-  localStorage.setItem("isCalibrated", "true");
-  await advance(10_000);
-  await frame();
-  expect(button("Start recording").disabled).toBe(true);
-  expect(fixtures.takes).toHaveLength(1);
-  await keys(2);
-  expect(fixtures.takes).toHaveLength(1);
-});
-
-
 it("audio interruption closes the take and recovery needs another Play", async () => {
   await start();
   await keys(0);
@@ -761,14 +730,12 @@ it("records a same-turn press before Stop drains deferred consumers", async () =
   await start();
   await keys(0);
   await click(button("Stop recording"));
-  expect(fixtures.takes.at(-1)!.notes).toMatchObject([{ pitch: "C3", velocity: 45, durationMs: 0 }]);
+  expect(fixtures.takes.at(-1)!.notes).toMatchObject([{ pitch: "C3", velocity: 42, durationMs: 0 }]);
 });
 
-it("requests a reference using the temporary control without changing saved calibration", async () => {
-  const saved = localStorage.getItem("makeshift.calibration.v2");
+it("requests a reference using the Scan keyboard control", async () => {
   await click(button("Scan keyboard")); await frame();
   expect(host.querySelector('[data-vision-status]')?.textContent).toContain("Keyboard scanned");
-  expect(localStorage.getItem("makeshift.calibration.v2")).toBe(saved);
 });
 
 it("shows a failed rescan beside Tracking while the previous reference stays live", async () => {
@@ -804,7 +771,7 @@ it.each([0, 500, 1000, 1500, 1999])("cancels start/resume at %i ms without repla
 });
 
 it("discards count-in notes and preserves free play before, during pause and after Stop", async () => {
-  const enable = [...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!;
+  const enable = [...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!;
   await click(enable);
   expect(fixtures.initializeAudio).toHaveBeenCalled();
   vi.mocked(browserAudio.noteOn).mockClear();
@@ -831,22 +798,8 @@ it("discards count-in notes and preserves free play before, during pause and aft
   expect(browserAudio.noteOn).toHaveBeenCalledTimes(3);
 });
 
-it("releases free-play notes when calibration becomes invalid", async () => {
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
-  await keys(0);
-  vi.mocked(browserAudio.releaseAll).mockClear();
-  localStorage.removeItem("makeshift.calibration.v2");
-  await advance(10_000);
-  await frame();
-  expect(browserAudio.releaseAll).toHaveBeenCalled();
-  vi.mocked(browserAudio.noteOn).mockClear();
-  await keys(2);
-  expect(browserAudio.noteOn).not.toHaveBeenCalled();
-});
-
-
 it("invalidates free play on frame loss without waiting for the marker interval", async () => {
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
+  await click([...host.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Turn on sound")!);
   await keys(0);
   vi.mocked(browserAudio.releaseAll).mockClear();
   vi.spyOn(HTMLVideoElement.prototype, "readyState", "get").mockReturnValue(0);
@@ -857,20 +810,6 @@ it("invalidates free play on frame loss without waiting for the marker interval"
   vi.spyOn(HTMLVideoElement.prototype, "readyState", "get").mockReturnValue(4);
   await frame();
   expect(button("Start recording").disabled).toBe(false);
-});
-
-it("ignores pending free-play audio initialization after calibration loss", async () => {
-  let resolveAudio!: () => void;
-  fixtures.initializeAudio.mockImplementation(() => new Promise<void>(resolve => { resolveAudio = resolve; }));
-  await click([...host.querySelectorAll("button")].find(b => b.textContent === "Turn on sound")!);
-  localStorage.removeItem("makeshift.calibration.v2");
-  await advance(10_000);
-  await frame();
-  await act(async () => resolveAudio());
-  vi.mocked(browserAudio.noteOn).mockClear();
-  await keys(0);
-  expect(browserAudio.noteOn).not.toHaveBeenCalled();
-  expect(button("Start recording").disabled).toBe(true);
 });
 
 // Quarter-note BPM count-in contract; each step ends exactly on a beat boundary.
@@ -985,8 +924,9 @@ it("Stop rejects click-audio preparation that finishes after the pending recordi
   expect(button("Start recording").disabled).toBe(false);
 });
 
-it("runs metronome without calibration, camera readiness or enabling piano audio", async () => {
-  localStorage.removeItem("makeshift.calibration.v2");
+it("runs metronome without camera readiness or enabling piano audio", async () => {
+  fixtures.camera.cameraReady = false;
+  await act(async () => root.render(<Home />));
   await advance(10000); await frame();
   expect(soundAvailable()).toBe(false);
   expect(button("Start recording").disabled).toBe(true);
@@ -1248,7 +1188,7 @@ it("prepares piano audio from the Play along click and starts the song only once
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(soundAvailable()).toBe(false);
 
-  // Leaving the page (e.g. for Tutorial) ends the song.
+  // Leaving the page (e.g. for About) ends the song.
   const song = getPlayAlong()!;
   await act(async () => root.unmount());
   root = createRoot(host);
