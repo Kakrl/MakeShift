@@ -142,11 +142,12 @@ export default function KeyboardSettings({ disabled = false }: { disabled?: bool
         An octave is the 8 white keys from one C to the next. Octaves is how many you play. Paper octaves is how many sheets you laid out: the starter is 1, and each extension adds 1.
       </p>
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor="velocity" className="ms-label">Velocity</label>
+        <label id="velocity-label" htmlFor="velocity" className="ms-label">Velocity</label>
         <button
           id="velocity"
           type="button"
           role="switch"
+          aria-labelledby="velocity-label"
           aria-checked={velocity}
           className="ms-switch"
           onClick={() => {
